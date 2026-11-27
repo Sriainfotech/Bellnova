@@ -1,0 +1,59 @@
+# Bellnova local development services.
+#
+# Start:  docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env up -d --wait
+#   or:   .\infrastructure\scripts\dev-up.ps1
+#
+# Ports are bound to 127.0.0.1 only, so the services are not reachable from
+# other machines on the network.
+name: bellnova
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: bellnova-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      # The image's own default database. Application databases are created by
+      # init/10-create-databases.sh WITHOUT pre-installed extensions so that the
+      # TypeORM migrations own extension setup, exactly as on a managed database.
+      POSTGRES_DB: postgres
+      BELLNOVA_DB_NAME: ${BELLNOVA_DB_NAME:-bellnova}
+      BELLNOVA_TEST_DB_NAME: ${BELLNOVA_TEST_DB_NAME:-bellnova_test}
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init/10-create-databases.sh:/docker-entrypoint-initdb.d/zz-10-create-databases.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${BELLNOVA_DB_NAME}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: bellnova-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    # AOF persistence keeps local data across restarts. Redis is still never
+    # treated as the system of record (see docs/architecture/TECHNOLOGY_DECISIONS.md).
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    ports:
+      - '127.0.0.1:${REDIS_HOST_PORT:-56379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+    name: bellnova-postgres-data
+  redis-data:
+    name: bellnova-redis-data
