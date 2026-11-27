@@ -9,20 +9,20 @@ decision.
 |---|---|---|---|---|
 | OQ-001 | Client FTS and DRD documents | Project lead | — | CLOSED |
 | OQ-002 | Booking lifecycle differs between FTS and DRD | Client | Booking state machine, trip statuses | OPEN |
-| OQ-003 | Final role list | Client | **M1 Task 5** (role seed data) | OPEN |
+| OQ-003 | Final role list | Client | — | CLOSED (DRD §2 roles) |
 | OQ-004 | OTP / SMS provider and OTP policy | Client | Production OTP (dev adapter not blocked) | OPEN |
 | OQ-005 | Hosting provider, region, environments | Client | Deployment, encryption at rest, backups | OPEN |
 | OQ-006 | Audit log retention and access | Client / legal | Audit retention jobs | OPEN |
-| OQ-007 | Privileged access policy and MFA method | Client | **M1 Task 5** (privileged login) | OPEN |
+| OQ-007 | Privileged access policy and MFA method | Client | Privileged MFA (**go-live blocker**) | OPEN |
 | OQ-008 | Storing client documents in the repository | Project lead | — | OPEN |
 | OQ-009 | Precedence between FTS and DRD | Client | Every conflict below | OPEN |
 | OQ-010 | Patient booking **web** surface (FTS §15) | Client | Architecture (ADR-001) | OPEN |
 | OQ-011 | MVP vs Phase 2 conflicts | Client | Scheduled bookings, compliance blocking, zones, partner score, fleet portal | OPEN |
-| OQ-012 | Users in more than one organisation | Client | **M1 Task 5** (membership model) | OPEN |
+| OQ-012 | Users in more than one organisation | Client | — (model allows it) | OPEN |
 | OQ-013 | Guest emergency-request flow | Client / legal | Patient booking | OPEN |
 | OQ-014 | Who may override automated dispatch | Client | Dispatch override | OPEN |
 | OQ-015 | Management decisions in DRD §15 | Client management | Payments, retention, launch | OPEN |
-| OQ-016 | Login method for web users | Client | **M1 Task 5** (web authentication) | OPEN |
+| OQ-016 | Login method for web users | Client | — | CLOSED (mobile OTP for all) |
 | OQ-017 | Design mockup observations | Client / design | UI milestones | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
@@ -70,7 +70,15 @@ Full comparison: [REQUIREMENTS_ANALYSIS.md §5](REQUIREMENTS_ANALYSIS.md#5-booki
 
 ---
 
-## OQ-003: Final role list
+## OQ-003: Final role list (CLOSED)
+
+**Decision (project lead, 2026-11-27):** use the **DRD §2 roles**: Patient/Attendant,
+Driver/EMT, Fleet Owner, Hospital Desk Agent, Hospital Administrator, Dispatcher, Shift
+Supervisor, Compliance/Quality, Finance, Super Admin. Customer Support, Business
+Administrator and a separately authenticated EMT role (FTS-only) are **not** included.
+Roles are seeded as data and can be extended later without code changes.
+
+**Original question:**
 
 FTS §2 lists 13 roles; DRD §2 lists 10 (comparison in REQUIREMENTS_ANALYSIS §2).
 **Questions:**
@@ -115,6 +123,11 @@ Subject to legal review (DPDP Act).
 ---
 
 ## OQ-007: Privileged access policy and MFA method
+
+**Interim state:** roles carry an `is_privileged` flag (proposed list below), but the second
+factor is **not implemented** until the method is approved. **Production go-live is blocked**
+until privileged MFA is in place (FTS §14, DRD §10).
+
 
 FTS §14 and DRD §10 require MFA for privileged users. **Questions:**
 1. Which roles count as privileged? Engineering proposes: Super Admin, Business Administrator,
@@ -169,6 +182,11 @@ please confirm MVP or Phase 2:**
 
 ## OQ-012: Users in more than one organisation
 
+**Interim engineering approach:** the membership model lets one user belong to several
+organisations with different roles in each. If the client says no, a validation rule is
+added; no schema change is needed.
+
+
 **Questions:** can one person belong to several organisations, for example a driver working
 for two fleet owners, or a coordinator at two hospitals? Can they hold different roles in
 each? Engineering will design the membership model to allow this, so a "no" answer is just a
@@ -203,7 +221,12 @@ Payments (FIN-06) and launch depend on these.
 
 ---
 
-## OQ-016: Login method for web users
+## OQ-016: Login method for web users (CLOSED)
+
+**Decision (project lead, 2026-11-27):** **mobile-number OTP for everyone**, including
+hospital, fleet, command-centre and admin users. Privileged roles still need MFA (OQ-007).
+
+**Original question:**
 
 The documents specify OTP login for the mobile apps (FTS §3.1, DRD §3.1) and "hospital-specific
 login" for the Hospital Portal (DRD §5), but not how hospital, fleet, command-centre and admin

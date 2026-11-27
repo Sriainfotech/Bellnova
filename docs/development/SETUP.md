@@ -74,6 +74,29 @@ Invoke-RestMethod http://localhost:3000/api/health/ready    # database: up, redi
 Start-Process http://localhost:3000/api/docs                # Swagger UI
 ```
 
+### First Super Admin and signing in (development)
+
+All users sign in with a mobile-number OTP. Locally, the development OTP provider sends no
+SMS and accepts the fixed `DEV_OTP_CODE` from `bellnova-backend\.env`. Use clearly
+fictitious numbers such as `+919900000001`.
+
+```powershell
+# once per database: create the first Super Admin (refuses if one exists)
+npm run admin:bootstrap -- +919900000001
+
+# sign in
+$phone = '+919900000001'
+Invoke-RestMethod -Method Post http://localhost:3000/api/v1/auth/otp/request `
+  -ContentType 'application/json' -Body (@{ phone = $phone } | ConvertTo-Json)
+$tokens = Invoke-RestMethod -Method Post http://localhost:3000/api/v1/auth/otp/verify `
+  -ContentType 'application/json' -Body (@{ phone = $phone; code = '246810' } | ConvertTo-Json)
+Invoke-RestMethod http://localhost:3000/api/v1/users/me `
+  -Headers @{ Authorization = "Bearer $($tokens.accessToken)" }
+```
+
+In Swagger UI (`/api/docs`), click **Authorize** and paste the access token. The resend
+cooldown is 60 seconds by default (`OTP_RESEND_COOLDOWN_SECONDS`).
+
 ## 5. Run the checks
 
 ```powershell

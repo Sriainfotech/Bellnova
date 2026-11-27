@@ -1,12 +1,11 @@
 # Security Architecture
 
-> **Status:** sections 1–2 are **implemented**. Sections 3–6 are the **approved design
-> principles** from the master instructions, confirmed by FTS §11, §14 and DRD §2, §9.1, §10.
-> Concrete roles, privileged-access rules and retention wait on
-> [OQ-003, OQ-006, OQ-007, OQ-016](../requirements/OPEN_QUESTIONS.md).
-> Nothing in sections 3–6 is implemented yet.
+> **Status:** sections 1–5 are **implemented and tested** (Milestone 1). Open items:
+> privileged MFA ([OQ-007](../requirements/OPEN_QUESTIONS.md), **go-live blocker**), the
+> production SMS provider ([OQ-004](../requirements/OPEN_QUESTIONS.md), go-live blocker),
+> and audit retention ([OQ-006](../requirements/OPEN_QUESTIONS.md)). Section 6 is design.
 
-## 1. Implemented controls
+## 1. Platform controls
 
 | Control | Where |
 |---|---|
@@ -25,52 +24,126 @@
 
 ## 2. Secrets handling
 
-- Real secrets are provided as environment variables by the deployment platform's secret
+- Real secrets are supplied as environment variables by the deployment platform's secret
   manager, never in files committed to Git.
 - Example files contain only obvious development placeholders (`..._change_me`). Startup
-  validation rejects these in staging and production.
+  validation rejects these in staging and production for `DATABASE_PASSWORD`,
+  `REDIS_PASSWORD`, `AUTH_ACCESS_TOKEN_SECRET` and `OTP_HASH_SECRET`.
+- `AUTH_ACCESS_TOKEN_SECRET` and `OTP_HASH_SECRET` must be at least 32 characters and must
+  differ from each other.
 - Logs and errors name configuration variables but never print their values.
 
-## 3. Authentication (design)
+## 3. Authentication: mobile OTP for every user (OQ-016)
 
-- **OTP login** through an `OtpProvider` interface, so the SMS provider can be swapped
-  ([OQ-004](../requirements/OPEN_QUESTIONS.md)).
-- A **development-only OTP adapter** may return a fixed code locally. It must not be
-  registered unless `NODE_ENV` is `development` or `test`, and a startup check must refuse
-  to boot if it is enabled anywhere else.
-- OTPs are stored hashed, expire quickly, have attempt limits (counters in Redis, outcome
-  recorded in PostgreSQL) and are never logged.
-- Short-lived access tokens plus rotating refresh tokens. Refresh tokens are stored hashed
-  server-side so they can be revoked. Token secrets come from the secret manager.
+```text
+POST /api/v1/auth/otp/request {phone}         → 202 (same response for known/unknown numbers)
+POST /api/v1/auth/otp/verify  {phone, code}   → 200 {accessToken, refreshToken}
+POST /api/v1/auth/refresh     {refreshToken}  → 200 new pair (old refresh token now invalid)
+POST /api/v1/auth/logout                      → 204 (session revoked immediately)
+GET  /api/v1/auth/sessions, DELETE /api/v1/auth/sessions/{id}   (own devices only)
+```
 
-## 4. Organisation isolation and RBAC (design)
+| Aspect | Implementation (`src/modules/auth`) |
+|---|---|
+| Provider abstraction | `OtpProvider` interface. Only `DevelopmentOtpProvider` exists (fixed `DEV_OTP_CODE`, sends nothing). It is refused by config validation **and** by the module factory outside development/test, so **no deployed environment can start until a real SMS adapter is added** (OQ-004). |
+| Code storage | Only `HMAC-SHA256(OTP_HASH_SECRET, challengeId:code)`. Constant-time comparison. |
+| Expiry and attempts | `OTP_TTL_SECONDS` (default 300). `OTP_MAX_VERIFY_ATTEMPTS` (default 5) per challenge, then the challenge is locked. A new request invalidates older challenges. A code works once. |
+| Rate limits | Per-number resend cooldown (`OTP_RESEND_COOLDOWN_SECONDS`, default 60) and hourly cap (`OTP_MAX_REQUESTS_PER_HOUR`, default 5) in Redis → 429. Redis keys hold an HMAC of the number, not the number. Fails closed if Redis is down. |
+| No enumeration | Identical request responses; every verification failure says "Invalid or expired code". |
+| Access tokens | JWT HS256, `AUTH_ACCESS_TOKEN_TTL_SECONDS` (default 900), issuer/audience pinned, algorithm pinned. **The session is re-checked on every request**, so logout or revocation takes effect immediately. |
+| Refresh tokens | 256-bit random, stored as SHA-256 only, rotated on every use with an atomic compare-and-swap. **Reusing a rotated token revokes the session** (theft detection, audited). Lifetime `AUTH_REFRESH_TOKEN_TTL_DAYS` (default 30). |
+| Device/session management | Users list and revoke their own sessions. Another user's session ID returns 404. |
+| Registration | A first OTP login creates a user with **no organisation access**. All organisation roles come from memberships granted by an authorised administrator. |
+| First Super Admin | `npm run admin:bootstrap -- +91XXXXXXXXXX` (system action, audited). Refuses if an active Super Admin exists. |
+| Logging | OTP codes, phone numbers and tokens are never logged (verified in tests). |
 
-- Every organisation-scoped request resolves an **organisation context on the server**:
-  the requested organisation ID is accepted only if the authenticated user has an **active
-  membership** in it. A client-supplied organisation ID is never trusted on its own.
-- Permissions are checked against the roles held **in that organisation**. Guards deny by
-  default: an endpoint without an explicit permission declaration is rejected.
-- Every repository query for organisation-owned data is filtered by the resolved
-  organisation ID. This is enforced in a shared base query layer, and e2e tests check that
-  Organisation A cannot read or change Organisation B's data. PostgreSQL row-level security
-  will be evaluated as an extra layer of defence.
-- **Super administrators** have explicitly granted, audited elevated access. Elevated actions
-  should require a recorded reason (policy to be confirmed: [OQ-007](../requirements/OPEN_QUESTIONS.md)).
+**Not yet implemented:** MFA for privileged roles (OQ-007). Roles carry `is_privileged`
+(proposed: Super Admin, Shift Supervisor, Compliance/Quality, Finance, Hospital Admin).
+General API rate limiting beyond OTP is planned (NFR-14).
 
-## 5. Audit (design)
+## 4. Organisation isolation and RBAC
 
-- Sensitive actions produce an audit record with: actor, action, entity type, entity ID,
-  organisation context, timestamp, reason (where applicable) and correlation ID.
-- Audit records **never** contain passwords, OTPs, tokens or unnecessary patient data.
-- Tamper resistance: the application's database role may only `INSERT` and `SELECT` on the
-  audit table (no `UPDATE`/`DELETE`), a trigger blocks changes, and records may be
-  hash-chained so gaps or edits can be detected.
-- Retention and who may read audit logs: [OQ-006](../requirements/OPEN_QUESTIONS.md).
+**Model.** `organizations` (one `PLATFORM` = Bellnova operations; `HOSPITAL`;
+`FLEET_PARTNER`) ← `organization_memberships` (user, organisation, status) ↔
+`membership_roles` → `roles` (the 10 DRD §2 roles, each with a scope) → `role_permissions`
+→ `permissions`. Roles and permissions are **data**, seeded by migration. One person may hold
+memberships in several organisations with different roles (OQ-012 default).
 
-## 6. Privacy
+**Global guards** (`AppModule`, in order):
+1. `AuthenticationGuard`: valid token, active session, active user; otherwise 401.
+2. `AuthorizationGuard`: every route must declare exactly one policy:
+   - `@Public()`: health, OTP request/verify, refresh;
+   - `@Authenticated()`: own data only (`/users/me`, own sessions);
+   - `@RequireOrganizationPermission(p, { platformPermission? })`: organisation-scoped;
+   - `@RequirePlatformPermission(p)`: platform-wide.
+
+   **A route with no policy gets 403 (deny by default).** This is tested.
+
+**Organisation-scoped decisions:**
+- The organisation ID from the URL is accepted only if the caller has an **ACTIVE membership
+  in that ACTIVE organisation** whose roles grant the permission.
+- Non-members, non-existent organisations and malformed IDs all get the same 403, so
+  organisations can't be enumerated.
+- Request bodies cannot carry an organisation ID: unknown properties are rejected.
+- Nested resources are loaded with **both** their ID and the organisation from the URL, so
+  editing another organisation's membership through your own returns 404.
+- Granted roles must match the organisation type: hospital roles only in hospitals, fleet
+  roles in fleet partners, platform roles only in the platform organisation. `PATIENT`
+  (personal scope) is never granted.
+- Users cannot change their own membership.
+- Suspending or revoking a member requires a reason, and the suspension takes effect on the
+  member's next request.
+
+**Platform override (elevated access).** Platform permissions (`platform.*`, held through the
+PLATFORM organisation; Super Admin has all of them) can reach any organisation. **Every such
+access writes an `access.platform_override` audit record**, including reads. Whether a reason
+or time limit should be required is part of OQ-007.
+
+**Seeded permissions (Milestone 1 only)**, mapped from DRD §2:
+
+| Role | Permissions |
+|---|---|
+| Driver/EMT, Desk Agent, Dispatcher, Finance | `organizations.read` |
+| Fleet Owner, Hospital Admin | `organizations.read`, `memberships.read`, `memberships.manage` |
+| Shift Supervisor | `organizations.read`, `audit.read`, `platform.audit.read` |
+| Compliance/Quality | `organizations.read`, `platform.organizations.read` |
+| Super Admin | all 9 Milestone 1 permissions |
+| Patient | none (self-service only) |
+
+Later modules (bookings, dispatch, finance, ...) add their own permissions in their own
+migrations.
+
+**Planned hardening:** PostgreSQL row-level security as a second layer once domain tables
+exist.
+
+## 5. Audit
+
+| Aspect | Implementation (`src/modules/audit`) |
+|---|---|
+| Fields | sequence, id, timestamp, actor (null = system), action, entity type/ID, organisation, reason, correlation ID, platform-override flag, metadata |
+| Atomicity | Written in the **same transaction** as the change it describes |
+| Append-only | DB triggers reject `UPDATE`, `DELETE` and `TRUNCATE` (tested) |
+| Tamper evidence | Each row stores `SHA-256(previous hash + all fields)`. `GET /api/v1/audit-logs/integrity` recomputes the chain. Tests confirm a modified row is detected. Appends are serialised with an advisory lock. |
+| No sensitive data | Metadata keys matching otp/code/token/secret/password/phone/mobile/email are rejected in code. Tests confirm no phone numbers, OTP codes or tokens are stored. |
+| No foreign keys | Audit rows outlive the records they describe |
+| Access | `audit.read` (own organisation) or `platform.audit.read` (any) |
+
+**Recorded actions (Milestone 1):** `user.registered`, `auth.login`,
+`auth.session.revoked`, `auth.session.reuse_detected`, `organization.created`,
+`membership.created`, `membership.updated`, `access.platform_override`.
+
+**Production hardening (deployment):** the application database role should be denied
+`UPDATE`/`DELETE`/`TRUNCATE` and `ALTER` on `audit_logs`, and must not own the table, so it
+cannot disable the triggers. In local development the app role owns the schema. Retention:
+OQ-006.
+
+## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields
-  to roles that need them, and keep them out of logs.
+  to roles that need them, and keep them out of logs. Member lists show **masked** phone
+  numbers.
 - Designed with Indian data-protection law (the Digital Personal Data Protection Act, 2023)
   in mind. **Compliance claims require legal review**; this document is not legal advice.
 - Data residency depends on the hosting decision ([OQ-005](../requirements/OPEN_QUESTIONS.md)).
+- Housekeeping still to do: purge of expired OTP challenges and expired sessions (scheduled
+  job, with the job queue).

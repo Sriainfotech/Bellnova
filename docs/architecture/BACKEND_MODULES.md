@@ -31,12 +31,13 @@
 
 | # | Module | Purpose (to be confirmed against FTS/DRD) | Milestone | Status |
 |---|---|---|---|---|
-| 1 | `auth` | OTP login, provider abstraction, sessions/tokens | M1 Task 5 | BLOCKED (OQ-003, OQ-007, OQ-012, OQ-016; dev OTP adapter allowed) |
-| 2 | `users` | User accounts and profiles | M1 Task 5 | BLOCKED |
-| 3 | `organizations` | Hospitals, fleet partners, operations organisations | M1 Task 5 | BLOCKED |
-| 4 | `memberships` | User ↔ organisation membership and role assignment | M1 Task 5 | BLOCKED |
-| 5 | `access-control` | Roles, permissions, guards | M1 Task 5 | BLOCKED |
-| 6 | `audit` | Tamper-resistant record of sensitive actions | M1 Task 6 | BLOCKED |
+| 1 | `auth` | Mobile OTP login, provider abstraction, sessions, access/refresh tokens | M1 Task 5 | DONE (production SMS adapter: OQ-004; MFA: OQ-007) |
+| 2 | `users` | User accounts (phone, display name, status) | M1 Task 5 | DONE |
+| 3 | `organizations` | Platform, hospitals, fleet partners **and their memberships** | M1 Task 5 | DONE |
+| 4 | `roles` | Roles and permissions catalogue (seeded data) | M1 Task 5 | DONE |
+| 5 | `access-control` | Global authorisation guard, deny-by-default policies, platform override | M1 Task 5 | DONE |
+| 6 | `audit` | Append-only, hash-chained audit log; read and integrity APIs | M1 Task 6 | DONE |
+| 6a | `account` | `/users/me` self-service | M1 Task 5 | DONE |
 | 7 | `patients` | Patient records (minimum necessary data) | Later | Not started |
 | 8 | `partners` | Ambulance partner onboarding | Later | Not started |
 | 9 | `fleet` | Fleet management | Later | Not started |

@@ -33,8 +33,8 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | NFR-11 | CI/CD | DRD §8, §14 | .github | — | MVP | PARTIAL (CI only; no CD, OQ-005) |
 | NFR-12 | Dependency checks | DRD §10 | CI | — | MVP | DONE (`npm audit` in CI) |
 | NFR-13 | Encryption in transit | FTS §11, DRD §10 | config | — | MVP | PARTIAL (DB TLS enforced in prod; HTTPS at load balancer, OQ-005) |
-| NFR-14 | Rate limiting | FTS §11, DRD §9.1 | common | ALL | MVP | PLANNED (with auth, Task 5) |
-| NFR-15 | Pagination | DRD §9.1 | common | ALL | MVP | PLANNED (first list endpoint) |
+| NFR-14 | Rate limiting | FTS §11, DRD §9.1 | common | ALL | MVP | PARTIAL (OTP cooldown + hourly cap; general API limits planned) |
+| NFR-15 | Pagination | DRD §9.1 | common | ALL | MVP | PARTIAL (keyset paging on audit logs) |
 | NFR-16 | Idempotency keys (booking submission, payment callbacks, settlement) | DRD §9.1 | common + bookings/payments | ALL | MVP | PLANNED |
 | NFR-17 | Durable queue (notifications, dispatch timeouts, webhooks) | DRD §8 | jobs | — | MVP | PLANNED (technology decision pending) |
 | NFR-18 | Object storage for documents | FTS §12 | storage | — | MVP | PLANNED |
@@ -53,22 +53,22 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| IAM-01 | OTP-based mobile login | FTS §3.1, DRD §3.1 | auth | PA, DA | MVP | BLOCKED (OQ-004 provider; dev adapter allowed) |
-| IAM-02 | Login for web users (hospital, fleet, command, admin) | DRD §5, FTS §3.4 | auth | HP, CC, FP, AF | MVP | BLOCKED (OQ-016) |
-| IAM-03 | MFA for privileged users | FTS §14, DRD §10 | auth | CC, AF | MVP | BLOCKED (OQ-007) |
-| IAM-04 | Device / session management | FTS §14 | auth | ALL | MVP | PLANNED (Task 5) |
-| IAM-05 | Roles per FTS §2 / DRD §2 | FTS §2, DRD §2 | access-control | ALL | MVP | BLOCKED (OQ-003) |
-| IAM-06 | Configurable role permissions | FTS §3.6 | access-control | AF | MVP | PLANNED (Task 5) |
-| IAM-07 | Organisation-level data isolation | DRD §2 | organizations, memberships | ALL | MVP | PLANNED (Task 5) |
-| IAM-08 | Hospital department/team access | DRD §5 | organizations | HP | MVP | PLANNED |
-| IAM-09 | Hospital user management | FTS §3.4, DRD §5 | memberships | HP | MVP | PLANNED |
-| IAM-10 | Fleet owner user management | FTS §3.3 | memberships | FP | MVP | PLANNED |
-| IAM-11 | Role- and purpose-based access; periodic access review | FTS §14, DRD §10 | access-control | AF | MVP | PLANNED |
+| IAM-01 | OTP-based mobile login | FTS §3.1, DRD §3.1 | auth | PA, DA | MVP | PARTIAL (works with dev OTP adapter; production SMS provider BLOCKED on OQ-004) |
+| IAM-02 | Login for web users (hospital, fleet, command, admin) | DRD §5, FTS §3.4 | auth | HP, CC, FP, AF | MVP | DONE (mobile OTP for all users, OQ-016) |
+| IAM-03 | MFA for privileged users | FTS §14, DRD §10 | auth | CC, AF | MVP | BLOCKED (OQ-007): roles flagged `is_privileged`; go-live blocker |
+| IAM-04 | Device / session management | FTS §14 | auth | ALL | MVP | DONE (list/revoke own sessions; rotation; reuse detection) |
+| IAM-05 | Roles per FTS §2 / DRD §2 | FTS §2, DRD §2 | access-control | ALL | MVP | DONE (10 DRD roles seeded, OQ-003) |
+| IAM-06 | Configurable role permissions | FTS §3.6 | access-control | AF | MVP | PARTIAL (roles/permissions are data; admin editing API planned) |
+| IAM-07 | Organisation-level data isolation | DRD §2 | organizations, memberships | ALL | MVP | DONE (server-side membership checks; e2e isolation tests) |
+| IAM-08 | Hospital department/team access | DRD §5 | organizations | HP | MVP | PLANNED (departments/teams within hospitals) |
+| IAM-09 | Hospital user management | FTS §3.4, DRD §5 | memberships | HP | MVP | DONE (API: add, change roles, suspend/revoke with reason) |
+| IAM-10 | Fleet owner user management | FTS §3.3 | memberships | FP | MVP | DONE (API: same as IAM-09 for fleet partners) |
+| IAM-11 | Role- and purpose-based access; periodic access review | FTS §14, DRD §10 | access-control | AF | MVP | PARTIAL (RBAC + audited platform override; periodic access review planned) |
 | IAM-12 | Profiles: self, family/dependants, attendants; emergency contacts | FTS §3.1, DRD §3.1 | patients | PA | MVP | PLANNED |
 | IAM-13 | Guest emergency-request flow | DRD §3.1 | auth, bookings | PA | ? | BLOCKED (OQ-013) |
-| AUD-01 | Log every sensitive action: actor, timestamp, record ID, reason | DRD §2 | audit | ALL | MVP | PLANNED (Task 6) |
-| AUD-02 | Tamper-evident / immutable audit records | FTS §11, DRD §6.1 | audit | AF | MVP | PLANNED (Task 6) |
-| AUD-03 | Audit review by supervisors / super admin | DRD §2 | audit | CC, AF | MVP | PLANNED |
+| AUD-01 | Log every sensitive action: actor, timestamp, record ID, reason | DRD §2 | audit | ALL | MVP | DONE (Milestone 1 actions) |
+| AUD-02 | Tamper-evident / immutable audit records | FTS §11, DRD §6.1 | audit | AF | MVP | DONE (append-only triggers + hash chain + integrity endpoint) |
+| AUD-03 | Audit review by supervisors / super admin | DRD §2 | audit | CC, AF | MVP | PARTIAL (audit read API; UI later) |
 | AUD-04 | Audit retention | — | audit | AF | MVP | BLOCKED (OQ-006) |
 
 ## Patient booking, tracking, post-trip

@@ -17,6 +17,25 @@
 - Every endpoint documents its request DTO, response type, error responses and required
   permission.
 
+## Authentication and authorisation
+
+- Every user (patients, crews, hospital, fleet, command centre, admins) signs in with a
+  **mobile-number OTP**: `POST /api/v1/auth/otp/request`, then `POST /api/v1/auth/otp/verify`.
+- Send the access token as `Authorization: Bearer <token>`. Access tokens are short-lived;
+  renew them with `POST /api/v1/auth/refresh`. **Refresh tokens are single-use**: always store
+  the new one, because replaying an old one ends the session.
+- `401` means not signed in, or the session has ended (sign in again). `403` means signed in
+  but not allowed. For organisation routes, a `403` is also returned when the organisation
+  doesn't exist, so clients must not rely on 404 to detect that.
+- Organisation-scoped resources take the organisation from the **URL**
+  (`/organizations/{organizationId}/...`). Never send organisation IDs in bodies; they are
+  rejected.
+- `GET /api/v1/users/me` returns the caller's memberships and roles. Web and mobile apps use
+  it to decide which screens to show, but **the server enforces every permission anyway**.
+
+Implemented endpoints and the full security model:
+[SECURITY_ARCHITECTURE.md](../architecture/SECURITY_ARCHITECTURE.md).
+
 ## Resources
 
 - Plural, kebab-case nouns: `/api/v1/organizations/{organizationId}/vehicles`.

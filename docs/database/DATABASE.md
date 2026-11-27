@@ -48,7 +48,22 @@ The TypeORM CLI reads connection settings from the environment, falling back to
 
 | Migration | Effect |
 |---|---|
-| `1764201600000-EnableDatabaseExtensions` | Enables `postgis`, `pgcrypto` (for `gen_random_uuid()`) and `citext` |
+| `1795737600000-EnableDatabaseExtensions` | Enables `postgis`, `pgcrypto` (for `gen_random_uuid()`) and `citext` |
+| `1795766400000-CreateIdentityAccessAndAudit` | `users`, `organizations` (one `PLATFORM` row seeded), `roles` (10 DRD roles seeded), `permissions` + `role_permissions` (Milestone 1 set seeded), `organization_memberships`, `membership_roles`, `otp_challenges`, `auth_sessions`, `audit_logs` (append-only triggers) |
+
+Identity tables at a glance:
+
+```text
+users ─┬─< organization_memberships >── organizations (PLATFORM | HOSPITAL | FLEET_PARTNER)
+       │          │
+       │          └─< membership_roles >── roles ─< role_permissions >── permissions
+       ├─< auth_sessions      (refresh-token hashes, rotation, revocation)
+otp_challenges                (HMAC of code, expiry, attempts; keyed by phone)
+audit_logs                    (no FKs; append-only; SHA-256 hash chain)
+```
+
+Note: `audit_logs` rejects `UPDATE`/`DELETE`/`TRUNCATE`. `migration:revert` of the identity
+migration still works because it drops the table.
 
 Migration history is stored in the `schema_migrations` table.
 
