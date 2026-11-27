@@ -1,0 +1,70 @@
+# Database
+
+## Engine
+
+PostgreSQL 17 with the PostGIS 3.5 extension. Local development and CI use the Docker image
+`postgis/postgis:17-3.5` ([infrastructure/docker/docker-compose.yml](../../infrastructure/docker/docker-compose.yml)).
+
+| Database | Purpose |
+|---|---|
+| `bellnova` | Local development |
+| `bellnova_test` | End-to-end tests. The test suite refuses to run against any database whose name doesn't end in `_test`. |
+
+Both are created on the container's first start by
+`infrastructure/docker/postgres/init/10-create-databases.sh`, from `template1` and without
+extensions, so the migrations own extension setup just as they will on a managed database.
+Data persists in the Docker volume `bellnova-postgres-data`.
+
+## Rules
+
+1. **Migrations only.** `synchronize` is hard-coded to `false` and cannot be enabled by
+   configuration. Every schema change is a reviewed migration.
+2. **Every migration is reversible.** Implement and test `down`. Before opening a PR, run
+   `migration:run`, `migration:revert`, `migration:run` locally. CI repeats this.
+3. **Register every migration** in `bellnova-backend/src/database/migrations/index.ts`.
+   A unit test fails if a file is not registered.
+4. **Never edit a migration once it has been merged to `main`.** Write a new one instead.
+5. **No real credentials in Git.** Local credentials live in git-ignored `.env` files created
+   from the committed examples.
+6. Do not run migrations automatically on application start (`DATABASE_MIGRATIONS_RUN=false`).
+   Deployments run them as an explicit step before the new version receives traffic.
+
+## Commands (run in `bellnova-backend`)
+
+```powershell
+npm run migration:show                                   # list applied [X] and pending [ ] migrations
+npm run migration:check                                  # exit 1 if any migration is pending
+npm run migration:run                                    # apply pending migrations
+npm run migration:revert                                 # roll back the most recent migration
+npm run migration:create -- src/database/migrations/AddOrganisations      # empty migration
+npm run migration:generate -- src/database/migrations/AddOrganisations    # from entity changes
+npm run migration:run:dist                               # deployments: run from compiled dist/
+```
+
+The TypeORM CLI reads connection settings from the environment, falling back to
+`bellnova-backend/.env` (`src/database/data-source.ts`).
+
+## Current schema
+
+| Migration | Effect |
+|---|---|
+| `1764201600000-EnableDatabaseExtensions` | Enables `postgis`, `pgcrypto` (for `gen_random_uuid()`) and `citext` |
+
+Migration history is stored in the `schema_migrations` table.
+
+## Conventions for upcoming tables
+
+- Primary keys: `uuid` with default `gen_random_uuid()`.
+- Timestamps: `timestamptz`, columns `created_at` and `updated_at`; store UTC.
+- Table and column names: `snake_case`; table names plural.
+- Organisation-owned tables have a non-null `organization_id` foreign key and an index that
+  starts with it.
+- Money: `numeric(12,2)` plus an explicit currency column. Never floating point.
+- Geospatial: PostGIS `geography(Point, 4326)` for positions, with GiST indexes.
+- Personal and clinical data columns are documented in the migration and kept to a minimum.
+
+## Managed databases (staging/production)
+
+The managed service must support the `postgis`, `pgcrypto` and `citext` extensions, and the
+migration role must be allowed to create them. Connections use TLS with certificate
+verification (`DATABASE_SSL=true`, enforced by startup validation).
