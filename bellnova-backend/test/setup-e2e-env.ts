@@ -17,6 +17,9 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = process.env.E2E_LOG_LEVEL ?? 'error';
 process.env.DATABASE_NAME = process.env.E2E_DATABASE_NAME ?? 'bellnova_test';
 process.env.DATABASE_MIGRATIONS_RUN = 'false';
+// Rate limits relaxed so tests can sign in repeatedly; limits are unit-tested separately.
+process.env.OTP_RESEND_COOLDOWN_SECONDS = '0';
+process.env.OTP_MAX_REQUESTS_PER_HOUR = '50';
 process.env.DATABASE_CONNECT_RETRY_ATTEMPTS = '1';
 process.env.SWAGGER_ENABLED = 'true';
 

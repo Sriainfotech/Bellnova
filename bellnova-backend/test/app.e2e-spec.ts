@@ -2,6 +2,7 @@ import { Body, Controller, type INestApplication, Post } from '@nestjs/common';
 import { IsInt, IsString, Max, Min } from 'class-validator';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { Public } from '../src/modules/access-control/access.decorators';
 import { createTestApp } from './create-test-app';
 
 /** Test-only endpoint used to verify the global validation pipeline. */
@@ -16,6 +17,7 @@ class EchoDto {
 }
 
 @Controller('e2e-echo')
+@Public()
 class EchoController {
   @Post()
   echo(@Body() body: EchoDto): EchoDto {

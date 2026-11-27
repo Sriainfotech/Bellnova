@@ -14,8 +14,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * (e.g. AWS RDS / Azure Flexible Server) these extensions must be allow-listed
  * and the migration run by a role permitted to create them.
  */
-export class EnableDatabaseExtensions1764201600000 implements MigrationInterface {
-  name = 'EnableDatabaseExtensions1764201600000';
+export class EnableDatabaseExtensions1795737600000 implements MigrationInterface {
+  name = 'EnableDatabaseExtensions1795737600000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query('CREATE EXTENSION IF NOT EXISTS "postgis"');

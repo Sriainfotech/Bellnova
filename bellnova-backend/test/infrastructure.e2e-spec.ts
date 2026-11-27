@@ -32,7 +32,7 @@ describe('Infrastructure connectivity (e2e)', () => {
       const rows = await dataSource.query<{ name: string }[]>(
         'SELECT name FROM schema_migrations ORDER BY id',
       );
-      expect(rows.map((r) => r.name)).toContain('EnableDatabaseExtensions1764201600000');
+      expect(rows.map((r) => r.name)).toContain('EnableDatabaseExtensions1795737600000');
       expect(await dataSource.showMigrations()).toBe(false); // nothing pending
     });
 
@@ -62,12 +62,27 @@ describe('Infrastructure connectivity (e2e)', () => {
       expect(row.id).toMatch(/^[0-9a-f-]{36}$/);
     });
 
-    it('can revert and re-apply the initial migration', async () => {
-      await dataSource.undoLastMigration({ transaction: 'each' });
-      const afterRevert = await dataSource.query<{ extname: string }[]>(
-        "SELECT extname FROM pg_extension WHERE extname IN ('postgis','pgcrypto','citext')",
+    it('can revert every migration and re-apply them all', async () => {
+      const applied = async () =>
+        Number(
+          (
+            await dataSource.query<{ n: string }[]>(
+              'SELECT count(*)::text AS n FROM schema_migrations',
+            )
+          )[0].n,
+        );
+
+      while ((await applied()) > 0) {
+        await dataSource.undoLastMigration({ transaction: 'each' });
+      }
+      const afterRevert = await dataSource.query<{ name: string }[]>(
+        `SELECT extname AS name FROM pg_extension WHERE extname IN ('postgis','pgcrypto','citext')
+         UNION ALL
+         SELECT table_name FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name <> 'schema_migrations'
+            AND table_name NOT IN ('spatial_ref_sys')`,
       );
-      expect(afterRevert).toHaveLength(0);
+      expect(afterRevert).toEqual([]);
 
       await dataSource.runMigrations({ transaction: 'each' });
       expect(await dataSource.showMigrations()).toBe(false);

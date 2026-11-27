@@ -1,5 +1,6 @@
 import type { MixedList } from 'typeorm';
-import { EnableDatabaseExtensions1764201600000 } from './1764201600000-EnableDatabaseExtensions';
+import { EnableDatabaseExtensions1795737600000 } from './1795737600000-EnableDatabaseExtensions';
+import { CreateIdentityAccessAndAudit1795766400000 } from './1795766400000-CreateIdentityAccessAndAudit';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -10,4 +11,7 @@ import { EnableDatabaseExtensions1764201600000 } from './1764201600000-EnableDat
  * (migrations.registry.spec.ts) fails if a migration file is not registered.
  */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
-export const MIGRATIONS: MixedList<Function> = [EnableDatabaseExtensions1764201600000];
+export const MIGRATIONS: MixedList<Function> = [
+  EnableDatabaseExtensions1795737600000,
+  CreateIdentityAccessAndAudit1795766400000,
+];

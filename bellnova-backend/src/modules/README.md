@@ -1,10 +1,18 @@
 # Domain modules
 
-Each business domain lives in its own folder here (for example `identity/`,
-`organizations/`, `audit/`), exposing a Nest module and a small public service API.
+Each business domain lives in its own folder and exposes a Nest module plus a small public
+service API. Module rules: [docs/architecture/BACKEND_MODULES.md](../../../docs/architecture/BACKEND_MODULES.md).
 
-No domain modules are implemented yet. The identity, organisation, role/permission and
-audit modules (Milestone 1, Tasks 5–6) wait on client decisions OQ-003, OQ-007, OQ-012 and
-OQ-016 (docs/requirements/OPEN_QUESTIONS.md).
+| Module            | Owns                                                            | Depends on           |
+| ----------------- | --------------------------------------------------------------- | -------------------- |
+| `users/`          | `users`                                                         | —                    |
+| `roles/`          | `roles`, `permissions`, `role_permissions`                      | —                    |
+| `audit/`          | `audit_logs`                                                    | —                    |
+| `organizations/`  | `organizations`, `organization_memberships`, `membership_roles` | users, roles, audit  |
+| `auth/`           | `otp_challenges`, `auth_sessions`                               | users, audit         |
+| `access-control/` | — (read model over memberships/roles)                           | audit                |
+| `account/`        | —                                                               | users, organizations |
 
-See [docs/architecture/BACKEND_MODULES.md](../../../docs/architecture/BACKEND_MODULES.md).
+Every controller route must declare an access policy (`@Public`, `@Authenticated`,
+`@RequireOrganizationPermission`, `@RequirePlatformPermission`); routes without one are
+rejected. See docs/architecture/SECURITY_ARCHITECTURE.md.

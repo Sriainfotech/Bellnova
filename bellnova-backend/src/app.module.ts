@@ -1,20 +1,30 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { RequestLoggingMiddleware } from './common/logging/request-logging.middleware';
 import { CorrelationIdMiddleware } from './common/request-context/correlation-id.middleware';
 import { validateEnvironment } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { AccessControlModule } from './modules/access-control/access-control.module';
+import { AuthorizationGuard } from './modules/access-control/authorization.guard';
+import { AccountModule } from './modules/account/account.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { AuthenticationGuard } from './modules/auth/authentication.guard';
+import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { UsersModule } from './modules/users/users.module';
 import { RedisModule } from './redis/redis.module';
 
 /**
  * Root module of the Bellnova modular monolith.
  *
- * Infrastructure modules are imported here. Domain modules (identity,
- * organisations, audit, bookings, dispatch, ...) are added under src/modules/
- * as they are approved and implemented. See docs/architecture/BACKEND_MODULES.md.
+ * Domain modules live under src/modules/ (see docs/architecture/BACKEND_MODULES.md).
+ *
+ * Global guards run in the order listed: AuthenticationGuard (who are you?)
+ * then AuthorizationGuard (deny by default; organisation isolation; RBAC).
  */
 @Module({
   imports: [
@@ -28,8 +38,19 @@ import { RedisModule } from './redis/redis.module';
     DatabaseModule,
     RedisModule,
     HealthModule,
+    AuditModule,
+    UsersModule,
+    RolesModule,
+    OrganizationsModule,
+    AuthModule,
+    AccessControlModule,
+    AccountModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useExisting: AuthenticationGuard },
+    { provide: APP_GUARD, useExisting: AuthorizationGuard },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

@@ -7,8 +7,17 @@ const validDevelopmentEnv = (): Record<string, string> => ({
   DATABASE_USER: 'bellnova',
   DATABASE_PASSWORD: 'bellnova_local_dev_change_me',
   REDIS_HOST: 'localhost',
+  AUTH_ACCESS_TOKEN_SECRET: 'local_dev_access_token_secret_change_me_0123456789',
+  OTP_PROVIDER: 'development',
+  OTP_HASH_SECRET: 'local_dev_otp_hash_secret_change_me_9876543210ab',
+  DEV_OTP_CODE: '246810',
 });
 
+/**
+ * A hardened production configuration. It still uses the development OTP
+ * provider because no production SMS adapter exists yet (OQ-004), so it is
+ * expected to fail on OTP_PROVIDER, and only on OTP_PROVIDER.
+ */
 const validProductionEnv = (): Record<string, string> => ({
   NODE_ENV: 'production',
   LOG_FORMAT: 'json',
@@ -19,7 +28,22 @@ const validProductionEnv = (): Record<string, string> => ({
   DATABASE_SSL: 'true',
   REDIS_HOST: 'cache.internal',
   REDIS_PASSWORD: 'Hy83-Jd02!vNq7Lp',
+  AUTH_ACCESS_TOKEN_SECRET: 'q8Zr2LwX9vNc4TbY7kHf3MdJ6pGs1QaE',
+  OTP_PROVIDER: 'development',
+  OTP_HASH_SECRET: 'Vn5Tg8Kx2Lw7Rb4Yc9Hd3Mj6Pq1Sz0Ae',
 });
+
+const problemsOf = (env: Record<string, string>): string[] => {
+  try {
+    validateEnvironment(env);
+    return [];
+  } catch (error) {
+    return (error as Error).message
+      .split('\n')
+      .slice(1)
+      .map((line) => line.replace(/^\s*-\s*/, '').split(':')[0]);
+  }
+};
 
 describe('validateEnvironment', () => {
   it('accepts a minimal development configuration and applies defaults', () => {
@@ -88,9 +112,24 @@ describe('validateEnvironment', () => {
   });
 
   describe('staging / production safeguards', () => {
-    it('accepts a correctly hardened production configuration', () => {
-      expect(() => validateEnvironment(validProductionEnv())).not.toThrow();
+    it('refuses production only because no real OTP provider exists yet (OQ-004)', () => {
+      expect(problemsOf(validProductionEnv())).toEqual(['OTP_PROVIDER']);
     });
+
+    it('rejects DEV_OTP_CODE in production', () => {
+      expect(problemsOf({ ...validProductionEnv(), DEV_OTP_CODE: '123456' })).toContain(
+        'DEV_OTP_CODE',
+      );
+    });
+
+    it.each(['AUTH_ACCESS_TOKEN_SECRET', 'OTP_HASH_SECRET'])(
+      'rejects a placeholder %s in production',
+      (key) => {
+        expect(
+          problemsOf({ ...validProductionEnv(), [key]: 'example_secret_change_me_0123456789ab' }),
+        ).toContain(key);
+      },
+    );
 
     it.each(['staging', 'production'])('rejects the example database password in %s', (env) => {
       expect(() =>
@@ -131,5 +170,60 @@ describe('validateEnvironment', () => {
         validateEnvironment({ ...validDevelopmentEnv(), DATABASE_SSL: 'false' }),
       ).not.toThrow();
     });
+  });
+});
+
+describe('validateEnvironment: authentication settings', () => {
+  const dev = (): Record<string, string> => ({
+    NODE_ENV: 'development',
+    DATABASE_HOST: 'localhost',
+    DATABASE_NAME: 'bellnova',
+    DATABASE_USER: 'bellnova',
+    DATABASE_PASSWORD: 'bellnova_local_dev_change_me',
+    REDIS_HOST: 'localhost',
+    AUTH_ACCESS_TOKEN_SECRET: 'local_dev_access_token_secret_change_me_0123456789',
+    OTP_PROVIDER: 'development',
+    OTP_HASH_SECRET: 'local_dev_otp_hash_secret_change_me_9876543210ab',
+    DEV_OTP_CODE: '246810',
+  });
+
+  it('applies OTP policy defaults', () => {
+    const config = validateEnvironment(dev());
+    expect(config).toMatchObject({
+      OTP_LENGTH: 6,
+      OTP_TTL_SECONDS: 300,
+      OTP_MAX_VERIFY_ATTEMPTS: 5,
+      AUTH_ACCESS_TOKEN_TTL_SECONDS: 900,
+      AUTH_REFRESH_TOKEN_TTL_DAYS: 30,
+    });
+  });
+
+  it('requires DEV_OTP_CODE for the development provider', () => {
+    const env = dev();
+    delete env.DEV_OTP_CODE;
+    expect(() => validateEnvironment(env)).toThrow('DEV_OTP_CODE');
+  });
+
+  it('requires DEV_OTP_CODE to match OTP_LENGTH', () => {
+    expect(() => validateEnvironment({ ...dev(), DEV_OTP_CODE: '1234' })).toThrow('DEV_OTP_CODE');
+  });
+
+  it('rejects short signing secrets', () => {
+    expect(() => validateEnvironment({ ...dev(), AUTH_ACCESS_TOKEN_SECRET: 'too-short' })).toThrow(
+      'AUTH_ACCESS_TOKEN_SECRET',
+    );
+  });
+
+  it('rejects reusing the token secret as the OTP hash secret', () => {
+    const env = dev();
+    expect(() =>
+      validateEnvironment({ ...env, OTP_HASH_SECRET: env.AUTH_ACCESS_TOKEN_SECRET }),
+    ).toThrow('OTP_HASH_SECRET');
+  });
+
+  it('rejects unknown OTP providers', () => {
+    expect(() => validateEnvironment({ ...dev(), OTP_PROVIDER: 'some-sms-vendor' })).toThrow(
+      'OTP_PROVIDER',
+    );
   });
 });

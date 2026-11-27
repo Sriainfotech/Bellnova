@@ -12,6 +12,7 @@ import {
   type HealthCheckResult,
 } from '@nestjs/terminus';
 import { ErrorResponse } from '../common/errors/error-response';
+import { Public } from '../modules/access-control/access.decorators';
 import { RedisHealthIndicator } from '../redis/redis.health';
 
 const DEPENDENCY_TIMEOUT_MS = 1500;
@@ -27,6 +28,7 @@ const DEPENDENCY_TIMEOUT_MS = 1500;
  * Responses never include connection strings, hostnames or raw driver errors.
  */
 @ApiTags('Health')
+@Public()
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

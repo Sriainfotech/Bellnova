@@ -6,19 +6,21 @@ Setup instructions: [../docs/development/SETUP.md](../docs/development/SETUP.md)
 
 ## Scripts
 
-| Command                                                         | Purpose                                                        |
-| --------------------------------------------------------------- | -------------------------------------------------------------- |
-| `npm run start:dev`                                             | Run with auto-reload (`node --watch` + ts-node)                |
-| `npm run build` / `npm start`                                   | Compile to `dist/` / run the compiled app                      |
-| `npm run format:check` / `npm run format`                       | Prettier check / fix                                           |
-| `npm run lint` / `npm run lint:fix`                             | ESLint (type-aware)                                            |
-| `npm run typecheck`                                             | TypeScript type check (src + tests)                            |
-| `npm test` / `npm run test:cov`                                 | Unit tests / with coverage                                     |
-| `npm run test:e2e`                                              | End-to-end tests (needs Docker services; uses `bellnova_test`) |
-| `npm run migration:run` / `migration:revert` / `migration:show` | Apply / roll back / list migrations                            |
-| `npm run migration:create -- src/database/migrations/<Name>`    | New empty migration                                            |
-| `npm run migration:generate -- src/database/migrations/<Name>`  | Migration from entity changes                                  |
-| `npm run migration:run:dist`                                    | Apply migrations from the compiled build (deployments)         |
+| Command                                                         | Purpose                                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `npm run start:dev`                                             | Run with auto-reload (`node --watch` + ts-node)                        |
+| `npm run build` / `npm start`                                   | Compile to `dist/` / run the compiled app                              |
+| `npm run format:check` / `npm run format`                       | Prettier check / fix                                                   |
+| `npm run lint` / `npm run lint:fix`                             | ESLint (type-aware)                                                    |
+| `npm run typecheck`                                             | TypeScript type check (src + tests)                                    |
+| `npm test` / `npm run test:cov`                                 | Unit tests / with coverage                                             |
+| `npm run test:e2e`                                              | End-to-end tests (needs Docker services; uses `bellnova_test`)         |
+| `npm run migration:run` / `migration:revert` / `migration:show` | Apply / roll back / list migrations                                    |
+| `npm run migration:create -- src/database/migrations/<Name>`    | New empty migration                                                    |
+| `npm run migration:generate -- src/database/migrations/<Name>`  | Migration from entity changes                                          |
+| `npm run migration:run:dist`                                    | Apply migrations from the compiled build (deployments)                 |
+| `npm run migration:check`                                       | Exit 1 if migrations are pending (CI/deploy gate)                      |
+| `npm run admin:bootstrap -- +91XXXXXXXXXX`                      | Create the first Super Admin of an environment (refuses if one exists) |
 
 ## Source layout
 

@@ -6,6 +6,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -24,6 +25,9 @@ export const DEPLOYED_ENVIRONMENTS: readonly NodeEnvironment[] = [
   NodeEnvironment.Staging,
   NodeEnvironment.Production,
 ];
+
+export const OTP_PROVIDERS = ['development'] as const;
+export type OtpProviderName = (typeof OTP_PROVIDERS)[number];
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'log', 'debug', 'verbose'] as const;
 export type LogLevelName = (typeof LOG_LEVELS)[number];
@@ -153,6 +157,74 @@ export class EnvironmentVariables {
   @Transform(toBoolean)
   @IsBoolean()
   REDIS_TLS: boolean = false;
+
+  // --- Authentication ---------------------------------------------------------
+  /** HMAC secret for signing access tokens (JWT, HS256). */
+  @IsString()
+  @MinLength(32)
+  AUTH_ACCESS_TOKEN_SECRET!: string;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(60)
+  @Max(3600)
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: number = 900;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  AUTH_REFRESH_TOKEN_TTL_DAYS: number = 30;
+
+  // --- OTP (policy values are configuration pending client decision OQ-004) ---
+  /**
+   * OTP delivery adapter. Only `development` exists today; it is refused in
+   * staging/production, so a deployed system cannot start until a real SMS
+   * provider adapter is implemented (OQ-004).
+   */
+  @IsIn(OTP_PROVIDERS)
+  OTP_PROVIDER!: OtpProviderName;
+
+  /** HMAC secret used to hash OTP codes before they are stored. */
+  @IsString()
+  @MinLength(32)
+  OTP_HASH_SECRET!: string;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(4)
+  @Max(8)
+  OTP_LENGTH: number = 6;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(60)
+  @Max(900)
+  OTP_TTL_SECONDS: number = 300;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  OTP_MAX_VERIFY_ATTEMPTS: number = 5;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(600)
+  OTP_RESEND_COOLDOWN_SECONDS: number = 60;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  OTP_MAX_REQUESTS_PER_HOUR: number = 5;
+
+  /** Fixed code accepted by the development OTP adapter. Development/test only. */
+  @Transform(emptyToUndefined)
+  @IsOptional()
+  @Matches(/^\d{4,8}$/)
+  DEV_OTP_CODE?: string;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */
@@ -192,6 +264,35 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     if (config.LOG_FORMAT !== 'json') {
       problems.push('LOG_FORMAT: must be "json" in staging/production');
     }
+    if (config.OTP_PROVIDER === 'development') {
+      problems.push(
+        'OTP_PROVIDER: the development OTP adapter is not allowed in staging/production (OQ-004)',
+      );
+    }
+    if (config.DEV_OTP_CODE !== undefined) {
+      problems.push('DEV_OTP_CODE: must not be set in staging/production');
+    }
+    for (const key of ['AUTH_ACCESS_TOKEN_SECRET', 'OTP_HASH_SECRET'] as const) {
+      if (looksLikePlaceholder(config[key])) {
+        problems.push(`${key}: must be a real secret in staging/production`);
+      }
+    }
+  }
+
+  // In staging/production the development provider itself is already rejected above.
+  if (config.OTP_PROVIDER === 'development' && !DEPLOYED_ENVIRONMENTS.includes(config.NODE_ENV)) {
+    if (config.DEV_OTP_CODE === undefined) {
+      problems.push('DEV_OTP_CODE: required when OTP_PROVIDER=development');
+    } else if (config.DEV_OTP_CODE.length !== config.OTP_LENGTH) {
+      problems.push('DEV_OTP_CODE: length must equal OTP_LENGTH');
+    }
+  }
+
+  if (
+    config.AUTH_ACCESS_TOKEN_SECRET !== undefined &&
+    config.AUTH_ACCESS_TOKEN_SECRET === config.OTP_HASH_SECRET
+  ) {
+    problems.push('OTP_HASH_SECRET: must differ from AUTH_ACCESS_TOKEN_SECRET');
   }
 
   if (problems.length > 0) {
