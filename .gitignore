@@ -1,0 +1,75 @@
+# ---------------------------------------------------------------
+# Bellnova monorepo .gitignore
+# ---------------------------------------------------------------
+
+# Secrets & environment ----------------------------------------
+# Never commit real environment files. Only *.example files are tracked.
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+key.properties
+
+# Client source documents ---------------------------------------
+# Client FTS/DRD are confidential. They are kept locally in
+# docs/requirements/ but are NOT committed unless the client
+# explicitly authorises storing them in the repository.
+docs/requirements/*.docx
+docs/requirements/*.pdf
+docs/requirements/~$*
+
+# Node / TypeScript ---------------------------------------------
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.eslintcache
+
+# Next.js -------------------------------------------------------
+.next/
+out/
+next-env.d.ts
+
+# Flutter / Dart ------------------------------------------------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+
+# Logs & runtime ------------------------------------------------
+logs/
+*.log
+*.pid
+
+# Docker local data ---------------------------------------------
+infrastructure/docker/data/
+
+# IDE / OS ------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
