@@ -1,8 +1,9 @@
 # Security Architecture
 
 > **Status:** sections 1–2 are **implemented**. Sections 3–6 are the **approved design
-> principles** from the master instructions; their concrete roles, permissions and audited
-> actions wait on the client FTS/DRD ([OQ-001, OQ-003, OQ-006, OQ-007](../requirements/OPEN_QUESTIONS.md)).
+> principles** from the master instructions, confirmed by FTS §11, §14 and DRD §2, §9.1, §10.
+> Concrete roles, privileged-access rules and retention wait on
+> [OQ-003, OQ-006, OQ-007, OQ-016](../requirements/OPEN_QUESTIONS.md).
 > Nothing in sections 3–6 is implemented yet.
 
 ## 1. Implemented controls

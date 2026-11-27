@@ -1,0 +1,186 @@
+# Requirements Traceability Matrix
+
+Links client requirements (FTS / DRD) to backend modules, the surfaces that use them, the
+client's phase and the implementation status. Analysis and conflicts:
+[REQUIREMENTS_ANALYSIS.md](REQUIREMENTS_ANALYSIS.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+
+**Surfaces:** PA = Patient App, DA = Partner/Driver App, HP = Hospital Portal,
+CC = Command Centre, FP = Fleet Owner Portal, AF = Admin & Finance, PW = Patient booking web
+(see OQ-010), ALL = every surface.
+
+**Phase:** MVP = FTS §15 / DRD MVP build; P2 = FTS §16 / DRD Phase 2; P3 = FTS §17;
+? = phase conflict (OQ-011).
+
+**Status:** `DONE` implemented and tested · `PARTIAL` foundation in place · `PLANNED` not
+started · `BLOCKED` waiting on an open question.
+
+All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only consume the APIs.
+
+## Platform foundation and non-functional
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| NFR-01 | Versioned REST/JSON APIs | FTS §13, DRD §9.1 | bootstrap | ALL | MVP | DONE (`/api/v1`) |
+| NFR-02 | OpenAPI 3.x specification | DRD §9.1 | bootstrap | ALL | MVP | DONE (`/api/docs/openapi.json`) |
+| NFR-03 | Request validation | DRD §9.1 | bootstrap | ALL | MVP | DONE (global ValidationPipe) |
+| NFR-04 | Structured error codes | DRD §9.1 | common/errors | ALL | MVP | DONE |
+| NFR-05 | Correlation IDs | DRD §9.1 | common/request-context | ALL | MVP | DONE |
+| NFR-06 | PostgreSQL + PostGIS for transactional and geospatial data | FTS §12, DRD §8 | database | — | MVP | DONE (PostgreSQL 17 / PostGIS 3.5) |
+| NFR-07 | Redis for caching / real-time state | FTS §12, DRD §8 | redis | — | MVP | DONE (client + health) |
+| NFR-08 | Separate dev / staging / production environments | DRD §8 | config | — | MVP | PARTIAL (env validation; no deployed envs) |
+| NFR-09 | Centralised logging | FTS §11 | common/logging | — | MVP | PARTIAL (structured JSON logs; no shipping yet) |
+| NFR-10 | Monitoring / health | FTS §11, DRD §8 | health | — | MVP | PARTIAL (liveness/readiness) |
+| NFR-11 | CI/CD | DRD §8, §14 | .github | — | MVP | PARTIAL (CI only; no CD, OQ-005) |
+| NFR-12 | Dependency checks | DRD §10 | CI | — | MVP | DONE (`npm audit` in CI) |
+| NFR-13 | Encryption in transit | FTS §11, DRD §10 | config | — | MVP | PARTIAL (DB TLS enforced in prod; HTTPS at load balancer, OQ-005) |
+| NFR-14 | Rate limiting | FTS §11, DRD §9.1 | common | ALL | MVP | PLANNED (with auth, Task 5) |
+| NFR-15 | Pagination | DRD §9.1 | common | ALL | MVP | PLANNED (first list endpoint) |
+| NFR-16 | Idempotency keys (booking submission, payment callbacks, settlement) | DRD §9.1 | common + bookings/payments | ALL | MVP | PLANNED |
+| NFR-17 | Durable queue (notifications, dispatch timeouts, webhooks) | DRD §8 | jobs | — | MVP | PLANNED (technology decision pending) |
+| NFR-18 | Object storage for documents | FTS §12 | storage | — | MVP | PLANNED |
+| NFR-19 | WebSockets / real-time with polling fallback | FTS §12, DRD §8 | realtime | PA, DA, HP, CC | MVP | PLANNED |
+| NFR-20 | Pluggable maps / geocoding / routing provider | FTS §12, DRD §8 | maps | ALL | MVP | PLANNED |
+| NFR-21 | Encryption at rest for sensitive data | FTS §11, DRD §10 | database | — | MVP | PLANNED (managed DB + field-level, OQ-005) |
+| NFR-22 | Backups, restore drills, DR | FTS §11, DRD §10 | infra | — | MVP | PLANNED (OQ-005) |
+| NFR-23 | 99.9% availability; horizontal scaling | FTS §11 | infra | — | MVP | PARTIAL (stateless app design) |
+| NFR-24 | Ordinary APIs < 2 s; load profile and SLOs before launch | FTS §11, DRD §13 | — | — | MVP | PLANNED |
+| NFR-25 | Multi-city configuration from day one | DRD §1.2, FTS §11 | admin-config | AF | MVP / P3 | PLANNED |
+| NFR-26 | India-region hosting, WAF, secrets management | FTS §12, DRD §8 | infra | — | MVP | BLOCKED (OQ-005) |
+| NFR-27 | SAST, pen test before go-live, vulnerability management | DRD §10 | CI / process | — | MVP | PLANNED |
+| NFR-28 | WCAG 2.2 AA, responsive, localisation tokens | DRD §11 | web / mobile | ALL UI | MVP | PLANNED (UI milestones) |
+
+## Identity, access, organisations, audit (Milestone 1, Tasks 5–6)
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| IAM-01 | OTP-based mobile login | FTS §3.1, DRD §3.1 | auth | PA, DA | MVP | BLOCKED (OQ-004 provider; dev adapter allowed) |
+| IAM-02 | Login for web users (hospital, fleet, command, admin) | DRD §5, FTS §3.4 | auth | HP, CC, FP, AF | MVP | BLOCKED (OQ-016) |
+| IAM-03 | MFA for privileged users | FTS §14, DRD §10 | auth | CC, AF | MVP | BLOCKED (OQ-007) |
+| IAM-04 | Device / session management | FTS §14 | auth | ALL | MVP | PLANNED (Task 5) |
+| IAM-05 | Roles per FTS §2 / DRD §2 | FTS §2, DRD §2 | access-control | ALL | MVP | BLOCKED (OQ-003) |
+| IAM-06 | Configurable role permissions | FTS §3.6 | access-control | AF | MVP | PLANNED (Task 5) |
+| IAM-07 | Organisation-level data isolation | DRD §2 | organizations, memberships | ALL | MVP | PLANNED (Task 5) |
+| IAM-08 | Hospital department/team access | DRD §5 | organizations | HP | MVP | PLANNED |
+| IAM-09 | Hospital user management | FTS §3.4, DRD §5 | memberships | HP | MVP | PLANNED |
+| IAM-10 | Fleet owner user management | FTS §3.3 | memberships | FP | MVP | PLANNED |
+| IAM-11 | Role- and purpose-based access; periodic access review | FTS §14, DRD §10 | access-control | AF | MVP | PLANNED |
+| IAM-12 | Profiles: self, family/dependants, attendants; emergency contacts | FTS §3.1, DRD §3.1 | patients | PA | MVP | PLANNED |
+| IAM-13 | Guest emergency-request flow | DRD §3.1 | auth, bookings | PA | ? | BLOCKED (OQ-013) |
+| AUD-01 | Log every sensitive action: actor, timestamp, record ID, reason | DRD §2 | audit | ALL | MVP | PLANNED (Task 6) |
+| AUD-02 | Tamper-evident / immutable audit records | FTS §11, DRD §6.1 | audit | AF | MVP | PLANNED (Task 6) |
+| AUD-03 | Audit review by supervisors / super admin | DRD §2 | audit | CC, AF | MVP | PLANNED |
+| AUD-04 | Audit retention | — | audit | AF | MVP | BLOCKED (OQ-006) |
+
+## Patient booking, tracking, post-trip
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| BKG-01 | Booking state machine | FTS §4, DRD §6.3 | bookings | ALL | MVP | BLOCKED (OQ-002) |
+| BKG-02 | Pickup by current location, pin, search, manual text, landmark | FTS §3.1, DRD §3.1–3.2 | bookings, maps | PA, HP | MVP | PLANNED |
+| BKG-03 | Service category: Patient Transport / BLS / ALS | DRD §1.2, §3.2 | catalogue | ALL | MVP | PLANNED |
+| BKG-04 | Mobility needs, oxygen/equipment requests, notes | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
+| BKG-05 | Book Now / Schedule Later / Inter-Hospital Transfer | DRD §3.2, FTS §3.1 | bookings | PA, HP | ? | BLOCKED (OQ-011) |
+| BKG-06 | Estimate or "quote required" with terms before confirmation | DRD §3.2, FTS §3.1 | tariffs | PA, HP | MVP | PLANNED |
+| BKG-07 | Availability provisional until partner accepts | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
+| BKG-08 | No unnecessary clinical data; hospital reference number | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
+| BKG-09 | Cancellation with reason code | FTS §3.1, §4 | bookings | PA, HP, CC | MVP | PLANNED |
+| BKG-10 | Idempotent booking submission | DRD §9.1 | bookings | PA, HP | MVP | PLANNED |
+| BKG-11 | Immutable status history | DRD §9.1 | bookings | ALL | MVP | PLANNED |
+| TRK-01 | Live map tracking with last-updated time and approximate ETA | DRD §3.3 | locations, realtime | PA, HP, CC | MVP | PLANNED |
+| TRK-02 | Vehicle/crew identifiers; change notifications | DRD §3.3 | trips | PA, HP | MVP | PLANNED |
+| TRK-03 | Share trip link with expiring token, no raw identifiers or exact locations | DRD §3.3, §9.1 | trips | PA | MVP | PLANNED |
+| TRK-04 | Masked call/chat | DRD §3.3 | communications | PA, DA | MVP | PLANNED (provider TBD) |
+| TRK-05 | Offline and GPS-stale warnings | DRD §3.3, §13 | locations | PA, CC | MVP | PLANNED |
+| TRK-06 | SOS / support with public emergency numbers | DRD §3.3, §10 | support | PA | MVP | PLANNED |
+| TRK-07 | Location sharing stops at the appropriate lifecycle point | DRD §13 | locations | PA | MVP | BLOCKED (OQ-002) |
+| PST-01 | Invoice / receipt with itemised adjustments | DRD §3.4, FTS §3.1 | invoices | PA, HP | MVP | PLANNED |
+| PST-02 | Trip history, feedback, ratings | FTS §3.1, DRD §3.4 | trips, feedback | PA | MVP | PLANNED |
+| PST-03 | Complaint tickets; refund status | DRD §3.4, FTS §15 | complaints | PA, HP, AF | MVP | PLANNED |
+
+## Partner onboarding, compliance, driver workflow, fleet
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| CMP-01 | Partner KYC, business and banking info, agreement, city authorisation | DRD §4.1 | partners | FP, AF | MVP | PLANNED |
+| CMP-02 | Vehicle documents (RC, permit, fitness, insurance), classification, equipment checklist, photos | DRD §4.1, FTS §3.6 | vehicles, compliance | FP, AF | MVP | PLANNED |
+| CMP-03 | Driver licence and crew credentials with validity and review status | DRD §4.1 | crew, compliance | FP, AF | MVP | PLANNED |
+| CMP-04 | Document record fields (type, number, authority, dates, status, verifier, evidence) | FTS §8 | compliance | FP, AF | MVP | PLANNED |
+| CMP-05 | Compliance states Draft/Pending/Approved/Suspended/Expired; only approved dispatchable | DRD §4.1 | compliance | ALL | MVP | PLANNED |
+| CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | PLANNED |
+| CMP-07 | Automatic blocking on critical expiry | FTS §8, §16, DRD §4.1 | compliance | — | ? | BLOCKED (OQ-011) |
+| CMP-08 | Suspension / delisting | FTS §3.6 | compliance | AF | MVP | PLANNED |
+| DRV-01 | Vehicle selection; online/offline; GPS heartbeat; battery/network indicators | FTS §3.2, DRD §4.2 | locations | DA | MVP | PLANNED |
+| DRV-02 | Job offer; accept/decline within configured timeout | DRD §4.2 | dispatch | DA | MVP | PLANNED |
+| DRV-03 | Trip statuses (geofenced or manual) | DRD §4.2 | trips | DA | MVP | BLOCKED (OQ-002) |
+| DRV-04 | OTP or equivalent pickup verification | FTS §3.2 | trips | DA, PA | MVP | PLANNED |
+| DRV-05 | Additional-charge authorisation; trip proof; cancellation reasons | FTS §3.2, DRD §4.2 | trips, tariffs | DA | MVP | PLANNED |
+| DRV-06 | Minimum necessary patient information for drivers | DRD §4.2 | trips | DA | MVP | PLANNED |
+| DRV-07 | Background location only during authorised trips | DRD §8 | — (mobile) | DA | MVP | PLANNED |
+| DRV-08 | Earnings and settlements view | FTS §3.2 | settlements | DA | MVP | PLANNED |
+| FLT-01 | Vehicles, drivers/crew, assignment, availability, utilisation, history | FTS §3.3, DRD §4.3 | fleet | FP | ? | PLANNED (OQ-011) |
+| FLT-02 | Expiry dashboard, suspensions, audit findings, training records | DRD §4.3 | compliance | FP | ? | PLANNED |
+| FLT-03 | Ledger, fees, taxes, deductions, payouts, disputes, statements | DRD §4.3 | settlements | FP | ? | PLANNED |
+
+## Hospital
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| HSP-01 | New / scheduled / discharge / referral / inter-hospital requests | FTS §3.4, §7, DRD §5 | bookings | HP | MVP / ? | PLANNED (scheduled: OQ-011) |
+| HSP-02 | Clinically selected category; clinician responsible for fitness | DRD §5 | bookings | HP | MVP | PLANNED |
+| HSP-03 | Availability / estimated arrival on request; assigned vehicle on acceptance | FTS §7 | dispatch | HP | MVP | PLANNED |
+| HSP-04 | Booking queue, live tracking, escalation, receiving hospital, closure | FTS §3.4, DRD §5 | bookings, trips | HP | MVP | PLANNED |
+| HSP-05 | Discharge planning: future slots and planned-discharge queue | FTS §7 | bookings | HP | ? | BLOCKED (OQ-011) |
+| HSP-06 | Recurring transport | FTS §3.4, §16 | bookings | HP | P2 | PLANNED |
+| HSP-07 | Enterprise accounts: cost centre, department, payer type, billing refs | FTS §7, DRD §5 | hospitals, invoices | HP | P2 | PLANNED |
+| HSP-08 | Account tariffs, credit limits, credit account, invoices | FTS §3.4, DRD §5 | contracts, invoices | HP, AF | MVP / P2 | PLANNED |
+| HSP-09 | MIS, SLA dashboard, monthly service-level reports | FTS §3.4, DRD §5 | reports | HP | MVP (essential) / P2 (advanced) | PLANNED |
+| HSP-10 | Consent/privacy notices; audit and export controls | DRD §5 | privacy, audit | HP | MVP | PLANNED |
+
+## Command centre and dispatch
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| DSP-01 | Eligibility filters before ranking (offline, suspended, non-compliant, zone, category, capability) | FTS §5, DRD §6.2 | dispatch | CC | MVP | PLANNED |
+| DSP-02 | Never dispatch incompatible vehicle because it is nearest | DRD §6.2 | dispatch | CC | MVP | PLANNED |
+| DSP-03 | Ranking by configurable factors | FTS §5, DRD §6.2 | dispatch | CC | MVP / P2 | PLANNED (partner score P2: OQ-011) |
+| DSP-04 | Sequential or batch offers | DRD §6.3 | dispatch | CC, DA | MVP | PLANNED |
+| DSP-05 | Override with mandatory reason and immutable audit trail | FTS §5, DRD §6.1 | dispatch, audit | CC | MVP | BLOCKED (OQ-014 who may override) |
+| DSP-06 | Live city map; vehicle states; stale-GPS indicators | FTS §3.5, DRD §6.1 | locations, realtime | CC | MVP | PLANNED |
+| DSP-07 | Segmented demand queue | DRD §6.1 | bookings | CC | MVP | PLANNED |
+| DSP-08 | Booking timeline, call notes, contact history, customer communication | FTS §3.5, DRD §6.1 | bookings, communications | CC | MVP | PLANNED |
+| DSP-09 | Escalation board; reassignment; incident flag; supervisor controls | FTS §3.5, DRD §6.1 | dispatch, incidents | CC | MVP | PLANNED |
+| DSP-10 | Service zones / city boundaries | FTS §3.6, §16, DRD §2 | admin-config | AF | ? | BLOCKED (OQ-011) |
+
+## Pricing, payments, billing, settlement
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| FIN-01 | Configurable tariff components | FTS §6, DRD §7 | tariffs | AF | MVP (basic) | PLANNED |
+| FIN-02 | No hard-coded commission, fees, settlement frequency, refund rules, contract rates | DRD §7, §15 | tariffs, settlements | — | MVP | PLANNED (design rule) |
+| FIN-03 | Price changes attributable to rule or authorised adjustment; estimate vs final bill | FTS §6, DRD §3.4 | tariffs | PA, HP | MVP | PLANNED |
+| FIN-04 | Quote versioning; customer approval of material changes | DRD §7, §3.4 | tariffs | PA, HP | MVP | PLANNED |
+| FIN-05 | Coupons / authorised concessions | FTS §3.7 | tariffs | AF | MVP | PLANNED |
+| FIN-06 | Gateway, UPI, cash, credit; no card storage | FTS §3.7, DRD §3.4 | payments | PA, HP | MVP | BLOCKED (DRD §15 payment collection, OQ-015) |
+| FIN-07 | Webhook verification; idempotent posting; partial/refunded/failed | DRD §7 | payments | — | MVP | PLANNED |
+| FIN-08 | Trip ledger; partner ledger (GBV, fee, taxes, adjustments, net) | FTS §3.7, DRD §7 | settlements | FP, AF | MVP | PLANNED |
+| FIN-09 | Configurable settlement batches; reconciliation; exception queue | DRD §7 | settlements | AF | MVP | PLANNED |
+| FIN-10 | Refunds; adjustments | FTS §3.7 | payments | AF | MVP | PLANNED |
+| FIN-11 | Hospital/corporate credit billing, ageing, collections, tax documents, export | FTS §3.7, DRD §7 | invoices | HP, AF | P2 | PLANNED |
+| FIN-12 | Tax fields | FTS §3.7 | invoices | AF | MVP | PLANNED |
+
+## Notifications, incidents, analytics, administration
+
+| ID | Requirement | Source | Module | Surface | Phase | Status |
+|---|---|---|---|---|---|---|
+| NOT-01 | Push/SMS for lifecycle events, offers, payments, expiry, escalation | FTS §9 | notifications | ALL | MVP | PLANNED |
+| NOT-02 | Central, versioned, multilingual templates; communication logs | FTS §9, §3.6 | notifications | AF | MVP | PLANNED |
+| INC-01 | One-tap incident reporting with severity, category and attachments | FTS §10 | incidents | DA, CC | MVP | PLANNED |
+| INC-02 | Immediate supervisor alerts for critical events | FTS §10 | incidents | CC | MVP | PLANNED |
+| INC-03 | Preserve trip timeline, GPS events, communications for investigation | FTS §10 | incidents, locations | CC, AF | MVP | PLANNED (retention: OQ-015) |
+| ANL-01 | Analytics set (FTS §3.8) | FTS §3.8 | reports | AF, HP | MVP (essential MIS) / P2 | PLANNED |
+| ANL-02 | Minimum management KPIs | FTS §18 | reports | AF | MVP | PLANNED |
+| ADM-01 | Tariff configuration, vehicle classification, equipment checklist | FTS §3.6 | admin-config | AF | MVP | PLANNED |
+| ADM-02 | Content / notification templates | FTS §3.6 | notifications | AF | MVP | PLANNED |
+| PRV-01 | Separate sensitive patient notes from booking metadata | FTS §14, DRD §10 | patients | — | MVP | PLANNED |
+| PRV-02 | Consent/notice, retention/deletion, data-subject requests, breach response | FTS §14, DRD §10 | privacy | ALL | MVP | PLANNED (legal review) |
+| SAF-01 | No diagnosis; no guaranteed response times; public emergency fallback | FTS §1, DRD §10 | — (all) | ALL | MVP | PLANNED (design rule) |

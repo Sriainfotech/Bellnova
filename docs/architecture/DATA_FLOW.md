@@ -2,7 +2,7 @@
 
 > **Status: DRAFT.** Covers the request pipeline that is implemented now. Business data flows
 > (booking → dispatch → trip → billing → settlement, hospital workflows, partner onboarding)
-> will be documented from the FTS/DRD once they are available ([OQ-001](../requirements/OPEN_QUESTIONS.md)).
+> will be documented as each domain is designed; the booking flow depends on [OQ-002](../requirements/OPEN_QUESTIONS.md).
 
 ## 1. HTTP request pipeline (implemented)
 

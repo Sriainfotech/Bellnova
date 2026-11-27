@@ -1,9 +1,9 @@
 # System Architecture
 
 > **Status: DRAFT (infrastructure level).** This describes the platform shape set by the
-> master development instructions and what is built so far. Domain-level architecture
-> (workflows, states, entities) will be added after the client FTS/DRD have been analysed
-> ([OQ-001](../requirements/OPEN_QUESTIONS.md#oq-001-client-fts-and-drd-documents-not-available)).
+> master development instructions and client documents, and what is built so far.
+> Domain-level architecture (workflows, states, entities) will be added module by module,
+> following [REQUIREMENTS_ANALYSIS.md](../requirements/REQUIREMENTS_ANALYSIS.md).
 
 ## 1. Context
 
@@ -64,7 +64,7 @@
 ## 4. Planned capabilities (not yet built)
 
 - Identity (OTP login), organisations, memberships, RBAC, audit: Milestone 1, Tasks 5–6
-  (blocked on OQ-001 and OQ-003).
+  (waiting on OQ-003, OQ-007, OQ-012, OQ-016).
 - Real-time channel (WebSockets) for GPS heartbeat, trip status and dispatch. It must handle
   stale locations, lost connectivity, reconnection and controlled location sharing.
 - Background jobs (Redis-backed queue) for notifications, settlements and reports.

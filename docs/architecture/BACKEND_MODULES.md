@@ -1,8 +1,8 @@
 # Backend Modules
 
-> **Status: DRAFT.** The module list comes from the master development instructions. Each
-> module's responsibilities and entities will be confirmed against the client FTS/DRD before
-> it is implemented ([OQ-001](../requirements/OPEN_QUESTIONS.md#oq-001-client-fts-and-drd-documents-not-available)).
+> **Status: DRAFT.** The module list comes from the master development instructions and now
+> traces to the client FTS/DRD in [REQUIREMENTS_TRACEABILITY.md](../requirements/REQUIREMENTS_TRACEABILITY.md).
+> Responsibilities will be refined as open questions close.
 
 ## Module rules
 
@@ -31,7 +31,7 @@
 
 | # | Module | Purpose (to be confirmed against FTS/DRD) | Milestone | Status |
 |---|---|---|---|---|
-| 1 | `auth` | OTP login, provider abstraction, sessions/tokens | M1 Task 5 | BLOCKED (OQ-001, OQ-003, OQ-004) |
+| 1 | `auth` | OTP login, provider abstraction, sessions/tokens | M1 Task 5 | BLOCKED (OQ-003, OQ-007, OQ-012, OQ-016; dev OTP adapter allowed) |
 | 2 | `users` | User accounts and profiles | M1 Task 5 | BLOCKED |
 | 3 | `organizations` | Hospitals, fleet partners, operations organisations | M1 Task 5 | BLOCKED |
 | 4 | `memberships` | User ↔ organisation membership and role assignment | M1 Task 5 | BLOCKED |
@@ -59,7 +59,7 @@
 
 ## Business rules to preserve (from the master instructions)
 
-These guide future modules. Their exact parameters must come from the FTS/DRD.
+These guide future modules. They are confirmed by FTS §5–6 and DRD §6–7.
 
 - **Dispatch:** only *eligible* vehicles are considered. Eligibility covers online
   availability, compliance, service category, crew capability, equipment, service zone and

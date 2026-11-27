@@ -4,9 +4,9 @@ Bellnova coordinates emergency and scheduled medical transport between patients,
 ambulance partners, hospitals and an operations command centre.
 
 > **Status: Milestone 1 — Project Foundation (in progress).**
-> The backend infrastructure foundation is in place. Requirements analysis and the
-> identity/organisation/audit modules are **blocked** until the client's FTS and DRD
-> documents are supplied. See [docs/requirements/OPEN_QUESTIONS.md](docs/requirements/OPEN_QUESTIONS.md).
+> The backend infrastructure foundation and the requirements analysis are complete. The
+> identity/organisation/RBAC and audit modules wait on client decisions OQ-003, OQ-007,
+> OQ-012 and OQ-016. See [docs/requirements/OPEN_QUESTIONS.md](docs/requirements/OPEN_QUESTIONS.md).
 
 ## Repository layout
 

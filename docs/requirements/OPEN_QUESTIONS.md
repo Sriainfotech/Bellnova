@@ -2,107 +2,241 @@
 
 Status values: **OPEN** (needs an answer), **ANSWERED** (answer recorded, not yet applied),
 **CLOSED** (applied). Business rules may only be implemented once their question is closed
-with an approved answer.
+with an approved answer. Where engineering gives a *recommendation*, it is a proposal, not a
+decision.
 
-| ID | Topic | Owner | Status |
-|---|---|---|---|
-| OQ-001 | Client FTS and DRD documents not available | Client / project lead | OPEN (BLOCKER) |
-| OQ-002 | Booking lifecycle differs between FTS and DRD | Client | OPEN (BLOCKER for booking state machine) |
-| OQ-003 | User roles and organisation types | Client | OPEN (BLOCKER for Task 5) |
-| OQ-004 | OTP / SMS provider | Client | OPEN |
-| OQ-005 | Hosting provider, region and data residency | Client | OPEN |
-| OQ-006 | Audit log retention period and access | Client / legal | OPEN |
-| OQ-007 | Privileged access policy (super administrators) | Client | OPEN |
-| OQ-008 | Storage of client documents in the repository | Client / project lead | OPEN |
-| TD-001 | Backend framework and database stack | Project lead | CLOSED |
+| ID | Topic | Decision owner | Blocks | Status |
+|---|---|---|---|---|
+| OQ-001 | Client FTS and DRD documents | Project lead | — | CLOSED |
+| OQ-002 | Booking lifecycle differs between FTS and DRD | Client | Booking state machine, trip statuses | OPEN |
+| OQ-003 | Final role list | Client | **M1 Task 5** (role seed data) | OPEN |
+| OQ-004 | OTP / SMS provider and OTP policy | Client | Production OTP (dev adapter not blocked) | OPEN |
+| OQ-005 | Hosting provider, region, environments | Client | Deployment, encryption at rest, backups | OPEN |
+| OQ-006 | Audit log retention and access | Client / legal | Audit retention jobs | OPEN |
+| OQ-007 | Privileged access policy and MFA method | Client | **M1 Task 5** (privileged login) | OPEN |
+| OQ-008 | Storing client documents in the repository | Project lead | — | OPEN |
+| OQ-009 | Precedence between FTS and DRD | Client | Every conflict below | OPEN |
+| OQ-010 | Patient booking **web** surface (FTS §15) | Client | Architecture (ADR-001) | OPEN |
+| OQ-011 | MVP vs Phase 2 conflicts | Client | Scheduled bookings, compliance blocking, zones, partner score, fleet portal | OPEN |
+| OQ-012 | Users in more than one organisation | Client | **M1 Task 5** (membership model) | OPEN |
+| OQ-013 | Guest emergency-request flow | Client / legal | Patient booking | OPEN |
+| OQ-014 | Who may override automated dispatch | Client | Dispatch override | OPEN |
+| OQ-015 | Management decisions in DRD §15 | Client management | Payments, retention, launch | OPEN |
+| OQ-016 | Login method for web users | Client | **M1 Task 5** (web authentication) | OPEN |
+| OQ-017 | Design mockup observations | Client / design | UI milestones | OPEN |
+| TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
 
-## OQ-001: Client FTS and DRD documents not available
+## OQ-001: Client FTS and DRD documents (CLOSED)
 
-**Context.** The master instructions name `docs/requirements/BELLNOVA_FTS.docx` and
-`docs/requirements/BELLNOVA_DRD.docx` as the primary source of truth. Neither file was in the
-repository or on the development machine on 2026-11-27.
+Received 2026-11-27 as PDFs: the FTS (*Bellnova 24x7 Digital Platform – Functional & Technical
+Specification*, undated, no version number) and the DRD (*Mobile App & Web Platform Developer
+Requirements Document*, v1.0, 14 November 2026, "confidential working draft"). Analysed in
+[REQUIREMENTS_ANALYSIS.md](REQUIREMENTS_ANALYSIS.md).
 
-**Impact.**
-- `REQUIREMENTS_ANALYSIS.md` and `REQUIREMENTS_TRACEABILITY.md` cannot be written.
-- The identity, organisation, role/permission and audit modules (Milestone 1, Tasks 5–6) are
-  on hold, because roles, organisation types and audited actions come from the documents.
-- Requirement-independent work went ahead with the project lead's approval: repository
-  structure, backend bootstrap, PostgreSQL/PostGIS, Redis, health checks, tests and CI.
-
-**Needed.** Both documents, placed in `docs/requirements/` locally.
+**Follow-up:** each developer should keep local copies in `docs/requirements/` (git-ignored;
+see OQ-008). Please ask the client for a version number and date on the FTS, so later
+revisions can be traced.
 
 ---
 
 ## OQ-002: Booking lifecycle differs between FTS and DRD
 
-**Context.** The project lead reports that the FTS and DRD describe the booking lifecycle at
-different levels of detail. This cannot be checked until OQ-001 is resolved.
+Full comparison: [REQUIREMENTS_ANALYSIS.md §5](REQUIREMENTS_ANALYSIS.md#5-booking-and-trip-lifecycle-comparison-oq-002).
 
-**Needed.** Once the documents are read, the two lifecycles will be compared side by side here.
-The client must then approve a single set of states and transitions, including cancellation,
-no-show, reassignment and failed-dispatch paths, before the booking state machine is built.
+- **FTS §4:** 12 states: CREATED, VALIDATED, SEARCHING, OFFERED, ACCEPTED, EN ROUTE, ARRIVED,
+  ON TRIP, AT DESTINATION, COMPLETED, CANCELLED, FAILED/UNFULFILLED.
+- **DRD §6.3:** 8 states: CREATED, SEARCHING, ASSIGNED, EN_ROUTE, ARRIVED, ON_TRIP, COMPLETED,
+  CANCELLED/FAILED.
+- **DRD §4.2** adds driver steps *Patient Onboard, Destination Reached, Handover*.
+- **DRD §3.3** uses patient labels *Requested → Searching → Assigned → ...*.
 
----
+**Questions for the client:**
+1. Which list is authoritative?
+2. Are VALIDATED, OFFERED, AT_DESTINATION and HANDOVER separate states?
+3. ACCEPTED or ASSIGNED?
+4. Does COMPLETED include financial closure?
+5. Are CANCELLED and FAILED separate?
+6. Which reassignment and backward transitions are allowed?
+7. Who confirms handover?
 
-## OQ-003: User roles and organisation types
-
-**Context.** Multi-organisation isolation and RBAC (Task 5) need the authoritative list of
-roles (patient, partner or driver, crew, dispatcher, hospital staff, fleet manager, finance,
-administrator, ...), organisation types (hospital, fleet partner, Bellnova operations, ...)
-and each role's permissions.
-
-**Needed.** This list from the FTS/DRD, plus confirmation of whether a user can belong to
-more than one organisation, and with different roles in each.
-
----
-
-## OQ-004: OTP / SMS provider
-
-**Needed.** The production SMS/OTP provider (and any DLT registration requirements in India),
-OTP length, expiry, resend limits and lockout policy, unless these are given in the FTS/DRD.
-Until then only a development-only OTP adapter, disabled in production, will be built.
+**Engineering recommendation (for discussion only):**
+- Use the FTS's 12 states as the internal booking states, with CANCELLED and FAILED kept
+  separate, and HANDOVER recorded as a required event before COMPLETED.
+- Track **financial status separately** from operational status.
+- Model dispatch offers as their own records, so one booking can have several offers.
+- Show patients the DRD §3.3 labels as a simplified view of the internal states.
 
 ---
 
-## OQ-005: Hosting, region and data residency
+## OQ-003: Final role list
 
-**Needed.** Target cloud provider and region, plus any requirement to keep data in India.
-This affects managed PostgreSQL (PostGIS support), managed Redis and backup policy.
+FTS §2 lists 13 roles; DRD §2 lists 10 (comparison in REQUIREMENTS_ANALYSIS §2).
+**Questions:**
+1. Are **Customer Support** and **Business Administrator** (FTS only) required, and what may
+   each do?
+2. How do Business Administrator and Super Admin differ?
+3. Do **EMT/medical crew** log in separately from drivers (FTS "where separately
+   authenticated"), or share the Driver/EMT role (DRD)?
+4. Is there a **fleet-side compliance staff** role (DRD §1.1 lists "compliance staff" as Fleet
+   Portal users), separate from Bellnova's Compliance/Quality role?
+5. Do you confirm the DRD §2 permission table as the starting point?
+
+**Engineering approach meanwhile:** roles and permissions will be stored as **data** (seeded
+by migration and editable by authorised admins, FTS §3.6), not hard-coded. Only the seed
+content waits on this answer.
+
+---
+
+## OQ-004: OTP / SMS provider and OTP policy
+
+**Needed:** production SMS/OTP provider (including India DLT template registration), OTP
+length, validity period, resend limits, attempt limits and lockout duration. Until then, only a
+development-only OTP adapter, disabled in production, is built, with policy values held as
+configuration.
+
+---
+
+## OQ-005: Hosting, region and environments
+
+FTS §12 and DRD §8 require India-region hosting, containers, managed DB, WAF, monitoring,
+backups and separate dev/staging/production environments. **Needed:** the cloud provider and
+account ownership. The deployment pipeline, encryption at rest and backup set-up depend on it.
 
 ---
 
 ## OQ-006: Audit log retention and access
 
-**Needed.** How long audit records must be kept, who may read them, and whether they must be
-exportable for regulators or hospitals. Subject to legal review.
+**Needed:** how long audit records, trip timelines, GPS events and communication logs are kept
+(FTS §9, §10; DRD §15 "tracking retention"), who may read and export them, and the legal basis.
+Subject to legal review (DPDP Act).
 
 ---
 
-## OQ-007: Privileged access policy
+## OQ-007: Privileged access policy and MFA method
 
-**Needed.** Who may hold super-administrator rights, whether elevated access needs a recorded
-reason or time limit (break-glass), and whether privileged users need a second factor beyond
-OTP.
+FTS §14 and DRD §10 require MFA for privileged users. **Questions:**
+1. Which roles count as privileged? Engineering proposes: Super Admin, Business Administrator,
+   Finance, Shift Supervisor, Compliance/Quality, and Hospital Administrator.
+2. Which second factor? Engineering proposes an authenticator app (TOTP), with recovery codes,
+   in addition to the primary login.
+3. Should super-admin elevated actions require a recorded reason or a time-limited
+   ("break-glass") grant?
 
 ---
 
 ## OQ-008: Storing client documents in the repository
 
-**Context.** The FTS and DRD are confidential. `.gitignore` currently keeps them out of Git.
+The FTS and DRD are marked confidential. `.gitignore` keeps `*.docx` and `*.pdf` in
+`docs/requirements/` out of Git. **Needed:** confirmation that they should stay out of the
+(private) repository and where the controlled master copy lives.
 
-**Needed.** Confirmation of whether they may be committed to the private repository, or
-should stay in a separate controlled location.
+---
+
+## OQ-009: Precedence between FTS and DRD
+
+The FTS calls itself the "Primary Execution Document". The DRD calls itself the
+"implementation-ready functional baseline" (v1.0, draft). **Needed:** which document wins
+when they conflict (OQ-002, OQ-003, OQ-011, OQ-014), or a single reconciled baseline signed
+off by the client (DRD §12 Discovery exit criterion: "signed requirements").
+
+---
+
+## OQ-010: Patient booking web surface
+
+FTS §15 MVP includes a "patient booking **web**/app MVP". ADR-001 has no patient-facing web
+app. **Question:** must patients be able to book from a web browser in the MVP? If so, should
+this be a fifth app under `bellnova-web/`, part of the public website, or a responsive web
+build of the Flutter Patient App? An ADR-001 amendment would be needed.
+
+---
+
+## OQ-011: MVP vs Phase 2 conflicts
+
+See [REQUIREMENTS_ANALYSIS.md §8](REQUIREMENTS_ANALYSIS.md#8-mvp-vs-later-phases). **For each,
+please confirm MVP or Phase 2:**
+1. Scheduled bookings (*Schedule Later*).
+2. Discharge planning queue and recurring transport.
+3. Automatic blocking of expired or non-compliant resources. DRD §4.1 already says only
+   approved resources are dispatchable.
+4. Service-zone eligibility. Is the MVP a single Hyderabad zone?
+5. Partner score in ranking.
+6. Fleet Owner Portal scope in the MVP.
+7. Telugu and Hindi.
+
+---
+
+## OQ-012: Users in more than one organisation
+
+**Questions:** can one person belong to several organisations, for example a driver working
+for two fleet owners, or a coordinator at two hospitals? Can they hold different roles in
+each? Engineering will design the membership model to allow this, so a "no" answer is just a
+validation rule.
+
+---
+
+## OQ-013: Guest emergency-request flow
+
+DRD §3.1: a guest emergency request "where legally and operationally appropriate".
+**Needed:** whether to offer it, what minimum verification applies (e.g. phone OTP only), and
+how abuse is prevented. Legal/operational sign-off is required.
+
+---
+
+## OQ-014: Who may override automated dispatch
+
+FTS §5: "authorized **dispatchers**" may override ranking with a mandatory reason. DRD §2
+assigns "override assignment with reason" to the **Shift Supervisor**, while Dispatchers
+"assign/reassign". **Question:** may dispatchers override ranking, or only supervisors, or
+dispatchers with supervisor approval?
+
+---
+
+## OQ-015: Management decisions in DRD §15
+
+Legal operating entity; brand/domain control (`www.bellnovaemergency.com`); app-store
+publisher accounts; payment collection (merchant of record, tax, refunds); partner fees
+(commercial approval); emergency classification protocols (medical/legal advisers); hospital
+desk rollout; tracking-data retention and share-link expiry; verified support number and email.
+Payments (FIN-06) and launch depend on these.
+
+---
+
+## OQ-016: Login method for web users
+
+The documents specify OTP login for the mobile apps (FTS §3.1, DRD §3.1) and "hospital-specific
+login" for the Hospital Portal (DRD §5), but not how hospital, fleet, command-centre and admin
+users sign in. **Question:** mobile-number OTP for everyone, or e-mail/password (or company
+SSO) for web users? Either way, privileged roles also need MFA (OQ-007).
+
+---
+
+## OQ-017: Design mockup observations
+
+A dashboard mockup (booking panel, live map, nearby ambulances, hospitals, KPIs) was shared
+on 2026-11-27. It is useful for the UI milestones. Points to confirm before it is used in
+production:
+1. **Which surface is it?** It mixes Command Centre (live map, live trips), Hospital (book
+   ambulance) and Admin (fleet, billing, partner management) navigation.
+2. **Real hospital brands and logos** appear in the "Hospitals Nearby" panel. Using them in
+   production needs agreements with those hospitals.
+3. The **support phone number** shown must be a verified operational number (DRD §11, §15).
+4. **"Avg. Response Time" KPI.** DRD §10 says the software must not guarantee response times.
+   Showing measured averages internally is fine; patient-facing wording needs review.
+5. **"Neonatal"** patient option. Neonatal is a controlled extension, not in the pilot classes
+   (DRD §1.2).
+6. **Sample data** (names, vehicle registrations, booking IDs) must be replaced with clearly
+   fictitious data in demos and never mixed with real records.
 
 ---
 
 ## TD-001: Backend framework and database stack (CLOSED)
 
 **Decision.** NestJS (TypeScript) with PostgreSQL/PostGIS, TypeORM and Redis; React (Next.js)
-for web; Flutter for mobile. These follow the master development instructions.
+for web; Flutter for mobile. This matches both client documents (FTS §12, DRD §8).
 
 **History.** On 2026-11-27 a switch of the backend to Python/Django was raised. The project
-lead then confirmed the existing stack: *"don't change, use the existing ones only"*. Later
-the same day the full repository architecture was formally confirmed as
+lead then confirmed the existing stack: *"don't change, use the existing ones only"*. Later the
+same day the full repository architecture was formally confirmed as
 [ADR-001](../architecture/TECHNOLOGY_DECISIONS.md#adr-001-one-repository-three-areas-centralised-backend-approved).
