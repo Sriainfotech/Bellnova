@@ -37,7 +37,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | NFR-15 | Pagination | DRD §9.1 | common | ALL | MVP | PARTIAL (keyset paging on audit logs) |
 | NFR-16 | Idempotency keys (booking submission, payment callbacks, settlement) | DRD §9.1 | common + bookings/payments | ALL | MVP | PLANNED |
 | NFR-17 | Durable queue (notifications, dispatch timeouts, webhooks) | DRD §8 | jobs | — | MVP | PLANNED (technology decision pending) |
-| NFR-18 | Object storage for documents | FTS §12 | storage | — | MVP | PLANNED |
+| NFR-18 | Object storage for documents | FTS §12 | storage | — | MVP | DONE (S3-compatible storage; SeaweedFS locally; TDR-010) |
 | NFR-19 | WebSockets / real-time with polling fallback | FTS §12, DRD §8 | realtime | PA, DA, HP, CC | MVP | PLANNED |
 | NFR-20 | Pluggable maps / geocoding / routing provider | FTS §12, DRD §8 | maps | ALL | MVP | PLANNED |
 | NFR-21 | Encryption at rest for sensitive data | FTS §11, DRD §10 | database | — | MVP | PLANNED (managed DB + field-level, OQ-005) |
@@ -101,14 +101,14 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| CMP-01 | Partner KYC, business and banking info, agreement, city authorisation | DRD §4.1 | partners | FP, AF | MVP | PLANNED |
-| CMP-02 | Vehicle documents (RC, permit, fitness, insurance), classification, equipment checklist, photos | DRD §4.1, FTS §3.6 | vehicles, compliance | FP, AF | MVP | PLANNED |
-| CMP-03 | Driver licence and crew credentials with validity and review status | DRD §4.1 | crew, compliance | FP, AF | MVP | PLANNED |
-| CMP-04 | Document record fields (type, number, authority, dates, status, verifier, evidence) | FTS §8 | compliance | FP, AF | MVP | PLANNED |
-| CMP-05 | Compliance states Draft/Pending/Approved/Suspended/Expired; only approved dispatchable | DRD §4.1 | compliance | ALL | MVP | PLANNED |
-| CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | PLANNED |
-| CMP-07 | Automatic blocking on critical expiry | FTS §8, §16, DRD §4.1 | compliance | — | ? | BLOCKED (OQ-011) |
-| CMP-08 | Suspension / delisting | FTS §3.6 | compliance | AF | MVP | PLANNED |
+| CMP-01 | Partner KYC, business and banking info, agreement, city authorisation | DRD §4.1 | partners | FP, AF | MVP | PARTIAL (business profile + KYC/agreement/city documents; bank details deferred M2-D4) |
+| CMP-02 | Vehicle documents (RC, permit, fitness, insurance), classification, equipment checklist, photos | DRD §4.1, FTS §3.6 | vehicles, compliance | FP, AF | MVP | DONE (RC, permit, fitness, insurance, photographs; classification; equipment checklist) |
+| CMP-03 | Driver licence and crew credentials with validity and review status | DRD §4.1 | crew, compliance | FP, AF | MVP | DONE (driving licence + crew credentials with validity and review status) |
+| CMP-04 | Document record fields (type, number, authority, dates, status, verifier, evidence) | FTS §8 | compliance | FP, AF | MVP | DONE (type, number, authority, dates, status, verifier, evidence files) |
+| CMP-05 | Compliance states Draft/Pending/Approved/Suspended/Expired; only approved dispatchable | DRD §4.1 | compliance | ALL | MVP | DONE (state machine; only APPROVED + valid documents are dispatch-eligible; rules OQ-018) |
+| CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | PARTIAL (expiry dashboard API; alert delivery with notifications module) |
+| CMP-07 | Automatic blocking on critical expiry | FTS §8, §16, DRD §4.1 | compliance | — | ? | DONE (live eligibility + expiry sweep; confirm phase OQ-011) |
+| CMP-08 | Suspension / delisting | FTS §3.6 | compliance | AF | MVP | DONE (suspend/reinstate with reason; audited) |
 | DRV-01 | Vehicle selection; online/offline; GPS heartbeat; battery/network indicators | FTS §3.2, DRD §4.2 | locations | DA | MVP | PLANNED |
 | DRV-02 | Job offer; accept/decline within configured timeout | DRD §4.2 | dispatch | DA | MVP | PLANNED |
 | DRV-03 | Trip statuses (geofenced or manual) | DRD §4.2 | trips | DA | MVP | BLOCKED (OQ-002) |
@@ -117,8 +117,8 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | DRV-06 | Minimum necessary patient information for drivers | DRD §4.2 | trips | DA | MVP | PLANNED |
 | DRV-07 | Background location only during authorised trips | DRD §8 | — (mobile) | DA | MVP | PLANNED |
 | DRV-08 | Earnings and settlements view | FTS §3.2 | settlements | DA | MVP | PLANNED |
-| FLT-01 | Vehicles, drivers/crew, assignment, availability, utilisation, history | FTS §3.3, DRD §4.3 | fleet | FP | ? | PLANNED (OQ-011) |
-| FLT-02 | Expiry dashboard, suspensions, audit findings, training records | DRD §4.3 | compliance | FP | ? | PLANNED |
+| FLT-01 | Vehicles, drivers/crew, assignment, availability, utilisation, history | FTS §3.3, DRD §4.3 | fleet | FP | ? | PARTIAL (vehicles, crew, live status; assignment/utilisation later) |
+| FLT-02 | Expiry dashboard, suspensions, audit findings, training records | DRD §4.3 | compliance | FP | ? | PARTIAL (expiry dashboard, suspensions; training records later) |
 | FLT-03 | Ledger, fees, taxes, deductions, payouts, disputes, statements | DRD §4.3 | settlements | FP | ? | PLANNED |
 
 ## Hospital
@@ -179,7 +179,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | INC-03 | Preserve trip timeline, GPS events, communications for investigation | FTS §10 | incidents, locations | CC, AF | MVP | PLANNED (retention: OQ-015) |
 | ANL-01 | Analytics set (FTS §3.8) | FTS §3.8 | reports | AF, HP | MVP (essential MIS) / P2 | PLANNED |
 | ANL-02 | Minimum management KPIs | FTS §18 | reports | AF | MVP | PLANNED |
-| ADM-01 | Tariff configuration, vehicle classification, equipment checklist | FTS §3.6 | admin-config | AF | MVP | PLANNED |
+| ADM-01 | Tariff configuration, vehicle classification, equipment checklist | FTS §3.6 | admin-config | AF | MVP | PARTIAL (vehicle classification + equipment checklist; tariffs later) |
 | ADM-02 | Content / notification templates | FTS §3.6 | notifications | AF | MVP | PLANNED |
 | PRV-01 | Separate sensitive patient notes from booking metadata | FTS §14, DRD §10 | patients | — | MVP | PLANNED |
 | PRV-02 | Consent/notice, retention/deletion, data-subject requests, breach response | FTS §14, DRD §10 | privacy | ALL | MVP | PLANNED (legal review) |

@@ -39,12 +39,12 @@
 | 6 | `audit` | Append-only, hash-chained audit log; read and integrity APIs | M1 Task 6 | DONE |
 | 6a | `account` | `/users/me` self-service | M1 Task 5 | DONE |
 | 7 | `patients` | Patient records (minimum necessary data) | Later | Not started |
-| 8 | `partners` | Ambulance partner onboarding | Later | Not started |
-| 9 | `fleet` | Fleet management | Later | Not started |
+| 8 | `partners` → **`fleet`** | Partner profile (KYC details) | M2 | DONE (bank details deferred) |
+| 9 | `fleet` | Fleet management (vehicles, crew lists, live eligibility) | M2 | PARTIAL (assignment/utilisation later) |
 | 10 | `hospitals` | Hospital management and workflows | Later | Not started |
-| 11 | `vehicles` | Vehicles, categories, equipment | Later | Not started |
-| 12 | `crew` | Crew and capability records | Later | Not started |
-| 13 | `compliance` | Documents, expiry, suspension | Later | Not started |
+| 11 | `vehicles` → **`fleet`** | Vehicles, categories, equipment | M2 | DONE |
+| 12 | `crew` → **`fleet`** | Crew compliance (Driver/EMT memberships) | M2 | DONE (capabilities later) |
+| 13 | `compliance` → **`fleet`** | Documents, evidence files, review workflow, expiry, suspension | M2 | DONE (rules: OQ-018) |
 | 14 | `bookings` | Booking intake and lifecycle | Later | Not started; lifecycle blocked on OQ-002 |
 | 15 | `dispatch` | Eligibility, ranking, assignment, audited overrides | Later | Not started |
 | 16 | `trips` | Trip execution and status | Later | Not started |

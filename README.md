@@ -39,6 +39,7 @@ Details: [docs/architecture/MONOREPO_STRUCTURE.md](docs/architecture/MONOREPO_ST
 | Backend | Node.js 22, TypeScript, NestJS 11, REST + OpenAPI |
 | Database | PostgreSQL 17 + PostGIS 3.5, TypeORM 1.x (migrations only) |
 | Cache / jobs | Redis 7.4 (never the system of record) |
+| Object storage | S3-compatible (SeaweedFS locally) for compliance evidence |
 | Web | React with Next.js, TypeScript (later milestone) |
 | Mobile | Flutter / Dart for Android and iOS (later milestone) |
 | Tooling | Docker Desktop, GitHub Actions, ESLint, Prettier, Jest |

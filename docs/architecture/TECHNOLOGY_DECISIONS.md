@@ -145,3 +145,32 @@ as the first development machine did.
 **Decision.** As specified in the master instructions and confirmed by the project lead on
 2026-11-27 (see TD-001 in [OPEN_QUESTIONS.md](../requirements/OPEN_QUESTIONS.md)).
 Implementation starts after the backend foundation and API contracts are in place.
+
+---
+
+## TDR-010: S3-compatible object storage; SeaweedFS for local development
+
+**Context.** FTS §12 requires object storage for documents. Milestone 2 stores compliance
+evidence (document scans, vehicle photos). The project lead chose S3-compatible storage with
+MinIO locally (M2-D3). On 2026-11-30, MinIO community images on Docker Hub and Quay required
+registry authentication to pull, so they can't be the default for every developer.
+
+**Decision.**
+- The backend uses `@aws-sdk/client-s3` against any S3-compatible service (`STORAGE_ENDPOINT`;
+  leave it empty for AWS S3).
+- Local development and CI run **SeaweedFS 4.53** (`chrislusf/seaweedfs`, Apache-2.0), with
+  authenticated S3 access only.
+
+**Rules.**
+- Objects are private. Files are streamed through the API after an authorisation check, and
+  every download is audited.
+- Keys contain only IDs.
+- File types are detected from content (PDF, JPEG, PNG only), with a size limit
+  (`STORAGE_MAX_UPLOAD_MB`).
+- In staging/production, `STORAGE_SERVER_SIDE_ENCRYPTION=true` (encryption at rest) and an
+  https endpoint are enforced at startup.
+
+**Consequences.**
+- The production provider follows the hosting decision (OQ-005). AWS S3 and most clouds' S3
+  APIs work without code changes.
+- Malware scanning of uploads is not yet implemented and should be added before go-live.

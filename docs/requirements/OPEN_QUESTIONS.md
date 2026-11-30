@@ -24,6 +24,7 @@ decision.
 | OQ-015 | Management decisions in DRD §15 | Client management | Payments, retention, launch | OPEN |
 | OQ-016 | Login method for web users | Client | — | CLOSED (mobile OTP for all) |
 | OQ-017 | Design mockup observations | Client / design | UI milestones | OPEN |
+| OQ-018 | Compliance workflow rules (Milestone 2) | Client | Confirmation of engineering defaults | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
@@ -263,3 +264,32 @@ for web; Flutter for mobile. This matches both client documents (FTS §12, DRD �
 lead then confirmed the existing stack: *"don't change, use the existing ones only"*. Later the
 same day the full repository architecture was formally confirmed as
 [ADR-001](../architecture/TECHNOLOGY_DECISIONS.md#adr-001-one-repository-three-areas-centralised-backend-approved).
+
+---
+
+## OQ-018: Compliance workflow rules (Milestone 2)
+
+The DRD gives the compliance **states** (Draft / Pending / Approved / Suspended / Expired) but not
+the transition rules. Milestone 2 implements these engineering defaults, all in
+`bellnova-backend/src/modules/fleet/compliance-rules.ts`:
+
+1. **Submit** needs every required document present, not rejected and not expired. **Approve**
+   needs each one verified and unexpired, plus all required equipment recorded as present.
+2. **Return**, **suspend** and **reinstate** need a reason. Reinstating leads back to `PENDING`,
+   meaning a fresh review, not straight to `APPROVED`.
+3. **Expiry:** an approved resource becomes `EXPIRED` when a required document lapses. A
+   document is valid through its expiry date in India time. Renewing early keeps the resource
+   eligible.
+4. **Dispatch eligibility** needs the partner, the resource and all required documents to be
+   valid.
+5. **Editing:** vehicle and partner details can be edited only in `DRAFT`. Verified evidence
+   can't be changed.
+6. **Conflict of interest:** a reviewer can't review an organisation they belong to.
+
+**Needed:** the client's confirmation or changes. Also needed: the reminder lead times for
+expiry alerts (FTS §8, "configurable alerts"; delivery comes with the notifications module).
+
+**Milestone 2 decisions recorded (project lead, 2026-11-30):** M2-D1 required documents = DRD
+list; M2-D2 equipment checklist admin-managed and empty; M2-D3 S3-compatible storage
+(SeaweedFS locally); M2-D4 bank details deferred. See
+[MILESTONE_2_PLAN.md](../milestones/MILESTONE_2_PLAN.md).

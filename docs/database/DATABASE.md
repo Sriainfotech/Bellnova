@@ -49,6 +49,7 @@ The TypeORM CLI reads connection settings from the environment, falling back to
 | Migration | Effect |
 |---|---|
 | `1795737600000-EnableDatabaseExtensions` | Enables `postgis`, `pgcrypto` (for `gen_random_uuid()`) and `citext` |
+| `1795996800000-CreateFleetCompliance` | `service_categories` (PT/BLS/ALS seeded), `document_types` (DRD list; required: RC, permit, fitness, insurance, driving licence), `equipment_items` + `service_category_equipment` (empty), `partner_profiles`, `vehicles`, `vehicle_equipment`, `crew_compliance`, `compliance_documents`, `compliance_document_files`; fleet/compliance permissions |
 | `1795766400000-CreateIdentityAccessAndAudit` | `users`, `organizations` (one `PLATFORM` row seeded), `roles` (10 DRD roles seeded), `permissions` + `role_permissions` (Milestone 1 set seeded), `organization_memberships`, `membership_roles`, `otp_challenges`, `auth_sessions`, `audit_logs` (append-only triggers) |
 
 Identity tables at a glance:

@@ -137,6 +137,17 @@ exist.
 cannot disable the triggers. In local development the app role owns the schema. Retention:
 OQ-006.
 
+## 5a. Compliance evidence files (Milestone 2)
+
+| Aspect | Implementation |
+|---|---|
+| Accepted types | PDF, JPEG, PNG detected from **file content** (magic bytes); the declared type and file name are ignored. HTML, SVG, archives and executables are rejected. |
+| Size | `STORAGE_MAX_UPLOAD_MB` (default 10) → 413 |
+| Storage | Private bucket; keys contain only IDs; SHA-256 recorded and sent as an integrity checksum; server-side encryption required in staging/production |
+| Access | Streamed through the API after organisation/permission checks; `Cache-Control: no-store`; forced download; every download audited (platform-override flag for reviewers) |
+| Immutability | Evidence can be added only while a document is pending; verified or rejected documents can't change |
+| Not yet | Malware scanning of uploads (before go-live) |
+
 ## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields

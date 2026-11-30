@@ -43,6 +43,7 @@ starts the containers and waits until they are healthy.
 |---|---|---|
 | PostgreSQL 17 + PostGIS 3.5 | `127.0.0.1:55432` | databases `bellnova` (dev) and `bellnova_test` (e2e) |
 | Redis 7.4 | `127.0.0.1:56379` | password required |
+| Object storage (SeaweedFS 4.53, S3 API) | `127.0.0.1:58333` | access key required; the backend creates buckets in development |
 
 The non-default ports avoid clashing with locally installed PostgreSQL or Redis. Change them
 in `infrastructure\docker\.env` and `bellnova-backend\.env` together if needed.
