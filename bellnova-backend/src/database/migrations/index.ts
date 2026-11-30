@@ -3,6 +3,7 @@ import { EnableDatabaseExtensions1795737600000 } from './1795737600000-EnableDat
 import { CreateIdentityAccessAndAudit1795766400000 } from './1795766400000-CreateIdentityAccessAndAudit';
 import { CreateFleetCompliance1795996800000 } from './1795996800000-CreateFleetCompliance';
 import { CreateBookingDispatch1796040000000 } from './1796040000000-CreateBookingDispatch';
+import { CreateBillingLedger1796083200000 } from './1796083200000-CreateBillingLedger';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -18,4 +19,5 @@ export const MIGRATIONS: MixedList<Function> = [
   CreateIdentityAccessAndAudit1795766400000,
   CreateFleetCompliance1795996800000,
   CreateBookingDispatch1796040000000,
+  CreateBillingLedger1796083200000,
 ];

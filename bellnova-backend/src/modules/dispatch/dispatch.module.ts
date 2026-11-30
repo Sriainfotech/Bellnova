@@ -26,5 +26,6 @@ import { DriverService } from './driver.service';
     DispatchController,
   ],
   providers: [BookingStateService, BookingsService, DispatchService, DriverService],
+  exports: [BookingsService, DriverService],
 })
 export class DispatchModule {}

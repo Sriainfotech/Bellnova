@@ -28,6 +28,9 @@ export const DEPLOYED_ENVIRONMENTS: readonly NodeEnvironment[] = [
   NodeEnvironment.Production,
 ];
 
+export const PAYMENT_PROVIDERS = ['none', 'test'] as const;
+export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
+
 export const OTP_PROVIDERS = ['development'] as const;
 export type OtpProviderName = (typeof OTP_PROVIDERS)[number];
 
@@ -316,6 +319,20 @@ export class EnvironmentVariables {
   /** Comma-separated public emergency numbers shown when no ambulance is found (DRD §3.3, §10). */
   @Matches(/^\d{3,8}(,\d{3,8})*$/)
   PUBLIC_EMERGENCY_NUMBERS: string = '112,108';
+
+  // --- Payments (no real gateway yet, decision M4-D1) -------------------------
+  /**
+   * Payment gateway adapter for webhooks. `none` disables gateway webhooks;
+   * `test` is a development-only HMAC provider, refused in staging/production.
+   */
+  @IsIn(PAYMENT_PROVIDERS)
+  PAYMENT_PROVIDER: PaymentProviderName = 'none';
+
+  @Transform(emptyToUndefined)
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  PAYMENT_TEST_WEBHOOK_SECRET?: string;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */
@@ -360,6 +377,11 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
         'OTP_PROVIDER: the development OTP adapter is not allowed in staging/production (OQ-004)',
       );
     }
+    if (config.PAYMENT_PROVIDER === 'test') {
+      problems.push(
+        'PAYMENT_PROVIDER: the test payment provider is not allowed in staging/production',
+      );
+    }
     if (config.DEV_OTP_CODE !== undefined) {
       problems.push('DEV_OTP_CODE: must not be set in staging/production');
     }
@@ -392,6 +414,10 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     } else if (config.DEV_OTP_CODE.length !== config.OTP_LENGTH) {
       problems.push('DEV_OTP_CODE: length must equal OTP_LENGTH');
     }
+  }
+
+  if (config.PAYMENT_PROVIDER === 'test' && !config.PAYMENT_TEST_WEBHOOK_SECRET) {
+    problems.push('PAYMENT_TEST_WEBHOOK_SECRET: required when PAYMENT_PROVIDER=test');
   }
 
   if (

@@ -16,7 +16,7 @@ export async function createTestApp(
     controllers: extraControllers,
   }).compile();
 
-  const app = moduleRef.createNestApplication({ logger: ['error'] });
+  const app = moduleRef.createNestApplication({ logger: ['error'], rawBody: true });
   try {
     configureApp(app);
     await app.init();

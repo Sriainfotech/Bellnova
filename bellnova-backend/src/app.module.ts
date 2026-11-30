@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/c
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
+import { DomainEventsModule } from './common/events/domain-events';
 import { RequestLoggingMiddleware } from './common/logging/request-logging.middleware';
 import { CorrelationIdMiddleware } from './common/request-context/correlation-id.middleware';
 import { validateEnvironment } from './config/env.validation';
@@ -13,6 +14,7 @@ import { AccountModule } from './modules/account/account.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
+import { BillingModule } from './modules/billing/billing.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
@@ -39,6 +41,7 @@ import { StorageModule } from './storage/storage.module';
       validate: validateEnvironment,
     }),
     DatabaseModule,
+    DomainEventsModule,
     RedisModule,
     StorageModule,
     HealthModule,
@@ -51,6 +54,7 @@ import { StorageModule } from './storage/storage.module';
     AccountModule,
     FleetModule,
     DispatchModule,
+    BillingModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

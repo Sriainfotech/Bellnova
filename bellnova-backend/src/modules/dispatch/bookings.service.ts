@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { createHash } from 'node:crypto';
 import { DataSource, EntityManager, In, QueryFailedError } from 'typeorm';
+import { DomainEvents } from '../../common/events/domain-events';
 import type { AppConfigService } from '../../config/config.helpers';
 import { stableStringify } from '../audit/audit-hash';
 import { AuditService } from '../audit/audit.service';
@@ -69,6 +70,7 @@ export class BookingsService {
     private readonly state: BookingStateService,
     private readonly dispatch: DispatchService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
   ) {}
 
   get emergencyNumbers(): string[] {
@@ -176,6 +178,7 @@ export class BookingsService {
       throw error;
     }
 
+    await this.events.publish({ type: 'booking.created', bookingId: booking.id });
     try {
       await this.dispatch.searchAndOffer(booking.id, { userId: null });
     } catch (error) {
@@ -260,14 +263,51 @@ export class BookingsService {
 
   // --- Views -------------------------------------------------------------------------
 
+  /**
+   * Fare summary for the booking view. Read-only view over the billing
+   * module's tables (like the access-control read model), so dispatch does not
+   * depend on billing. Full detail: GET .../bookings/{id}/bill.
+   */
+  private async fareSummary(bookingId: string) {
+    const [row] = await this.dataSource.query<
+      {
+        billing_status: string;
+        payment_status: string;
+        estimate_total: string | null;
+        current_kind: string | null;
+        current_total: string | null;
+      }[]
+    >(
+      `SELECT f.billing_status, f.payment_status,
+              (SELECT total_paise FROM fare_quotes q WHERE q.booking_id = f.booking_id AND q.kind = 'ESTIMATE'
+                ORDER BY version LIMIT 1)::text AS estimate_total,
+              (SELECT kind FROM fare_quotes q WHERE q.booking_id = f.booking_id ORDER BY version DESC LIMIT 1) AS current_kind,
+              (SELECT total_paise FROM fare_quotes q WHERE q.booking_id = f.booking_id ORDER BY version DESC LIMIT 1)::text AS current_total
+         FROM booking_financials f WHERE f.booking_id = $1`,
+      [bookingId],
+    );
+    if (!row) return { status: 'QUOTE_REQUIRED' as const };
+    return {
+      status: row.billing_status,
+      paymentStatus: row.payment_status,
+      estimatedTotalPaise: row.estimate_total === null ? null : Number(row.estimate_total),
+      finalTotalPaise:
+        row.current_kind && row.current_kind !== 'ESTIMATE' && row.current_total !== null
+          ? Number(row.current_total)
+          : null,
+      currency: 'INR',
+    };
+  }
+
   /** Requester-facing view (patient or hospital). */
   async requesterView(booking: Booking) {
-    const [details, history, vehicle] = await Promise.all([
+    const [details, history, vehicle, fare] = await Promise.all([
       this.dataSource
         .getRepository(BookingPatientDetails)
         .findOneOrFail({ where: { bookingId: booking.id } }),
       this.history(booking.id),
       this.vehicleSnapshot(booking),
+      this.fareSummary(booking.id),
     ]);
     const searching = booking.status === 'SEARCHING' || booking.status === 'OFFERED';
     return {
@@ -278,7 +318,7 @@ export class BookingsService {
         mobilityNeeds: details.mobilityNeeds,
         notes: details.notes,
       },
-      fare: { status: 'QUOTE_REQUIRED' as const },
+      fare,
       availabilityNote: searching
         ? 'Availability is provisional until an ambulance partner accepts the booking'
         : null,

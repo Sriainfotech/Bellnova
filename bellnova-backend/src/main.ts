@@ -13,7 +13,8 @@ function enabledLogLevels(level: LogLevel): LogLevel[] {
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // rawBody: payment webhooks verify signatures over the exact bytes received.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   const config = app.get<AppConfigService>(ConfigService);
 
   app.useLogger(

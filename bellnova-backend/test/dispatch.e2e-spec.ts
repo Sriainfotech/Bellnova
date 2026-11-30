@@ -144,6 +144,10 @@ describe('Bookings, dispatch and trip execution (e2e)', () => {
     // ambulance (it would legitimately be offered to this suite's vehicles).
     await db.query(`UPDATE vehicle_availability SET status = 'OFFLINE' WHERE status <> 'OFFLINE'`);
     await db.query(`UPDATE dispatch_offers SET status = 'WITHDRAWN' WHERE status = 'OFFERED'`);
+    // Fares are covered by billing.e2e-spec; dispatch scenarios run without tariffs.
+    await db.query(
+      `UPDATE tariff_plans SET status = 'RETIRED', retired_at = now() WHERE status = 'ACTIVE'`,
+    );
     await db.query(
       `UPDATE bookings SET status = 'FAILED', status_reason = 'e2e cleanup'
         WHERE status NOT IN ('COMPLETED', 'CANCELLED', 'FAILED')`,

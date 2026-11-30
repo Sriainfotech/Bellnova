@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
+import { DomainEvents } from '../../common/events/domain-events';
 import { AuditService } from '../audit/audit.service';
 import { ComplianceService } from '../fleet/compliance.service';
 import { type BookingStatus, isTrackingActive, nextCrewStatus } from './booking-rules';
@@ -56,6 +57,7 @@ export class DriverService {
     private readonly dispatch: DispatchService,
     private readonly state: BookingStateService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
   ) {}
 
   async membershipOf(organizationId: string, userId: string): Promise<string> {
@@ -336,6 +338,9 @@ export class DriverService {
         await this.dispatch.releaseVehicle(tx, booking.assignedVehicleId, 'ONLINE');
       }
     });
+    if (to === 'COMPLETED') {
+      await this.events.publish({ type: 'booking.completed', bookingId });
+    }
     return this.dataSource.getRepository(Booking).findOneOrFail({ where: { id: bookingId } });
   }
 }

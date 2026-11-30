@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 import type { AppConfigService } from '../../config/config.helpers';
+import { DomainEvents } from '../../common/events/domain-events';
 import { AuditService } from '../audit/audit.service';
 import { ComplianceService, type Eligibility } from '../fleet/compliance.service';
 import { REASSIGNABLE, requesterCanCancel } from './booking-rules';
@@ -61,6 +62,7 @@ export class DispatchService implements OnApplicationBootstrap, OnApplicationShu
     private readonly state: BookingStateService,
     private readonly compliance: ComplianceService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -534,7 +536,7 @@ export class DispatchService implements OnApplicationBootstrap, OnApplicationShu
   async fail(bookingId: string, reason: string, actorUserId: string): Promise<Booking> {
     if (!reason?.trim())
       throw new BadRequestException('A reason is required to mark a booking failed');
-    return this.dataSource.transaction(async (tx) => {
+    const failed = await this.dataSource.transaction(async (tx) => {
       const booking = await this.state.lock(tx, bookingId);
       await this.withdrawOpenOffer(tx, bookingId, 'Booking marked failed');
       if (booking.assignedVehicleId)
@@ -553,6 +555,8 @@ export class DispatchService implements OnApplicationBootstrap, OnApplicationShu
       );
       return booking;
     });
+    await this.events.publish({ type: 'booking.closed_without_trip', bookingId });
+    return failed;
   }
 
   /**
@@ -566,7 +570,7 @@ export class DispatchService implements OnApplicationBootstrap, OnApplicationShu
     actorUserId: string,
     asRequester: boolean,
   ): Promise<Booking> {
-    return this.dataSource.transaction(async (tx) => {
+    const cancelled = await this.dataSource.transaction(async (tx) => {
       const locked = await this.state.lock(tx, booking.id);
       if (asRequester && !requesterCanCancel(locked.status)) {
         throw new ConflictException(`A booking cannot be cancelled once it is ${locked.status}`);
@@ -602,6 +606,8 @@ export class DispatchService implements OnApplicationBootstrap, OnApplicationShu
       );
       return locked;
     });
+    await this.events.publish({ type: 'booking.closed_without_trip', bookingId: booking.id });
+    return cancelled;
   }
 
   async withdrawOpenOffer(tx: EntityManager, bookingId: string, reason: string): Promise<void> {
