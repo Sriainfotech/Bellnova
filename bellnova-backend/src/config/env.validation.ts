@@ -283,6 +283,39 @@ export class EnvironmentVariables {
   @Min(0)
   @Max(1440)
   COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES: number = 60;
+
+  // --- Dispatch (defaults pending client confirmation, OQ-019) ----------------
+  /** Seconds a crew has to accept an offer before it moves to the next ambulance. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(10)
+  @Max(600)
+  DISPATCH_OFFER_TIMEOUT_SECONDS: number = 60;
+
+  /** A vehicle whose last location is older than this is not offered jobs. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(30)
+  @Max(1800)
+  DISPATCH_LOCATION_STALE_SECONDS: number = 120;
+
+  /** Maximum straight-line distance from pickup for automatic offers. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  DISPATCH_MAX_RADIUS_KM: number = 50;
+
+  /** How often expired offers are processed. 0 disables the in-process timer. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  DISPATCH_TIMEOUT_CHECK_INTERVAL_SECONDS: number = 5;
+
+  /** Comma-separated public emergency numbers shown when no ambulance is found (DRD §3.3, §10). */
+  @Matches(/^\d{3,8}(,\d{3,8})*$/)
+  PUBLIC_EMERGENCY_NUMBERS: string = '112,108';
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */

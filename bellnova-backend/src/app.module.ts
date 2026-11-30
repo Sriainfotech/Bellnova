@@ -13,6 +13,7 @@ import { AccountModule } from './modules/account/account.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
+import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RolesModule } from './modules/roles/roles.module';
@@ -49,6 +50,7 @@ import { StorageModule } from './storage/storage.module';
     AccessControlModule,
     AccountModule,
     FleetModule,
+    DispatchModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

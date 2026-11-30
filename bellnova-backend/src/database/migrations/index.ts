@@ -2,6 +2,7 @@ import type { MixedList } from 'typeorm';
 import { EnableDatabaseExtensions1795737600000 } from './1795737600000-EnableDatabaseExtensions';
 import { CreateIdentityAccessAndAudit1795766400000 } from './1795766400000-CreateIdentityAccessAndAudit';
 import { CreateFleetCompliance1795996800000 } from './1795996800000-CreateFleetCompliance';
+import { CreateBookingDispatch1796040000000 } from './1796040000000-CreateBookingDispatch';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -16,4 +17,5 @@ export const MIGRATIONS: MixedList<Function> = [
   EnableDatabaseExtensions1795737600000,
   CreateIdentityAccessAndAudit1795766400000,
   CreateFleetCompliance1795996800000,
+  CreateBookingDispatch1796040000000,
 ];

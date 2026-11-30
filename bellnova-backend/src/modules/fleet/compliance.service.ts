@@ -407,6 +407,81 @@ export class ComplianceService {
     return result;
   }
 
+  /**
+   * Combined live eligibility of vehicle + on-duty driver pairs, used by the
+   * dispatch module before every offer and again on acceptance.
+   * Keyed by vehicle ID. The driver must still hold an ACTIVE DRIVER_EMT
+   * membership of the same fleet partner.
+   */
+  async dispatchEligibility(
+    pairs: { organizationId: string; vehicleId: string; driverMembershipId: string }[],
+  ): Promise<Map<string, Eligibility>> {
+    const result = new Map<string, Eligibility>();
+    if (pairs.length === 0) return result;
+
+    const vehicles = await this.dataSource
+      .getRepository(Vehicle)
+      .find({ where: { id: In(pairs.map((p) => p.vehicleId)) } });
+    const crewRows = await this.dataSource.query<
+      {
+        membership_id: string;
+        organization_id: string;
+        membership_status: string;
+        is_driver: boolean;
+        compliance_status: ComplianceStatus | null;
+      }[]
+    >(
+      `SELECT m.id AS membership_id, m.organization_id, m.status AS membership_status,
+              EXISTS (SELECT 1 FROM membership_roles mr JOIN roles r ON r.id = mr.role_id
+                       WHERE mr.membership_id = m.id AND r.code = $2) AS is_driver,
+              cc.compliance_status
+         FROM organization_memberships m
+         LEFT JOIN crew_compliance cc ON cc.membership_id = m.id
+        WHERE m.id = ANY($1::uuid[])`,
+      [pairs.map((p) => p.driverMembershipId), DRIVER_ROLE],
+    );
+
+    for (const organizationId of new Set(pairs.map((p) => p.organizationId))) {
+      const orgPairs = pairs.filter((p) => p.organizationId === organizationId);
+      const orgVehicles = vehicles.filter(
+        (v) => v.organizationId === organizationId && orgPairs.some((p) => p.vehicleId === v.id),
+      );
+      const vehicleResults = await this.vehicleEligibility(organizationId, orgVehicles);
+      const crewResults = await this.crewEligibility(
+        organizationId,
+        orgPairs.map((p) => ({
+          membershipId: p.driverMembershipId,
+          status:
+            crewRows.find((c) => c.membership_id === p.driverMembershipId)?.compliance_status ??
+            'DRAFT',
+        })),
+      );
+
+      for (const pair of orgPairs) {
+        const reasons: string[] = [];
+        const vehicle = vehicleResults.get(pair.vehicleId);
+        if (!vehicle) reasons.push('Vehicle not found for this fleet partner');
+        else reasons.push(...vehicle.blockingReasons);
+
+        const crew = crewRows.find((c) => c.membership_id === pair.driverMembershipId);
+        if (!crew || crew.organization_id !== organizationId || !crew.is_driver) {
+          reasons.push('Driver: not a Driver/EMT of this fleet partner');
+        } else {
+          if (crew.membership_status !== 'ACTIVE') {
+            reasons.push(`Driver: membership is ${crew.membership_status}`);
+          }
+          const crewResult = crewResults.get(pair.driverMembershipId);
+          // Partner reasons are already included via the vehicle; keep driver-specific ones.
+          for (const reason of crewResult?.blockingReasons ?? []) {
+            if (!reasons.includes(reason)) reasons.push(`Driver: ${reason}`);
+          }
+        }
+        result.set(pair.vehicleId, { eligible: reasons.length === 0, blockingReasons: reasons });
+      }
+    }
+    return result;
+  }
+
   private async partnerBlockers(
     manager: EntityManager,
     organizationId: string,
