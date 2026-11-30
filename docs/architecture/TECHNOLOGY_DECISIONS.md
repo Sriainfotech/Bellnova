@@ -148,6 +148,21 @@ Implementation starts after the backend foundation and API contracts are in plac
 
 ---
 
+## TDR-011: In-process domain events between modules
+
+**Context.** Billing must react to dispatch (booking created, trip completed, closed without trip)
+without dispatch depending on billing.
+
+**Decision.** A small in-process `DomainEvents` bus (`src/common/events/domain-events.ts`).
+- Events are published **after** the originating transaction commits.
+- Handler failures are logged and never affect the publisher.
+- Billing handlers are idempotent; anything they cannot finish appears in the finance review queue.
+
+**Consequences.** Delivery is best-effort and in-memory. It is replaced by the durable job queue
+(DRD §8) when that technology is chosen.
+
+---
+
 ## TDR-010: S3-compatible object storage; SeaweedFS for local development
 
 **Context.** FTS §12 requires object storage for documents. Milestone 2 stores compliance

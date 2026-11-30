@@ -49,10 +49,10 @@
 | 15 | `dispatch` | Eligibility, ranking, sequential offers, audited overrides | M3 | DONE |
 | 16 | `trips` → **`dispatch`** | Trip execution and status | M3 | DONE |
 | 17 | `locations` → **`dispatch`** | GPS heartbeat, stale-location handling | M3 | DONE (polling; WebSockets later) |
-| 18 | `tariffs` | Configurable tariffs and fare estimation | Later | Not started |
-| 19 | `payments` | Payment processing | Later | Not started |
-| 20 | `invoices` | Final bills and invoices | Later | Not started |
-| 21 | `settlements` | Partner settlements | Later | Not started |
+| 18 | `tariffs` → **`billing`** | Configurable tariffs and fare estimation | M4 | DONE (values from finance) |
+| 19 | `payments` → **`billing`** | Payment recording, gateway webhooks, refunds | M4 | PARTIAL (no real gateway yet) |
+| 20 | `invoices` → **`billing`** | Final bills and invoices | M4 | DONE |
+| 21 | `settlements` → **`billing`** | Partner ledger, settlement batches, reconciliation | M4 | DONE (payout rails later) |
 | 22 | `notifications` | SMS, push, e-mail | Later | Not started |
 | 23 | `incidents` | Operational incidents | Later | Not started |
 | 24 | `complaints` | Complaints handling | Later | Not started |

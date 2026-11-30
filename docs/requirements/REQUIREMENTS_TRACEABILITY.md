@@ -80,7 +80,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | BKG-03 | Service category: Patient Transport / BLS / ALS | DRD §1.2, §3.2 | catalogue | ALL | MVP | DONE |
 | BKG-04 | Mobility needs, oxygen/equipment requests, notes | DRD §3.2 | bookings | PA, HP | MVP | DONE (mobility needs, notes; stored separately from booking data) |
 | BKG-05 | Book Now / Schedule Later / Inter-Hospital Transfer | DRD §3.2, FTS §3.1 | bookings | PA, HP | ? | PARTIAL (Book Now; Schedule Later deferred, M3-D4) |
-| BKG-06 | Estimate or "quote required" with terms before confirmation | DRD §3.2, FTS §3.1 | tariffs | PA, HP | MVP | PARTIAL (shows "quote required"; fare engine in tariff milestone) |
+| BKG-06 | Estimate or "quote required" with terms before confirmation | DRD §3.2, FTS §3.1 | tariffs | PA, HP | MVP | DONE (estimate before booking or "quote required"; M4-D3) |
 | BKG-07 | Availability provisional until partner accepts | DRD §3.2 | bookings | PA, HP | MVP | DONE |
 | BKG-08 | No unnecessary clinical data; hospital reference number | DRD §3.2 | bookings | PA, HP | MVP | DONE (hospital reference; no clinical fields) |
 | BKG-09 | Cancellation with reason code | FTS §3.1, §4 | bookings | PA, HP, CC | MVP | DONE (reason codes as data, OQ-019) |
@@ -93,7 +93,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | TRK-05 | Offline and GPS-stale warnings | DRD §3.3, §13 | locations | PA, CC | MVP | DONE (stale flag for requester and command centre) |
 | TRK-06 | SOS / support with public emergency numbers | DRD §3.3, §10 | support | PA | MVP | PARTIAL (public emergency numbers on failure; staffed SOS later) |
 | TRK-07 | Location sharing stops at the appropriate lifecycle point | DRD §13 | locations | PA | MVP | DONE (sharing stops at completion) |
-| PST-01 | Invoice / receipt with itemised adjustments | DRD §3.4, FTS §3.1 | invoices | PA, HP | MVP | PLANNED |
+| PST-01 | Invoice / receipt with itemised adjustments | DRD §3.4, FTS §3.1 | invoices | PA, HP | MVP | DONE (itemised bill, invoice number, adjustments) |
 | PST-02 | Trip history, feedback, ratings | FTS §3.1, DRD §3.4 | trips, feedback | PA | MVP | PLANNED |
 | PST-03 | Complaint tickets; refund status | DRD §3.4, FTS §15 | complaints | PA, HP, AF | MVP | PLANNED |
 
@@ -113,13 +113,13 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | DRV-02 | Job offer; accept/decline within configured timeout | DRD §4.2 | dispatch | DA | MVP | DONE (sequential offers, configurable timeout) |
 | DRV-03 | Trip statuses (geofenced or manual) | DRD §4.2 | trips | DA | MVP | DONE (manual one-step transitions) |
 | DRV-04 | OTP or equivalent pickup verification | FTS §3.2 | trips | DA, PA | MVP | PLANNED (pickup OTP, OQ-019 #6) |
-| DRV-05 | Additional-charge authorisation; trip proof; cancellation reasons | FTS §3.2, DRD §4.2 | trips, tariffs | DA | MVP | PLANNED |
+| DRV-05 | Additional-charge authorisation; trip proof; cancellation reasons | FTS §3.2, DRD §4.2 | trips, tariffs | DA | MVP | DONE (crew tolls/parking/additional charges; cash recording) |
 | DRV-06 | Minimum necessary patient information for drivers | DRD §4.2 | trips | DA | MVP | DONE (no patient details before acceptance) |
 | DRV-07 | Background location only during authorised trips | DRD §8 | — (mobile) | DA | MVP | PLANNED |
-| DRV-08 | Earnings and settlements view | FTS §3.2 | settlements | DA | MVP | PLANNED |
+| DRV-08 | Earnings and settlements view | FTS §3.2 | settlements | DA | MVP | PARTIAL (fleet statement API; per-driver earnings later) |
 | FLT-01 | Vehicles, drivers/crew, assignment, availability, utilisation, history | FTS §3.3, DRD §4.3 | fleet | FP | ? | PARTIAL (vehicles, crew, live status; assignment/utilisation later) |
 | FLT-02 | Expiry dashboard, suspensions, audit findings, training records | DRD §4.3 | compliance | FP | ? | PARTIAL (expiry dashboard, suspensions; training records later) |
-| FLT-03 | Ledger, fees, taxes, deductions, payouts, disputes, statements | DRD §4.3 | settlements | FP | ? | PLANNED |
+| FLT-03 | Ledger, fees, taxes, deductions, payouts, disputes, statements | DRD §4.3 | settlements | FP | ? | PARTIAL (partner ledger, payout batches, statements; disputes and downloads later) |
 
 ## Hospital
 
@@ -132,7 +132,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | HSP-05 | Discharge planning: future slots and planned-discharge queue | FTS §7 | bookings | HP | ? | BLOCKED (OQ-011) |
 | HSP-06 | Recurring transport | FTS §3.4, §16 | bookings | HP | P2 | PLANNED |
 | HSP-07 | Enterprise accounts: cost centre, department, payer type, billing refs | FTS §7, DRD §5 | hospitals, invoices | HP | P2 | PLANNED |
-| HSP-08 | Account tariffs, credit limits, credit account, invoices | FTS §3.4, DRD §5 | contracts, invoices | HP, AF | MVP / P2 | PLANNED |
+| HSP-08 | Account tariffs, credit limits, credit account, invoices | FTS §3.4, DRD §5 | contracts, invoices | HP, AF | MVP / P2 | PARTIAL (contract tariffs, credit status, invoices; credit limits later) |
 | HSP-09 | MIS, SLA dashboard, monthly service-level reports | FTS §3.4, DRD §5 | reports | HP | MVP (essential) / P2 (advanced) | PLANNED |
 | HSP-10 | Consent/privacy notices; audit and export controls | DRD §5 | privacy, audit | HP | MVP | PLANNED |
 
@@ -155,18 +155,18 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| FIN-01 | Configurable tariff components | FTS §6, DRD §7 | tariffs | AF | MVP (basic) | PLANNED |
-| FIN-02 | No hard-coded commission, fees, settlement frequency, refund rules, contract rates | DRD §7, §15 | tariffs, settlements | — | MVP | PLANNED (design rule) |
-| FIN-03 | Price changes attributable to rule or authorised adjustment; estimate vs final bill | FTS §6, DRD §3.4 | tariffs | PA, HP | MVP | PLANNED |
-| FIN-04 | Quote versioning; customer approval of material changes | DRD §7, §3.4 | tariffs | PA, HP | MVP | PLANNED |
-| FIN-05 | Coupons / authorised concessions | FTS §3.7 | tariffs | AF | MVP | PLANNED |
-| FIN-06 | Gateway, UPI, cash, credit; no card storage | FTS §3.7, DRD §3.4 | payments | PA, HP | MVP | BLOCKED (DRD §15 payment collection, OQ-015) |
-| FIN-07 | Webhook verification; idempotent posting; partial/refunded/failed | DRD §7 | payments | — | MVP | PLANNED |
-| FIN-08 | Trip ledger; partner ledger (GBV, fee, taxes, adjustments, net) | FTS §3.7, DRD §7 | settlements | FP, AF | MVP | PLANNED |
-| FIN-09 | Configurable settlement batches; reconciliation; exception queue | DRD §7 | settlements | AF | MVP | PLANNED |
-| FIN-10 | Refunds; adjustments | FTS §3.7 | payments | AF | MVP | PLANNED |
-| FIN-11 | Hospital/corporate credit billing, ageing, collections, tax documents, export | FTS §3.7, DRD §7 | invoices | HP, AF | P2 | PLANNED |
-| FIN-12 | Tax fields | FTS §3.7 | invoices | AF | MVP | PLANNED |
+| FIN-01 | Configurable tariff components | FTS §6, DRD §7 | tariffs | AF | MVP (basic) | DONE (configurable tariff plans, versioned; no values seeded; OQ-020) |
+| FIN-02 | No hard-coded commission, fees, settlement frequency, refund rules, contract rates | DRD §7, §15 | tariffs, settlements | — | MVP | DONE (all fees, rates and cycles are data; tests use illustrative values) |
+| FIN-03 | Price changes attributable to rule or authorised adjustment; estimate vs final bill | FTS §6, DRD §3.4 | tariffs | PA, HP | MVP | DONE (versioned quotes; every change from a rule or authorised adjustment) |
+| FIN-04 | Quote versioning; customer approval of material changes | DRD §7, §3.4 | tariffs | PA, HP | MVP | DONE (quote versions; requester approval of additional charges) |
+| FIN-05 | Coupons / authorised concessions | FTS §3.7 | tariffs | AF | MVP | PARTIAL (authorised discounts; coupons later) |
+| FIN-06 | Gateway, UPI, cash, credit; no card storage | FTS §3.7, DRD §3.4 | payments | PA, HP | MVP | PARTIAL (cash, bank transfer, gateway interface + test provider; real gateway pending OQ-015) |
+| FIN-07 | Webhook verification; idempotent posting; partial/refunded/failed | DRD §7 | payments | — | MVP | DONE (HMAC verification, idempotent per event and payment reference) |
+| FIN-08 | Trip ledger; partner ledger (GBV, fee, taxes, adjustments, net) | FTS §3.7, DRD §7 | settlements | FP, AF | MVP | DONE (append-only ledger; partner payable with platform fee and pass-through) |
+| FIN-09 | Configurable settlement batches; reconciliation; exception queue | DRD §7 | settlements | AF | MVP | DONE (settlement batches per agreement cycle; reconciliation exceptions) |
+| FIN-10 | Refunds; adjustments | FTS §3.7 | payments | AF | MVP | PARTIAL (manual authorised refunds; policy and credit notes OQ-020) |
+| FIN-11 | Hospital/corporate credit billing, ageing, collections, tax documents, export | FTS §3.7, DRD §7 | invoices | HP, AF | P2 | PARTIAL (hospital credit status + contract tariffs; ageing and collections later) |
+| FIN-12 | Tax fields | FTS §3.7 | invoices | AF | MVP | PARTIAL (tax line per plan; GST specifics OQ-020) |
 
 ## Notifications, incidents, analytics, administration
 

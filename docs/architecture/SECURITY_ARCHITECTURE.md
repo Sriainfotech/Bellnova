@@ -160,6 +160,18 @@ OQ-006.
 | Integrity | Single transition function with row locks; append-only status history (DB trigger); at most one open offer per booking and per vehicle (unique indexes); idempotent booking creation |
 | Dispatch safety | Live eligibility is checked at search **and again at acceptance**. An ineligible vehicle can't be offered, even by a supervisor override. |
 
+## 5c. Money (Milestone 4)
+
+| Aspect | Implementation |
+|---|---|
+| Amounts | Integer paise everywhere (no floating point); totals checked by database constraints |
+| Immutability | Quotes, invoices and ledger entries are append-only (database triggers); corrections are new quote versions before invoicing |
+| Balance | Every invoice posting satisfies receivable = tax + platform revenue + partner payable (checked in code and tests); reconciliation verifies the whole ledger |
+| Separation of duties | Only Finance/Super Admin manage tariffs, agreements, invoices, payments, refunds and settlements; crews can only add tolls/parking/additional charges and record cash on their own trips; additional charges need the requester's approval |
+| Webhooks | HMAC signature over the raw body, constant-time comparison; one record per provider event; one payment per provider reference; the test provider is refused in staging/production |
+| Cards | No card data is ever received or stored; gateways send references and amounts only |
+| Audit | Tariff, agreement, adjustment, invoice, payment, refund and settlement actions are audited with amounts (no personal data) |
+
 ## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields

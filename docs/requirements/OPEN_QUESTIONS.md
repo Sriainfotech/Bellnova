@@ -26,6 +26,7 @@ decision.
 | OQ-017 | Design mockup observations | Client / design | UI milestones | OPEN |
 | OQ-018 | Compliance workflow rules (Milestone 2) | Client | Confirmation of engineering defaults | OPEN |
 | OQ-019 | Dispatch defaults (Milestone 3) | Client | Confirmation of engineering defaults | OPEN |
+| OQ-020 | Fare formula, tax and money rules (Milestone 4) | Client / tax adviser | Go-live of billing | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
@@ -326,3 +327,30 @@ Engineering defaults in Milestone 3, all configurable. Please confirm or change:
 
 **Decisions M3-D3 and M3-D4 (project lead, 2026-11-30):** offers go to one ambulance at a time;
 the scope is core dispatch, with the fare shown as "quote required".
+
+---
+
+## OQ-020: Fare formula, tax and money rules (Milestone 4)
+
+Decisions M4-D1..D4 (project lead, 2026-11-30) are recorded in
+[MILESTONE_4_PLAN.md](../milestones/MILESTONE_4_PLAN.md). The following need client, tax-adviser or
+legal sign-off before billing goes live. **No amounts are configured in the system**; finance enters
+them all.
+
+1. **Formula order:** base + distance + waiting, × category multiplier, + crew/equipment, then night
+   surcharge, then adjustments, then tax; tolls and parking untaxed; total rounded to the rupee.
+2. **Tax:** a single tax percentage per plan, applied to the taxable part. GST treatment (rates, place
+   of supply, exemptions for ambulance services, invoice format and numbering `BN/<FY>/<n>`) needs a
+   tax adviser.
+3. **Merchant of record:** the ledger assumes Bellnova invoices the customer and owes the tax
+   (OQ-015).
+4. **Distance:** the final bill uses the GPS path recorded during the trip. When GPS is missing, the
+   estimate distance is used and the bill is flagged for review.
+5. **Waiting time** is billed from arrival to patient on board. Is this correct?
+6. **Refund policy and credit notes:** refunds are manual and authorised. When is a refund due, and
+   how much? Should a credit note be issued?
+7. **Cancellation charges:** none until defined (OQ-019 #4).
+8. **Settlements:** should a different person approve a payout than the one who created it
+   (four-eyes)? Bank account details and the payout method come with the settlement-rails
+   milestone (M2-D4).
+9. **Outstation / return trips** and **coupons** (FTS §3.7, §6) are not yet modelled.
