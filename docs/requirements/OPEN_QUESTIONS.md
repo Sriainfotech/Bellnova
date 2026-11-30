@@ -27,6 +27,7 @@ decision.
 | OQ-018 | Compliance workflow rules (Milestone 2) | Client | Confirmation of engineering defaults | OPEN |
 | OQ-019 | Dispatch defaults (Milestone 3) | Client | Confirmation of engineering defaults | OPEN |
 | OQ-020 | Fare formula, tax and money rules (Milestone 4) | Client / tax adviser | Go-live of billing | OPEN |
+| OQ-021 | Notification wording, languages and channels (Milestone 5) | Client | Go-live of notifications | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
@@ -354,3 +355,24 @@ them all.
    (four-eyes)? Bank account details and the payout method come with the settlement-rails
    milestone (M2-D4).
 9. **Outstation / return trips** and **coupons** (FTS §3.7, §6) are not yet modelled.
+
+---
+
+## OQ-021: Notification wording, languages and channels (Milestone 5)
+
+Decisions M5-D1..D4 (project lead, 2026-11-30) are in
+[MILESTONE_5_PLAN.md](../milestones/MILESTONE_5_PLAN.md). Please review before go-live:
+
+1. **English wording.** All 20 seeded templates are drafts, written to avoid names, phone
+   numbers, addresses and clinical details. They need client approval.
+2. **Telugu and Hindi.** Approved translations are needed (machine translation is not
+   acceptable for patient-facing medical messages). They are added as data, with no code change.
+3. **SMS provider and DLT.** Indian SMS needs a registered sender ID and registered templates
+   (DLT). The template wording above will have to be registered, so approve the final wording first (OQ-004).
+4. **Which channels for which events.** The default set is listed in the plan. For example,
+   should the patient also get an SMS when the trip starts or completes?
+5. **Reminder lead times** for expiring documents: 30, 7 and 1 days (OQ-018).
+6. **Retention of the communication log** (FTS §9, "according to policy"): OQ-006.
+7. **Push provider** (for example Firebase). A real adapter needs a project and credentials.
+8. **Missing from this milestone:** e-mail, masked calling and chat (DRD §3.3), and an
+   escalation board with supervisor alerts for critical incidents (FTS §10).

@@ -38,7 +38,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | NFR-16 | Idempotency keys (booking submission, payment callbacks, settlement) | DRD §9.1 | common + bookings/payments | ALL | MVP | PLANNED |
 | NFR-17 | Durable queue (notifications, dispatch timeouts, webhooks) | DRD §8 | jobs | — | MVP | PLANNED (technology decision pending) |
 | NFR-18 | Object storage for documents | FTS §12 | storage | — | MVP | DONE (S3-compatible storage; SeaweedFS locally; TDR-010) |
-| NFR-19 | WebSockets / real-time with polling fallback | FTS §12, DRD §8 | realtime | PA, DA, HP, CC | MVP | PLANNED |
+| NFR-19 | WebSockets / real-time with polling fallback | FTS §12, DRD §8 | realtime | PA, DA, HP, CC | MVP | DONE (Socket.IO with Redis adapter; REST polling fallback; M5-D4) |
 | NFR-20 | Pluggable maps / geocoding / routing provider | FTS §12, DRD §8 | maps | ALL | MVP | PLANNED |
 | NFR-21 | Encryption at rest for sensitive data | FTS §11, DRD §10 | database | — | MVP | PLANNED (managed DB + field-level, OQ-005) |
 | NFR-22 | Backups, restore drills, DR | FTS §11, DRD §10 | infra | — | MVP | PLANNED (OQ-005) |
@@ -86,8 +86,8 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | BKG-09 | Cancellation with reason code | FTS §3.1, §4 | bookings | PA, HP, CC | MVP | DONE (reason codes as data, OQ-019) |
 | BKG-10 | Idempotent booking submission | DRD §9.1 | bookings | PA, HP | MVP | DONE (Idempotency-Key) |
 | BKG-11 | Immutable status history | DRD §9.1 | bookings | ALL | MVP | DONE (append-only booking_status_history) |
-| TRK-01 | Live map tracking with last-updated time and approximate ETA | DRD §3.3 | locations, realtime | PA, HP, CC | MVP | PARTIAL (last position + last-updated time; ETA needs maps provider) |
-| TRK-02 | Vehicle/crew identifiers; change notifications | DRD §3.3 | trips | PA, HP | MVP | PARTIAL (vehicle identity; change notifications with notifications module) |
+| TRK-01 | Live map tracking with last-updated time and approximate ETA | DRD §3.3 | locations, realtime | PA, HP, CC | MVP | PARTIAL (live position and last-updated time over WebSocket; ETA needs maps provider) |
+| TRK-02 | Vehicle/crew identifiers; change notifications | DRD §3.3 | trips | PA, HP | MVP | DONE (assignment, arrival and cancellation notices + live status) |
 | TRK-03 | Share trip link with expiring token, no raw identifiers or exact locations | DRD §3.3, §9.1 | trips | PA | MVP | PLANNED |
 | TRK-04 | Masked call/chat | DRD §3.3 | communications | PA, DA | MVP | PLANNED (provider TBD) |
 | TRK-05 | Offline and GPS-stale warnings | DRD §3.3, §13 | locations | PA, CC | MVP | DONE (stale flag for requester and command centre) |
@@ -106,7 +106,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | CMP-03 | Driver licence and crew credentials with validity and review status | DRD §4.1 | crew, compliance | FP, AF | MVP | DONE (driving licence + crew credentials with validity and review status) |
 | CMP-04 | Document record fields (type, number, authority, dates, status, verifier, evidence) | FTS §8 | compliance | FP, AF | MVP | DONE (type, number, authority, dates, status, verifier, evidence files) |
 | CMP-05 | Compliance states Draft/Pending/Approved/Suspended/Expired; only approved dispatchable | DRD §4.1 | compliance | ALL | MVP | DONE (state machine; only APPROVED + valid documents are dispatch-eligible; rules OQ-018) |
-| CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | PARTIAL (expiry dashboard API; alert delivery with notifications module) |
+| CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | DONE (expiry reminders at configurable lead times; OQ-018) |
 | CMP-07 | Automatic blocking on critical expiry | FTS §8, §16, DRD §4.1 | compliance | — | ? | DONE (live eligibility + expiry sweep; confirm phase OQ-011) |
 | CMP-08 | Suspension / delisting | FTS §3.6 | compliance | AF | MVP | DONE (suspend/reinstate with reason; audited) |
 | DRV-01 | Vehicle selection; online/offline; GPS heartbeat; battery/network indicators | FTS §3.2, DRD §4.2 | locations | DA | MVP | DONE (vehicle selection, online/offline, heartbeat, battery/network) |
@@ -145,7 +145,7 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | DSP-03 | Ranking by configurable factors | FTS §5, DRD §6.2 | dispatch | CC | MVP / P2 | PARTIAL (distance ranking; other factors Phase 2) |
 | DSP-04 | Sequential or batch offers | DRD §6.3 | dispatch | CC, DA | MVP | DONE (sequential, M3-D3) |
 | DSP-05 | Override with mandatory reason and immutable audit trail | FTS §5, DRD §6.1 | dispatch, audit | CC | MVP | DONE (supervisors only, M3-D2) |
-| DSP-06 | Live city map; vehicle states; stale-GPS indicators | FTS §3.5, DRD §6.1 | locations, realtime | CC | MVP | DONE (polling API; WebSockets later) |
+| DSP-06 | Live city map; vehicle states; stale-GPS indicators | FTS §3.5, DRD §6.1 | locations, realtime | CC | MVP | DONE (live positions over WebSocket) |
 | DSP-07 | Segmented demand queue | DRD §6.1 | bookings | CC | MVP | PARTIAL (active queue + "needs attention"; priority segments later) |
 | DSP-08 | Booking timeline, call notes, contact history, customer communication | FTS §3.5, DRD §6.1 | bookings, communications | CC | MVP | PLANNED |
 | DSP-09 | Escalation board; reassignment; incident flag; supervisor controls | FTS §3.5, DRD §6.1 | dispatch, incidents | CC | MVP | PARTIAL (reassign, fail, cancel; escalation board later) |
@@ -172,8 +172,8 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| NOT-01 | Push/SMS for lifecycle events, offers, payments, expiry, escalation | FTS §9 | notifications | ALL | MVP | PLANNED |
-| NOT-02 | Central, versioned, multilingual templates; communication logs | FTS §9, §3.6 | notifications | AF | MVP | PLANNED |
+| NOT-01 | Push/SMS for lifecycle events, offers, payments, expiry, escalation | FTS §9 | notifications | ALL | MVP | PARTIAL (11 events; SMS/push behind provider interfaces with dev adapters; real providers OQ-004) |
+| NOT-02 | Central, versioned, multilingual templates; communication logs | FTS §9, §3.6 | notifications | AF | MVP | PARTIAL (central, versioned, per-language templates with English fallback; Telugu/Hindi texts OQ-021) |
 | INC-01 | One-tap incident reporting with severity, category and attachments | FTS §10 | incidents | DA, CC | MVP | PLANNED |
 | INC-02 | Immediate supervisor alerts for critical events | FTS §10 | incidents | CC | MVP | PLANNED |
 | INC-03 | Preserve trip timeline, GPS events, communications for investigation | FTS §10 | incidents, locations | CC, AF | MVP | PLANNED (retention: OQ-015) |

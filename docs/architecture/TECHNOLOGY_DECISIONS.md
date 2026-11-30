@@ -148,6 +148,21 @@ Implementation starts after the backend foundation and API contracts are in plac
 
 ---
 
+## TDR-012: Socket.IO for real-time, with the Redis adapter
+
+**Decision (M5-D4).** `@nestjs/platform-socket.io` (Socket.IO 4.x) in namespace `/realtime`, with
+`@socket.io/redis-adapter` so events reach clients on every server (DRD §8 horizontal scaling).
+
+**Why.** Automatic reconnection, rooms, and official Flutter and web clients; plain WebSockets would
+mean hand-building all three.
+
+**Consequences.**
+- Authorisation is enforced by the gateway, not by the HTTP guards, which skip WebSocket traffic.
+- Delivery is best effort, and REST remains the source of truth.
+- Mobile and web clients must send `auth.token` and re-subscribe after reconnecting.
+
+---
+
 ## TDR-011: In-process domain events between modules
 
 **Context.** Billing must react to dispatch (booking created, trip completed, closed without trip)

@@ -172,6 +172,17 @@ OQ-006.
 | Cards | No card data is ever received or stored; gateways send references and amounts only |
 | Audit | Tariff, agreement, adjustment, invoice, payment, refund and settlement actions are audited with amounts (no personal data) |
 
+## 5d. Notifications and real-time (Milestone 5)
+
+| Aspect | Implementation |
+|---|---|
+| No personal data in messages | Template variables are an allow-list per event (reference, vehicle registration, amounts, dates, emergency numbers). Names, phone numbers, addresses and notes cannot be used; a test checks this on real messages. |
+| Socket authentication | Same checks as REST: valid access token, active session, active user. Sessions are re-checked every minute; revoked sessions are disconnected. |
+| Room authorisation | Clients never name rooms: `subscribe` is checked on the server. Booking rooms: requester, hospital with `bookings.read`, assigned driver, dispatchers. Driver room: the driver themself. Dispatch room: `platform.dispatch.read`. Everyone else gets "Forbidden". |
+| Location sharing | `vehicle.location` reaches the requester only while the trip is being tracked; it stops at completion |
+| Provider safety | SMS/push development adapters are refused in staging/production (configuration check and module check) |
+| Communication log | Every message is stored (status, provider, attempts) and visible only to Super Admin |
+
 ## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields

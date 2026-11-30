@@ -29,6 +29,20 @@ Controller → module service → TypeORM (PostgreSQL) / Redis
 Response, or on error: AllExceptionsFilter → standard ErrorResponse with correlation ID
 ```
 
+## 1a. Notifications and real-time (Milestone 5)
+
+```text
+booking_status_history ─┐                     ┌─▶ notifications (outbox) ─▶ SMS / push / in-app
+audit_logs (money) ─────┼─▶ EventProcessor ───┤
+compliance documents ───┘   (cursor + dedupe)  └─▶ Socket.IO rooms: user, booking, driver, dispatch
+
+driver heartbeat ─▶ vehicle.location event ─▶ rooms: dispatch (map), booking (requester, while tracking)
+```
+
+Sources are durable, append-only tables read with stored cursors; messages are created in the same
+transaction that advances the cursor and have unique dedupe keys, so each event is handled exactly once.
+Real-time is best effort; clients recover through the REST APIs.
+
 ## 2. Data stores
 
 | Data | Store | Notes |

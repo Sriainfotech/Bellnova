@@ -53,7 +53,7 @@
 | 19 | `payments` → **`billing`** | Payment recording, gateway webhooks, refunds | M4 | PARTIAL (no real gateway yet) |
 | 20 | `invoices` → **`billing`** | Final bills and invoices | M4 | DONE |
 | 21 | `settlements` → **`billing`** | Partner ledger, settlement batches, reconciliation | M4 | DONE (payout rails later) |
-| 22 | `notifications` | SMS, push, e-mail | Later | Not started |
+| 22 | `notifications` + `realtime` | SMS, push, in-app, templates, communication log, WebSocket updates | M5 | DONE (dev adapters; e-mail later) |
 | 23 | `incidents` | Operational incidents | Later | Not started |
 | 24 | `complaints` | Complaints handling | Later | Not started |
 | 25 | `reports` | Reporting and analytics | Later | Not started |
