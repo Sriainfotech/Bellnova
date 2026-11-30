@@ -52,8 +52,41 @@ services:
       timeout: 3s
       retries: 20
 
+  # S3-compatible object storage for compliance evidence (document scans, photos).
+  # SeaweedFS is used locally because MinIO community images now require registry
+  # authentication. The backend speaks only the S3 API (see TECHNOLOGY_DECISIONS.md).
+  object-storage:
+    image: chrislusf/seaweedfs:4.53
+    container_name: bellnova-object-storage
+    restart: unless-stopped
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?STORAGE_ACCESS_KEY is required}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY is required}
+    # Writes the S3 identity file from the environment, then starts a single-node
+    # SeaweedFS (master + volume + filer + S3). Anonymous access is denied.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        printf '{"identities":[{"name":"bellnova-backend","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+        -volume.max=0 -master.volumeSizeLimitMB=256
+    ports:
+      - '127.0.0.1:${STORAGE_HOST_PORT:-58333}:8333'
+    volumes:
+      - object-storage-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
 volumes:
   postgres-data:
     name: bellnova-postgres-data
   redis-data:
     name: bellnova-redis-data
+  object-storage-data:
+    name: bellnova-object-storage-data
