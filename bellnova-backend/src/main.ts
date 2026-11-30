@@ -6,6 +6,7 @@ import { AppModule } from './app.module';
 import { API_PREFIX, configureApp } from './bootstrap/configure-app';
 import type { AppConfigService } from './config/config.helpers';
 import { LOG_LEVELS } from './config/env.validation';
+import { configureRealtime } from './modules/realtime/realtime.adapter';
 
 /** Returns the configured level and every level more severe than it. */
 function enabledLogLevels(level: LogLevel): LogLevel[] {
@@ -25,6 +26,7 @@ async function bootstrap(): Promise<void> {
   );
 
   configureApp(app);
+  await configureRealtime(app);
 
   const port = config.get('PORT', { infer: true });
   await app.listen(port);

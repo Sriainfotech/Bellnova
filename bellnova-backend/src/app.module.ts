@@ -15,6 +15,8 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
 import { BillingModule } from './modules/billing/billing.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
@@ -55,6 +57,8 @@ import { StorageModule } from './storage/storage.module';
     FleetModule,
     DispatchModule,
     BillingModule,
+    RealtimeModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

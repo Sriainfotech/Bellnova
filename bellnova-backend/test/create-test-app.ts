@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap/configure-app';
+import { configureRealtime } from '../src/modules/realtime/realtime.adapter';
 
 /**
  * Boots the real AppModule with the same HTTP pipeline as main.ts and applies
@@ -19,6 +20,7 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication({ logger: ['error'], rawBody: true });
   try {
     configureApp(app);
+    await configureRealtime(app);
     await app.init();
     await app.get(DataSource).runMigrations({ transaction: 'each' });
     return app;

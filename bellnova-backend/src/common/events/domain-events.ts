@@ -13,7 +13,18 @@ import { Global, Injectable, Logger, Module } from '@nestjs/common';
 export type DomainEvent =
   | { type: 'booking.created'; bookingId: string }
   | { type: 'booking.completed'; bookingId: string }
-  | { type: 'booking.closed_without_trip'; bookingId: string };
+  | { type: 'booking.closed_without_trip'; bookingId: string }
+  | {
+      type: 'vehicle.location';
+      vehicleId: string;
+      organizationId: string;
+      availability: string;
+      /** Set only while the vehicle serves a booking with active tracking. */
+      bookingId: string | null;
+      lat: number;
+      lng: number;
+      at: string;
+    };
 
 type Handler<E extends DomainEvent> = (event: E) => Promise<void>;
 

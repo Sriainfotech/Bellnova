@@ -28,6 +28,8 @@ process.env.STORAGE_CREATE_BUCKET = 'true';
 process.env.COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES = '0';
 // Offer timeouts are triggered explicitly by the tests.
 process.env.DISPATCH_TIMEOUT_CHECK_INTERVAL_SECONDS = '0';
+// Notification processing is triggered explicitly by the tests.
+process.env.NOTIFICATIONS_PROCESS_INTERVAL_MS = '0';
 
 // Safety net: the suite runs and reverts migrations, so it must never point at
 // a non-test database.

@@ -28,6 +28,9 @@ export const DEPLOYED_ENVIRONMENTS: readonly NodeEnvironment[] = [
   NodeEnvironment.Production,
 ];
 
+export const NOTIFICATION_PROVIDERS = ['none', 'development'] as const;
+export type NotificationProviderName = (typeof NOTIFICATION_PROVIDERS)[number];
+
 export const PAYMENT_PROVIDERS = ['none', 'test'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
 
@@ -333,6 +336,37 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(32)
   PAYMENT_TEST_WEBHOOK_SECRET?: string;
+
+  // --- Notifications and real-time (Milestone 5) ------------------------------
+  /** SMS adapter. `development` records messages in the outbox only (refused in staging/production). */
+  @IsIn(NOTIFICATION_PROVIDERS)
+  NOTIFICATIONS_SMS_PROVIDER: NotificationProviderName = 'none';
+
+  /** Push adapter. `development` records messages in the outbox only (refused in staging/production). */
+  @IsIn(NOTIFICATION_PROVIDERS)
+  NOTIFICATIONS_PUSH_PROVIDER: NotificationProviderName = 'none';
+
+  /** How often new events are turned into notifications. 0 disables the timer. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(60000)
+  NOTIFICATIONS_PROCESS_INTERVAL_MS: number = 1000;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  NOTIFICATIONS_MAX_ATTEMPTS: number = 5;
+
+  /** Days before expiry on which fleet owners are reminded (OQ-018). */
+  @Matches(/^\d{1,3}(,\d{1,3})*$/)
+  NOTIFICATIONS_EXPIRY_REMINDER_DAYS: string = '30,7,1';
+
+  /** Use the Redis adapter so real-time events reach clients on every server. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  REALTIME_REDIS_ADAPTER: boolean = true;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */
@@ -376,6 +410,13 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
       problems.push(
         'OTP_PROVIDER: the development OTP adapter is not allowed in staging/production (OQ-004)',
       );
+    }
+    for (const key of ['NOTIFICATIONS_SMS_PROVIDER', 'NOTIFICATIONS_PUSH_PROVIDER'] as const) {
+      if (config[key] === 'development') {
+        problems.push(
+          `${key}: the development adapter is not allowed in staging/production (OQ-004)`,
+        );
+      }
     }
     if (config.PAYMENT_PROVIDER === 'test') {
       problems.push(

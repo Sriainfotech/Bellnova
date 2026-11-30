@@ -193,7 +193,7 @@ export class DriverService {
       throw new BadRequestException('recordedAt is invalid or in the future');
     }
 
-    return this.dataSource.transaction(async (tx) => {
+    const result = await this.dataSource.transaction(async (tx) => {
       const repo = tx.getRepository(VehicleAvailability);
       const row = await repo.findOne({
         where: { driverMembershipId: membershipId, status: In(['ONLINE', 'BUSY']) },
@@ -233,8 +233,24 @@ export class DriverService {
         status: row.status,
         acceptedAsLatest: fresh && newer,
         recordedForTrip: tripBookingId,
+        vehicleId: row.vehicleId,
       };
     });
+    // Live position for the command-centre map and, during a trip, the requester.
+    if (result.acceptedAsLatest) {
+      await this.events.publish({
+        type: 'vehicle.location',
+        vehicleId: result.vehicleId,
+        organizationId,
+        availability: result.status,
+        bookingId: result.recordedForTrip,
+        lat: beat.lat,
+        lng: beat.lng,
+        at: recordedAt.toISOString(),
+      });
+    }
+    const { vehicleId: _vehicleId, ...response } = result;
+    return response;
   }
 
   // --- Offers ------------------------------------------------------------------------

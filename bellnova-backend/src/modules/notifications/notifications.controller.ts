@@ -1,0 +1,245 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiTags,
+} from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { DataSource } from 'typeorm';
+import {
+  Authenticated,
+  CurrentPrincipal,
+  RequirePlatformPermission,
+} from '../access-control/access.decorators';
+import type { AuthPrincipal } from '../access-control/access.types';
+import { EventProcessorService } from './event-processor.service';
+import { NotificationsService } from './notifications.service';
+import {
+  type Channel,
+  CHANNELS,
+  type Language,
+  LANGUAGES,
+  NOTIFICATION_EVENTS,
+  type NotificationEvent,
+} from './templates';
+
+class InboxQuery {
+  @ApiPropertyOptional({ default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 50;
+  @ApiPropertyOptional({ description: 'Return items created before this ISO timestamp' })
+  @IsOptional()
+  @IsISO8601()
+  before?: string;
+}
+
+class LanguageDto {
+  @ApiProperty({ enum: LANGUAGES }) @IsIn(LANGUAGES) language!: Language;
+}
+
+class DeviceDto {
+  @ApiProperty({ enum: ['ANDROID', 'IOS', 'WEB'] }) @IsIn(['ANDROID', 'IOS', 'WEB']) platform!:
+    'ANDROID' | 'IOS' | 'WEB';
+  @ApiProperty() @Matches(/^[A-Za-z0-9:_\-.]{20,512}$/) token!: string;
+}
+
+class RemoveDeviceDto {
+  @ApiProperty() @Matches(/^[A-Za-z0-9:_\-.]{20,512}$/) token!: string;
+}
+
+class TemplateDto {
+  @ApiProperty({ enum: NOTIFICATION_EVENTS }) @IsIn(NOTIFICATION_EVENTS) event!: NotificationEvent;
+  @ApiProperty({ enum: CHANNELS }) @IsIn(CHANNELS) channel!: Channel;
+  @ApiProperty({ enum: LANGUAGES }) @IsIn(LANGUAGES) language!: Language;
+
+  @ApiPropertyOptional({ description: 'Required for PUSH and IN_APP' })
+  @ValidateIf((o: TemplateDto) => o.channel !== 'SMS')
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  title?: string;
+
+  @ApiProperty({ example: 'Booking {{reference}} received.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  body!: string;
+}
+
+class OutboxQuery {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() bookingId?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsIn(['QUEUED', 'SENT', 'FAILED', 'SKIPPED'])
+  status?: string;
+  @ApiPropertyOptional({ default: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  limit: number = 100;
+}
+
+class ProcessDto {
+  @ApiPropertyOptional() @IsOptional() includeReminders?: boolean;
+}
+
+/** In-app inbox, language preference and push devices of the signed-in user. */
+@ApiTags('Notifications')
+@ApiBearerAuth()
+@Controller()
+export class NotificationsController {
+  constructor(private readonly notifications: NotificationsService) {}
+
+  @Get('notifications')
+  @Authenticated()
+  @ApiOperation({ summary: 'My in-app notifications (newest first) and unread count' })
+  inbox(@CurrentPrincipal() principal: AuthPrincipal, @Query() query: InboxQuery) {
+    return this.notifications.inbox(principal.userId, query.limit, query.before);
+  }
+
+  @Post('notifications/read-all')
+  @Authenticated()
+  @HttpCode(HttpStatus.OK)
+  async readAll(@CurrentPrincipal() principal: AuthPrincipal) {
+    return { updated: await this.notifications.markAllRead(principal.userId) };
+  }
+
+  @Post('notifications/:id/read')
+  @Authenticated()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async read(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    await this.notifications.markRead(principal.userId, id);
+  }
+
+  @Put('users/me/language')
+  @Authenticated()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Preferred language for notifications (English fallback)' })
+  async language(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: LanguageDto) {
+    await this.notifications.setLanguage(principal.userId, body.language);
+  }
+
+  @Post('devices')
+  @Authenticated()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Register this device for push notifications' })
+  async register(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: DeviceDto) {
+    await this.notifications.registerDevice(principal.userId, body.platform, body.token);
+  }
+
+  @Delete('devices')
+  @Authenticated()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: RemoveDeviceDto) {
+    await this.notifications.removeDevice(principal.userId, body.token);
+  }
+}
+
+/** Template management and the communication log (Super Admin). */
+@ApiTags('Notifications (admin)')
+@ApiBearerAuth()
+@Controller('admin')
+export class NotificationsAdminController {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+    private readonly processor: EventProcessorService,
+  ) {}
+
+  @Get('notification-templates')
+  @RequirePlatformPermission('platform.notifications.manage')
+  templates() {
+    return this.notifications.listTemplates();
+  }
+
+  @Post('notification-templates')
+  @RequirePlatformPermission('platform.notifications.manage')
+  @ApiOperation({ summary: 'Create a DRAFT template version (variables are validated per event)' })
+  createTemplate(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: TemplateDto) {
+    return this.notifications.createTemplate(
+      { ...body, title: body.title ?? null },
+      principal.userId,
+    );
+  }
+
+  @Post('notification-templates/:id/activate')
+  @RequirePlatformPermission('platform.notifications.manage')
+  @HttpCode(HttpStatus.OK)
+  activate(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.notifications.activateTemplate(id, principal.userId);
+  }
+
+  @Get('notifications')
+  @RequirePlatformPermission('platform.notifications.manage')
+  @ApiOperation({ summary: 'Communication log / outbox (development messages are inspected here)' })
+  async outbox(@Query() query: OutboxQuery) {
+    const params: unknown[] = [];
+    const where: string[] = [];
+    if (query.bookingId) {
+      params.push(query.bookingId);
+      where.push(`booking_id = $${params.length}`);
+    }
+    if (query.status) {
+      params.push(query.status);
+      where.push(`status = $${params.length}`);
+    }
+    params.push(query.limit);
+    return this.dataSource.query<Record<string, unknown>[]>(
+      `SELECT id, event_code AS "event", recipient_user_id AS "recipientUserId", channel, language, title, body,
+              status, attempts, last_error AS "lastError", provider, booking_id AS "bookingId",
+              created_at AS "createdAt", sent_at AS "sentAt"
+         FROM notifications ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+        ORDER BY created_at DESC LIMIT $${params.length}`,
+      params,
+    );
+  }
+
+  @Post('notifications/process')
+  @RequirePlatformPermission('platform.notifications.manage')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Process pending events now (also runs on a timer)' })
+  process(@Body() body: ProcessDto) {
+    return this.processor.processOnce({ includeReminders: body.includeReminders === true });
+  }
+}

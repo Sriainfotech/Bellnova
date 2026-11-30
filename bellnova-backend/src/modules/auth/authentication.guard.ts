@@ -23,6 +23,8 @@ export class AuthenticationGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    // WebSocket traffic is authenticated and authorised by the real-time gateway.
+    if (context.getType() !== 'http') return true;
     const policy = this.reflector.getAllAndOverride<AccessPolicy | undefined>(ACCESS_POLICY_KEY, [
       context.getHandler(),
       context.getClass(),

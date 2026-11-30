@@ -49,6 +49,6 @@ const DEV_PROVIDER_ENVIRONMENTS = [NodeEnvironment.Development, NodeEnvironment.
       },
     },
   ],
-  exports: [AuthenticationGuard, SessionsService],
+  exports: [AuthenticationGuard, SessionsService, TokenService],
 })
 export class AuthModule {}
