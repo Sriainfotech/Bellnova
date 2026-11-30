@@ -79,6 +79,7 @@ Full guide: [docs/development/SETUP.md](docs/development/SETUP.md).
 
 | Topic | Document |
 |---|---|
+| **Milestone 1 completion report** | [docs/milestones/MILESTONE_1_REPORT.md](docs/milestones/MILESTONE_1_REPORT.md) |
 | Requirements status and open questions | [docs/requirements/](docs/requirements/) |
 | System architecture | [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md) |
 | Backend modules | [docs/architecture/BACKEND_MODULES.md](docs/architecture/BACKEND_MODULES.md) |
