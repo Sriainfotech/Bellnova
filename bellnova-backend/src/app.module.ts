@@ -13,10 +13,12 @@ import { AccountModule } from './modules/account/account.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
+import { FleetModule } from './modules/fleet/fleet.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { RedisModule } from './redis/redis.module';
+import { StorageModule } from './storage/storage.module';
 
 /**
  * Root module of the Bellnova modular monolith.
@@ -37,6 +39,7 @@ import { RedisModule } from './redis/redis.module';
     }),
     DatabaseModule,
     RedisModule,
+    StorageModule,
     HealthModule,
     AuditModule,
     UsersModule,
@@ -45,6 +48,7 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     AccessControlModule,
     AccountModule,
+    FleetModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

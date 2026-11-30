@@ -42,12 +42,13 @@ describe('Application (e2e)', () => {
       expect(res.body).toEqual({ status: 'ok' });
     });
 
-    it('GET /api/health/ready reports PostgreSQL and Redis as up', async () => {
+    it('GET /api/health/ready reports PostgreSQL, Redis and object storage as up', async () => {
       const res = await request(app.getHttpServer()).get('/api/health/ready').expect(200);
       expect(res.body.status).toBe('ok');
       expect(res.body.details).toEqual({
         database: { status: 'up' },
         redis: { status: 'up' },
+        storage: { status: 'up' },
       });
     });
   });

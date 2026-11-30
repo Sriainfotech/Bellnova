@@ -31,6 +31,7 @@
     "admin:bootstrap": "node -r ts-node/register/transpile-only src/cli/bootstrap-super-admin.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1180.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.2.12",
@@ -53,6 +54,7 @@
     "@nestjs/testing": "^11.2.12",
     "@types/express": "^5.0.6",
     "@types/jest": "^29.5.14",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.20.7",
     "@types/supertest": "^6.0.3",
     "eslint": "^9.39.5",

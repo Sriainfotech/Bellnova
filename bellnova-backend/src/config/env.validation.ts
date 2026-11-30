@@ -6,6 +6,8 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsTimeZone,
+  IsUrl,
   Matches,
   Max,
   Min,
@@ -225,6 +227,62 @@ export class EnvironmentVariables {
   @IsOptional()
   @Matches(/^\d{4,8}$/)
   DEV_OTP_CODE?: string;
+
+  // --- Object storage (S3-compatible) -------------------------------------------
+  /** Custom S3 endpoint (SeaweedFS/MinIO/other). Empty = AWS S3. */
+  @Transform(emptyToUndefined)
+  @IsOptional()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'], require_protocol: true })
+  STORAGE_ENDPOINT?: string;
+
+  @IsString()
+  @MinLength(1)
+  STORAGE_REGION: string = 'us-east-1';
+
+  /** S3 bucket naming rules: 3-63 lowercase letters, digits, dots and hyphens. */
+  @Matches(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+  STORAGE_BUCKET!: string;
+
+  @IsString()
+  @MinLength(1)
+  STORAGE_ACCESS_KEY_ID!: string;
+
+  @IsString()
+  @MinLength(1)
+  STORAGE_SECRET_ACCESS_KEY!: string;
+
+  @Transform(toBoolean)
+  @IsBoolean()
+  STORAGE_FORCE_PATH_STYLE: boolean = false;
+
+  /** Create the bucket at startup. Development/test convenience only. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  STORAGE_CREATE_BUCKET: boolean = false;
+
+  /** Request server-side encryption (AES256) for every stored object. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  STORAGE_SERVER_SIDE_ENCRYPTION: boolean = false;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  STORAGE_MAX_UPLOAD_MB: number = 10;
+
+  // --- Compliance -------------------------------------------------------------
+  /** IANA time zone in which document expiry dates are evaluated. */
+  @IsString()
+  @IsTimeZone()
+  COMPLIANCE_TIMEZONE: string = 'Asia/Kolkata';
+
+  /** Minutes between automatic expiry sweeps. 0 disables the scheduler. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES: number = 60;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */
@@ -272,10 +330,25 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     if (config.DEV_OTP_CODE !== undefined) {
       problems.push('DEV_OTP_CODE: must not be set in staging/production');
     }
-    for (const key of ['AUTH_ACCESS_TOKEN_SECRET', 'OTP_HASH_SECRET'] as const) {
+    for (const key of [
+      'AUTH_ACCESS_TOKEN_SECRET',
+      'OTP_HASH_SECRET',
+      'STORAGE_SECRET_ACCESS_KEY',
+    ] as const) {
       if (looksLikePlaceholder(config[key])) {
         problems.push(`${key}: must be a real secret in staging/production`);
       }
+    }
+    if (!config.STORAGE_SERVER_SIDE_ENCRYPTION) {
+      problems.push(
+        'STORAGE_SERVER_SIDE_ENCRYPTION: must be true in staging/production (encryption at rest)',
+      );
+    }
+    if (config.STORAGE_CREATE_BUCKET) {
+      problems.push('STORAGE_CREATE_BUCKET: must be false in staging/production');
+    }
+    if (config.STORAGE_ENDPOINT?.startsWith('http://')) {
+      problems.push('STORAGE_ENDPOINT: must use https in staging/production');
     }
   }
 

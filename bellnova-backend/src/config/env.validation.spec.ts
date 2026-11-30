@@ -11,6 +11,10 @@ const validDevelopmentEnv = (): Record<string, string> => ({
   OTP_PROVIDER: 'development',
   OTP_HASH_SECRET: 'local_dev_otp_hash_secret_change_me_9876543210ab',
   DEV_OTP_CODE: '246810',
+  STORAGE_ENDPOINT: 'http://localhost:58333',
+  STORAGE_BUCKET: 'bellnova-documents',
+  STORAGE_ACCESS_KEY_ID: 'bellnova_local_storage_key',
+  STORAGE_SECRET_ACCESS_KEY: 'bellnova_local_storage_secret_change_me',
 });
 
 /**
@@ -31,6 +35,10 @@ const validProductionEnv = (): Record<string, string> => ({
   AUTH_ACCESS_TOKEN_SECRET: 'q8Zr2LwX9vNc4TbY7kHf3MdJ6pGs1QaE',
   OTP_PROVIDER: 'development',
   OTP_HASH_SECRET: 'Vn5Tg8Kx2Lw7Rb4Yc9Hd3Mj6Pq1Sz0Ae',
+  STORAGE_BUCKET: 'bellnova-prod-documents',
+  STORAGE_ACCESS_KEY_ID: 'AKIAEXAMPLEPRODKEY',
+  STORAGE_SECRET_ACCESS_KEY: 'Qw7Er4Ty1Ui8Op5As2Df9Gh6Jk3Lz0Xc',
+  STORAGE_SERVER_SIDE_ENCRYPTION: 'true',
 });
 
 const problemsOf = (env: Record<string, string>): string[] => {
@@ -185,6 +193,10 @@ describe('validateEnvironment: authentication settings', () => {
     OTP_PROVIDER: 'development',
     OTP_HASH_SECRET: 'local_dev_otp_hash_secret_change_me_9876543210ab',
     DEV_OTP_CODE: '246810',
+    STORAGE_ENDPOINT: 'http://localhost:58333',
+    STORAGE_BUCKET: 'bellnova-documents',
+    STORAGE_ACCESS_KEY_ID: 'bellnova_local_storage_key',
+    STORAGE_SECRET_ACCESS_KEY: 'bellnova_local_storage_secret_change_me',
   });
 
   it('applies OTP policy defaults', () => {
@@ -224,6 +236,72 @@ describe('validateEnvironment: authentication settings', () => {
   it('rejects unknown OTP providers', () => {
     expect(() => validateEnvironment({ ...dev(), OTP_PROVIDER: 'some-sms-vendor' })).toThrow(
       'OTP_PROVIDER',
+    );
+  });
+});
+
+describe('validateEnvironment: object storage settings', () => {
+  const base = (): Record<string, string> => ({
+    NODE_ENV: 'production',
+    LOG_FORMAT: 'json',
+    DATABASE_HOST: 'db.internal',
+    DATABASE_NAME: 'bellnova',
+    DATABASE_USER: 'bellnova_app',
+    DATABASE_PASSWORD: 'Xk29-pQ7v!Lm4zR8sT1w',
+    DATABASE_SSL: 'true',
+    REDIS_HOST: 'cache.internal',
+    REDIS_PASSWORD: 'Hy83-Jd02!vNq7Lp',
+    AUTH_ACCESS_TOKEN_SECRET: 'q8Zr2LwX9vNc4TbY7kHf3MdJ6pGs1QaE',
+    OTP_PROVIDER: 'development',
+    OTP_HASH_SECRET: 'Vn5Tg8Kx2Lw7Rb4Yc9Hd3Mj6Pq1Sz0Ae',
+    STORAGE_BUCKET: 'bellnova-prod-documents',
+    STORAGE_ACCESS_KEY_ID: 'AKIAEXAMPLEPRODKEY',
+    STORAGE_SECRET_ACCESS_KEY: 'Qw7Er4Ty1Ui8Op5As2Df9Gh6Jk3Lz0Xc',
+    STORAGE_SERVER_SIDE_ENCRYPTION: 'true',
+  });
+  const problems = (env: Record<string, string>): string => {
+    try {
+      validateEnvironment(env);
+      return '';
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+
+  it.each([
+    [
+      'encryption at rest disabled',
+      { STORAGE_SERVER_SIDE_ENCRYPTION: 'false' },
+      'STORAGE_SERVER_SIDE_ENCRYPTION',
+    ],
+    ['automatic bucket creation', { STORAGE_CREATE_BUCKET: 'true' }, 'STORAGE_CREATE_BUCKET'],
+    [
+      'a plain-http endpoint',
+      { STORAGE_ENDPOINT: 'http://storage.internal:8333' },
+      'STORAGE_ENDPOINT',
+    ],
+    [
+      'a placeholder secret',
+      { STORAGE_SECRET_ACCESS_KEY: 'storage_secret_change_me_123' },
+      'STORAGE_SECRET_ACCESS_KEY',
+    ],
+  ])('rejects %s in production', (_label, change, key) => {
+    expect(problems({ ...base(), ...change })).toContain(key);
+  });
+
+  it('accepts an https endpoint in production', () => {
+    expect(
+      problems({ ...base(), STORAGE_ENDPOINT: 'https://s3.ap-south-1.amazonaws.com' }),
+    ).not.toContain('STORAGE_ENDPOINT');
+  });
+
+  it('rejects an invalid bucket name', () => {
+    expect(problems({ ...base(), STORAGE_BUCKET: 'Bad_Bucket' })).toContain('STORAGE_BUCKET');
+  });
+
+  it('rejects an unknown compliance time zone', () => {
+    expect(problems({ ...base(), COMPLIANCE_TIMEZONE: 'Mars/Olympus' })).toContain(
+      'COMPLIANCE_TIMEZONE',
     );
   });
 });
