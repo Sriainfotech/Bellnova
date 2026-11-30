@@ -45,10 +45,10 @@
 | 11 | `vehicles` → **`fleet`** | Vehicles, categories, equipment | M2 | DONE |
 | 12 | `crew` → **`fleet`** | Crew compliance (Driver/EMT memberships) | M2 | DONE (capabilities later) |
 | 13 | `compliance` → **`fleet`** | Documents, evidence files, review workflow, expiry, suspension | M2 | DONE (rules: OQ-018) |
-| 14 | `bookings` | Booking intake and lifecycle | Later | Not started; lifecycle blocked on OQ-002 |
-| 15 | `dispatch` | Eligibility, ranking, assignment, audited overrides | Later | Not started |
-| 16 | `trips` | Trip execution and status | Later | Not started |
-| 17 | `locations` | GPS heartbeat, stale-location handling | Later | Not started |
+| 14 | `bookings` → **`dispatch`** | Booking intake and lifecycle | M3 | DONE (immediate bookings) |
+| 15 | `dispatch` | Eligibility, ranking, sequential offers, audited overrides | M3 | DONE |
+| 16 | `trips` → **`dispatch`** | Trip execution and status | M3 | DONE |
+| 17 | `locations` → **`dispatch`** | GPS heartbeat, stale-location handling | M3 | DONE (polling; WebSockets later) |
 | 18 | `tariffs` | Configurable tariffs and fare estimation | Later | Not started |
 | 19 | `payments` | Payment processing | Later | Not started |
 | 20 | `invoices` | Final bills and invoices | Later | Not started |

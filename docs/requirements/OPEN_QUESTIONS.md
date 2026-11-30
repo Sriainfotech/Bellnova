@@ -8,7 +8,7 @@ decision.
 | ID | Topic | Decision owner | Blocks | Status |
 |---|---|---|---|---|
 | OQ-001 | Client FTS and DRD documents | Project lead | — | CLOSED |
-| OQ-002 | Booking lifecycle differs between FTS and DRD | Client | Booking state machine, trip statuses | OPEN |
+| OQ-002 | Booking lifecycle differs between FTS and DRD | Client | — | CLOSED (M3-D1) |
 | OQ-003 | Final role list | Client | — | CLOSED (DRD §2 roles) |
 | OQ-004 | OTP / SMS provider and OTP policy | Client | Production OTP (dev adapter not blocked) | OPEN |
 | OQ-005 | Hosting provider, region, environments | Client | Deployment, encryption at rest, backups | OPEN |
@@ -20,11 +20,12 @@ decision.
 | OQ-011 | MVP vs Phase 2 conflicts | Client | Scheduled bookings, compliance blocking, zones, partner score, fleet portal | OPEN |
 | OQ-012 | Users in more than one organisation | Client | — (model allows it) | OPEN |
 | OQ-013 | Guest emergency-request flow | Client / legal | Patient booking | OPEN |
-| OQ-014 | Who may override automated dispatch | Client | Dispatch override | OPEN |
+| OQ-014 | Who may override automated dispatch | Client | — | CLOSED (M3-D2) |
 | OQ-015 | Management decisions in DRD §15 | Client management | Payments, retention, launch | OPEN |
 | OQ-016 | Login method for web users | Client | — | CLOSED (mobile OTP for all) |
 | OQ-017 | Design mockup observations | Client / design | UI milestones | OPEN |
 | OQ-018 | Compliance workflow rules (Milestone 2) | Client | Confirmation of engineering defaults | OPEN |
+| OQ-019 | Dispatch defaults (Milestone 3) | Client | Confirmation of engineering defaults | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
@@ -42,7 +43,11 @@ revisions can be traced.
 
 ---
 
-## OQ-002: Booking lifecycle differs between FTS and DRD
+## OQ-002: Booking lifecycle differs between FTS and DRD (CLOSED)
+
+**Decision M3-D1 (project lead, 2026-11-30):** use the FTS §4 twelve states internally, with `CANCELLED` and `FAILED` as separate terminal states. Patients see the DRD §3.3 labels. Financial status is tracked separately, so `COMPLETED` means operationally complete. Implemented in `bellnova-backend/src/modules/dispatch/booking-rules.ts`; see [MILESTONE_3_PLAN.md](../milestones/MILESTONE_3_PLAN.md).
+
+**Original question:**
 
 Full comparison: [REQUIREMENTS_ANALYSIS.md §5](REQUIREMENTS_ANALYSIS.md#5-booking-and-trip-lifecycle-comparison-oq-002).
 
@@ -203,7 +208,11 @@ how abuse is prevented. Legal/operational sign-off is required.
 
 ---
 
-## OQ-014: Who may override automated dispatch
+## OQ-014: Who may override automated dispatch (CLOSED)
+
+**Decision M3-D2 (project lead, 2026-11-30):** only Shift Supervisors (and Super Admin) may override, through the `platform.dispatch.override` permission, which can be granted to dispatchers later without code changes. A reason is mandatory and every override is audited. An ineligible vehicle can never be chosen.
+
+**Original question:**
 
 FTS §5: "authorized **dispatchers**" may override ranking with a mandatory reason. DRD §2
 assigns "override assignment with reason" to the **Shift Supervisor**, while Dispatchers
@@ -293,3 +302,27 @@ expiry alerts (FTS §8, "configurable alerts"; delivery comes with the notificat
 list; M2-D2 equipment checklist admin-managed and empty; M2-D3 S3-compatible storage
 (SeaweedFS locally); M2-D4 bank details deferred. See
 [MILESTONE_2_PLAN.md](../milestones/MILESTONE_2_PLAN.md).
+
+---
+
+## OQ-019: Dispatch defaults (Milestone 3)
+
+Engineering defaults in Milestone 3, all configurable. Please confirm or change:
+
+1. **Category matching:** exact category match only. An ALS ambulance is not offered for a
+   BLS request. Should a higher class be allowed to serve a lower one?
+2. **Thresholds:** search radius 50 km, offer timeout 60 s, location considered stale after 120 s.
+3. **Cancellation reasons:** `PATIENT_REQUEST`, `ARRANGED_OTHER_TRANSPORT`, `NO_LONGER_REQUIRED`,
+   `DUPLICATE`, `OTHER`.
+4. **Who can cancel when:** requesters can cancel until the ambulance has arrived. After that,
+   only a dispatcher can end the trip, as `FAILED`. Any cancellation fee is decided in the
+   tariff milestone.
+5. **Emergency numbers:** 112 and 108 are shown when no ambulance can be found. Verify these
+   before launch.
+6. **Trip start:** `ON_TRIP` is set manually by the crew. Pickup OTP verification (FTS §3.2) is
+   planned.
+7. **Reassignment:** a reassigned vehicle is taken offline, and the crew must go online again
+   deliberately (the vehicle may have a fault).
+
+**Decisions M3-D3 and M3-D4 (project lead, 2026-11-30):** offers go to one ambulance at a time;
+the scope is core dispatch, with the fare shown as "quote required".

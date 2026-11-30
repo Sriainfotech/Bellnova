@@ -148,6 +148,18 @@ OQ-006.
 | Immutability | Evidence can be added only while a document is pending; verified or rejected documents can't change |
 | Not yet | Malware scanning of uploads (before go-live) |
 
+## 5b. Bookings, dispatch and location privacy (Milestone 3)
+
+| Aspect | Implementation |
+|---|---|
+| Patient data separation | Name, contact number, mobility needs and notes live in `booking_patient_details`, separate from operational booking data (FTS §14, DRD §10) |
+| Who sees patient data | The requester (own bookings), the requesting hospital (`bookings.read`), the **currently assigned** crew (only after acceptance), and dispatchers (every view audited as `booking.patient_details_viewed`) |
+| Offers | Show category, pickup address/landmark, destination address and distance only; no name, phone or notes before acceptance |
+| Location | While online, only the latest position is kept (needed for dispatch). Trip history (`trip_locations`) is recorded only while assigned. Requesters see the position only from `ACCEPTED` to `AT_DESTINATION`. |
+| Isolation | Patients see only their own patient-channel bookings; hospitals see only their organisation's; drivers act only on their own offers and trips (404 otherwise) |
+| Integrity | Single transition function with row locks; append-only status history (DB trigger); at most one open offer per booking and per vehicle (unique indexes); idempotent booking creation |
+| Dispatch safety | Live eligibility is checked at search **and again at acceptance**. An ineligible vehicle can't be offered, even by a supervisor override. |
+
 ## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields

@@ -75,24 +75,24 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| BKG-01 | Booking state machine | FTS §4, DRD §6.3 | bookings | ALL | MVP | BLOCKED (OQ-002) |
-| BKG-02 | Pickup by current location, pin, search, manual text, landmark | FTS §3.1, DRD §3.1–3.2 | bookings, maps | PA, HP | MVP | PLANNED |
-| BKG-03 | Service category: Patient Transport / BLS / ALS | DRD §1.2, §3.2 | catalogue | ALL | MVP | PLANNED |
-| BKG-04 | Mobility needs, oxygen/equipment requests, notes | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
-| BKG-05 | Book Now / Schedule Later / Inter-Hospital Transfer | DRD §3.2, FTS §3.1 | bookings | PA, HP | ? | BLOCKED (OQ-011) |
-| BKG-06 | Estimate or "quote required" with terms before confirmation | DRD §3.2, FTS §3.1 | tariffs | PA, HP | MVP | PLANNED |
-| BKG-07 | Availability provisional until partner accepts | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
-| BKG-08 | No unnecessary clinical data; hospital reference number | DRD §3.2 | bookings | PA, HP | MVP | PLANNED |
-| BKG-09 | Cancellation with reason code | FTS §3.1, §4 | bookings | PA, HP, CC | MVP | PLANNED |
-| BKG-10 | Idempotent booking submission | DRD §9.1 | bookings | PA, HP | MVP | PLANNED |
-| BKG-11 | Immutable status history | DRD §9.1 | bookings | ALL | MVP | PLANNED |
-| TRK-01 | Live map tracking with last-updated time and approximate ETA | DRD §3.3 | locations, realtime | PA, HP, CC | MVP | PLANNED |
-| TRK-02 | Vehicle/crew identifiers; change notifications | DRD §3.3 | trips | PA, HP | MVP | PLANNED |
+| BKG-01 | Booking state machine | FTS §4, DRD §6.3 | bookings | ALL | MVP | DONE (FTS 12 states + DRD labels, M3-D1; immutable history) |
+| BKG-02 | Pickup by current location, pin, search, manual text, landmark | FTS §3.1, DRD §3.1–3.2 | bookings, maps | PA, HP | MVP | PARTIAL (map pin / manual address + landmark; search depends on maps provider) |
+| BKG-03 | Service category: Patient Transport / BLS / ALS | DRD §1.2, §3.2 | catalogue | ALL | MVP | DONE |
+| BKG-04 | Mobility needs, oxygen/equipment requests, notes | DRD §3.2 | bookings | PA, HP | MVP | DONE (mobility needs, notes; stored separately from booking data) |
+| BKG-05 | Book Now / Schedule Later / Inter-Hospital Transfer | DRD §3.2, FTS §3.1 | bookings | PA, HP | ? | PARTIAL (Book Now; Schedule Later deferred, M3-D4) |
+| BKG-06 | Estimate or "quote required" with terms before confirmation | DRD §3.2, FTS §3.1 | tariffs | PA, HP | MVP | PARTIAL (shows "quote required"; fare engine in tariff milestone) |
+| BKG-07 | Availability provisional until partner accepts | DRD §3.2 | bookings | PA, HP | MVP | DONE |
+| BKG-08 | No unnecessary clinical data; hospital reference number | DRD §3.2 | bookings | PA, HP | MVP | DONE (hospital reference; no clinical fields) |
+| BKG-09 | Cancellation with reason code | FTS §3.1, §4 | bookings | PA, HP, CC | MVP | DONE (reason codes as data, OQ-019) |
+| BKG-10 | Idempotent booking submission | DRD §9.1 | bookings | PA, HP | MVP | DONE (Idempotency-Key) |
+| BKG-11 | Immutable status history | DRD §9.1 | bookings | ALL | MVP | DONE (append-only booking_status_history) |
+| TRK-01 | Live map tracking with last-updated time and approximate ETA | DRD §3.3 | locations, realtime | PA, HP, CC | MVP | PARTIAL (last position + last-updated time; ETA needs maps provider) |
+| TRK-02 | Vehicle/crew identifiers; change notifications | DRD §3.3 | trips | PA, HP | MVP | PARTIAL (vehicle identity; change notifications with notifications module) |
 | TRK-03 | Share trip link with expiring token, no raw identifiers or exact locations | DRD §3.3, §9.1 | trips | PA | MVP | PLANNED |
 | TRK-04 | Masked call/chat | DRD §3.3 | communications | PA, DA | MVP | PLANNED (provider TBD) |
-| TRK-05 | Offline and GPS-stale warnings | DRD §3.3, §13 | locations | PA, CC | MVP | PLANNED |
-| TRK-06 | SOS / support with public emergency numbers | DRD §3.3, §10 | support | PA | MVP | PLANNED |
-| TRK-07 | Location sharing stops at the appropriate lifecycle point | DRD §13 | locations | PA | MVP | BLOCKED (OQ-002) |
+| TRK-05 | Offline and GPS-stale warnings | DRD §3.3, §13 | locations | PA, CC | MVP | DONE (stale flag for requester and command centre) |
+| TRK-06 | SOS / support with public emergency numbers | DRD §3.3, §10 | support | PA | MVP | PARTIAL (public emergency numbers on failure; staffed SOS later) |
+| TRK-07 | Location sharing stops at the appropriate lifecycle point | DRD §13 | locations | PA | MVP | DONE (sharing stops at completion) |
 | PST-01 | Invoice / receipt with itemised adjustments | DRD §3.4, FTS §3.1 | invoices | PA, HP | MVP | PLANNED |
 | PST-02 | Trip history, feedback, ratings | FTS §3.1, DRD §3.4 | trips, feedback | PA | MVP | PLANNED |
 | PST-03 | Complaint tickets; refund status | DRD §3.4, FTS §15 | complaints | PA, HP, AF | MVP | PLANNED |
@@ -109,12 +109,12 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 | CMP-06 | Configurable pre-expiry alerts and re-verification reminders | FTS §8, DRD §4.1 | compliance, notifications | DA, FP | MVP | PARTIAL (expiry dashboard API; alert delivery with notifications module) |
 | CMP-07 | Automatic blocking on critical expiry | FTS §8, §16, DRD §4.1 | compliance | — | ? | DONE (live eligibility + expiry sweep; confirm phase OQ-011) |
 | CMP-08 | Suspension / delisting | FTS §3.6 | compliance | AF | MVP | DONE (suspend/reinstate with reason; audited) |
-| DRV-01 | Vehicle selection; online/offline; GPS heartbeat; battery/network indicators | FTS §3.2, DRD §4.2 | locations | DA | MVP | PLANNED |
-| DRV-02 | Job offer; accept/decline within configured timeout | DRD §4.2 | dispatch | DA | MVP | PLANNED |
-| DRV-03 | Trip statuses (geofenced or manual) | DRD §4.2 | trips | DA | MVP | BLOCKED (OQ-002) |
-| DRV-04 | OTP or equivalent pickup verification | FTS §3.2 | trips | DA, PA | MVP | PLANNED |
+| DRV-01 | Vehicle selection; online/offline; GPS heartbeat; battery/network indicators | FTS §3.2, DRD §4.2 | locations | DA | MVP | DONE (vehicle selection, online/offline, heartbeat, battery/network) |
+| DRV-02 | Job offer; accept/decline within configured timeout | DRD §4.2 | dispatch | DA | MVP | DONE (sequential offers, configurable timeout) |
+| DRV-03 | Trip statuses (geofenced or manual) | DRD §4.2 | trips | DA | MVP | DONE (manual one-step transitions) |
+| DRV-04 | OTP or equivalent pickup verification | FTS §3.2 | trips | DA, PA | MVP | PLANNED (pickup OTP, OQ-019 #6) |
 | DRV-05 | Additional-charge authorisation; trip proof; cancellation reasons | FTS §3.2, DRD §4.2 | trips, tariffs | DA | MVP | PLANNED |
-| DRV-06 | Minimum necessary patient information for drivers | DRD §4.2 | trips | DA | MVP | PLANNED |
+| DRV-06 | Minimum necessary patient information for drivers | DRD §4.2 | trips | DA | MVP | DONE (no patient details before acceptance) |
 | DRV-07 | Background location only during authorised trips | DRD §8 | — (mobile) | DA | MVP | PLANNED |
 | DRV-08 | Earnings and settlements view | FTS §3.2 | settlements | DA | MVP | PLANNED |
 | FLT-01 | Vehicles, drivers/crew, assignment, availability, utilisation, history | FTS §3.3, DRD §4.3 | fleet | FP | ? | PARTIAL (vehicles, crew, live status; assignment/utilisation later) |
@@ -125,10 +125,10 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| HSP-01 | New / scheduled / discharge / referral / inter-hospital requests | FTS §3.4, §7, DRD §5 | bookings | HP | MVP / ? | PLANNED (scheduled: OQ-011) |
+| HSP-01 | New / scheduled / discharge / referral / inter-hospital requests | FTS §3.4, §7, DRD §5 | bookings | HP | MVP / ? | PARTIAL (immediate requests with reference; scheduled later) |
 | HSP-02 | Clinically selected category; clinician responsible for fitness | DRD §5 | bookings | HP | MVP | PLANNED |
-| HSP-03 | Availability / estimated arrival on request; assigned vehicle on acceptance | FTS §7 | dispatch | HP | MVP | PLANNED |
-| HSP-04 | Booking queue, live tracking, escalation, receiving hospital, closure | FTS §3.4, DRD §5 | bookings, trips | HP | MVP | PLANNED |
+| HSP-03 | Availability / estimated arrival on request; assigned vehicle on acceptance | FTS §7 | dispatch | HP | MVP | PARTIAL (assigned vehicle and status; ETA needs maps provider) |
+| HSP-04 | Booking queue, live tracking, escalation, receiving hospital, closure | FTS §3.4, DRD §5 | bookings, trips | HP | MVP | PARTIAL (queue, tracking, closure; receiving-hospital details later) |
 | HSP-05 | Discharge planning: future slots and planned-discharge queue | FTS §7 | bookings | HP | ? | BLOCKED (OQ-011) |
 | HSP-06 | Recurring transport | FTS §3.4, §16 | bookings | HP | P2 | PLANNED |
 | HSP-07 | Enterprise accounts: cost centre, department, payer type, billing refs | FTS §7, DRD §5 | hospitals, invoices | HP | P2 | PLANNED |
@@ -140,15 +140,15 @@ All business logic is implemented in `bellnova-backend` (ADR-001). Surfaces only
 
 | ID | Requirement | Source | Module | Surface | Phase | Status |
 |---|---|---|---|---|---|---|
-| DSP-01 | Eligibility filters before ranking (offline, suspended, non-compliant, zone, category, capability) | FTS §5, DRD §6.2 | dispatch | CC | MVP | PLANNED |
-| DSP-02 | Never dispatch incompatible vehicle because it is nearest | DRD §6.2 | dispatch | CC | MVP | PLANNED |
-| DSP-03 | Ranking by configurable factors | FTS §5, DRD §6.2 | dispatch | CC | MVP / P2 | PLANNED (partner score P2: OQ-011) |
-| DSP-04 | Sequential or batch offers | DRD §6.3 | dispatch | CC, DA | MVP | PLANNED |
-| DSP-05 | Override with mandatory reason and immutable audit trail | FTS §5, DRD §6.1 | dispatch, audit | CC | MVP | BLOCKED (OQ-014 who may override) |
-| DSP-06 | Live city map; vehicle states; stale-GPS indicators | FTS §3.5, DRD §6.1 | locations, realtime | CC | MVP | PLANNED |
-| DSP-07 | Segmented demand queue | DRD §6.1 | bookings | CC | MVP | PLANNED |
+| DSP-01 | Eligibility filters before ranking (offline, suspended, non-compliant, zone, category, capability) | FTS §5, DRD §6.2 | dispatch | CC | MVP | DONE |
+| DSP-02 | Never dispatch incompatible vehicle because it is nearest | DRD §6.2 | dispatch | CC | MVP | DONE (tested: closer non-compliant / wrong-category / stale vehicles excluded) |
+| DSP-03 | Ranking by configurable factors | FTS §5, DRD §6.2 | dispatch | CC | MVP / P2 | PARTIAL (distance ranking; other factors Phase 2) |
+| DSP-04 | Sequential or batch offers | DRD §6.3 | dispatch | CC, DA | MVP | DONE (sequential, M3-D3) |
+| DSP-05 | Override with mandatory reason and immutable audit trail | FTS §5, DRD §6.1 | dispatch, audit | CC | MVP | DONE (supervisors only, M3-D2) |
+| DSP-06 | Live city map; vehicle states; stale-GPS indicators | FTS §3.5, DRD §6.1 | locations, realtime | CC | MVP | DONE (polling API; WebSockets later) |
+| DSP-07 | Segmented demand queue | DRD §6.1 | bookings | CC | MVP | PARTIAL (active queue + "needs attention"; priority segments later) |
 | DSP-08 | Booking timeline, call notes, contact history, customer communication | FTS §3.5, DRD §6.1 | bookings, communications | CC | MVP | PLANNED |
-| DSP-09 | Escalation board; reassignment; incident flag; supervisor controls | FTS §3.5, DRD §6.1 | dispatch, incidents | CC | MVP | PLANNED |
+| DSP-09 | Escalation board; reassignment; incident flag; supervisor controls | FTS §3.5, DRD §6.1 | dispatch, incidents | CC | MVP | PARTIAL (reassign, fail, cancel; escalation board later) |
 | DSP-10 | Service zones / city boundaries | FTS §3.6, §16, DRD §2 | admin-config | AF | ? | BLOCKED (OQ-011) |
 
 ## Pricing, payments, billing, settlement
