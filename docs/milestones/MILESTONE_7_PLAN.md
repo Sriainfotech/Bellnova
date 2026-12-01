@@ -143,12 +143,12 @@ map provider).
 
 The project lead approved M7a with four fixes and some extras. All are done in one commit.
 
-| #   | Fix                             | What was done                                                                                                                                                                                                                                                                                                                                                                                        |
-| --- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Renewal across tabs             | Web Locks plus a BroadcastChannel in `token-store.ts`, and a single-flight on the refresh route. A backend grace window was **rejected** (it weakens reuse detection for every client); reasons in [ADR-002](../architecture/TECHNOLOGY_DECISIONS.md#adr-002-how-the-web-apps-hold-the-session-in-production-proposed). Sign-out or a rejected renewal in one tab now ends the session in every tab. |
-| 2   | Accessibility                   | axe (WCAG 2.2 A/AA and best-practice) runs in Playwright through `e2e/a11y.ts` (`expectNoA11yViolations`) on sign-in (4 states), "No access", "Not permitted" and the shell with its three placeholder screens, in light and dark themes, plus a keyboard-only test. **Later slices must call it for every new screen.**                                                                             |
-| 3   | Shared design system            | Tokens and components moved to `bellnova-web/packages/ui` (`@bellnova/ui`): Button, TextField, Notice, Card, StandInBadge and Banner, AuthPage/AuthCard, AppShell. Storybook 10 with the axe addon (a violation fails a story) and 5 component tests. The app consumes it as `file:../packages/ui`.                                                                                                  |
-| 4   | `/users/me` after every renewal | The session provider re-reads the profile after every renewal in this or another tab, so a changed role shows up during the session.                                                                                                                                                                                                                                                                 |
+| #   | Fix                             | What was done                                                                                                                                                                                                                                                                                                                                                                                                |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Renewal across tabs             | Web Locks plus a BroadcastChannel in `token-store.ts`, and a single-flight on the refresh route. A backend grace window was **rejected** (it weakens reuse detection for every client); reasons in [ADR-002](../architecture/TECHNOLOGY_DECISIONS.md#adr-002-how-the-web-apps-hold-the-session-in-production-accepted-interim). Sign-out or a rejected renewal in one tab now ends the session in every tab. |
+| 2   | Accessibility                   | axe (WCAG 2.2 A/AA and best-practice) runs in Playwright through `e2e/a11y.ts` (`expectNoA11yViolations`) on sign-in (4 states), "No access", "Not permitted" and the shell with its three placeholder screens, in light and dark themes, plus a keyboard-only test. **Later slices must call it for every new screen.**                                                                                     |
+| 3   | Shared design system            | Tokens and components moved to `bellnova-web/packages/ui` (`@bellnova/ui`): Button, TextField, Notice, Card, StandInBadge and Banner, AuthPage/AuthCard, AppShell. Storybook 10 with the axe addon (a violation fails a story) and 5 component tests. The app consumes it as `file:../packages/ui`.                                                                                                          |
+| 4   | `/users/me` after every renewal | The session provider re-reads the profile after every renewal in this or another tab, so a changed role shows up during the session.                                                                                                                                                                                                                                                                         |
 
 Extras:
 
@@ -157,11 +157,11 @@ Extras:
   **every** test. It refuses to run outside development/test or against a non-local Redis. In
   staging/production the backend now **refuses to start** with a resend cooldown under 30 s, more than 10
   requests per hour, or more than 5 verify attempts per code (8 new unit tests).
-- **ADR-002** (proposed): how the refresh cookie works in production, with the two options compared.
+- **ADR-002** (accepted as an interim design for development and staging; a temporary exception to ADR-001 point 4, removed under option A once the domain and hosting are confirmed).
 - **Error-tracking adapter** (`src/observability`): interface plus a labelled development stand-in
-  (console and in-memory). Everything is scrubbed of phone numbers and tokens before reaching an
-  adapter. Uncaught errors, error boundaries and backend 5xx answers are reported (path and reference
-  only). No provider is chosen.
+  (console and in-memory). Reports use an **allowlist** (error type, route name, request id, status code and
+  stack frames; never messages, query strings, page state or free text). Uncaught errors, error boundaries
+  and backend 5xx answers are reported. No provider is chosen.
 - **Cookie hardening:** `__Secure-` name prefix in production.
 - **OQ-023** extended: wall-display session, error-tracking provider, ADR-002 approval.
 - A refused screen now keeps its `<h1>` (axe found that "Not permitted" had none: a real accessibility bug).

@@ -433,5 +433,5 @@ change them:
 7. **Error-tracking provider.** Which service (if any) may receive browser error reports, and where may
    that data be stored? Reports are scrubbed of phone numbers and tokens before they reach any provider.
    Until chosen, reports go to a labelled development stand-in (the browser console).
-8. **Web session architecture (ADR-002).** Approval of the proposed session-cookie design, and whether
+8. **Web session architecture (ADR-002, accepted as interim).** The domain and hosting that let us move to option A, and whether
    the web apps and API will share one site (which would remove the web server routes).

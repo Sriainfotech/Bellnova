@@ -82,19 +82,20 @@ test.describe('sign-in and access (real backend)', () => {
     );
   });
 
-  test('uncaught errors are reported through the adapter with personal data removed', async ({
+  test('uncaught errors are reported by type and route only, never with their text', async ({
     page,
   }) => {
-    await page.goto('/login');
+    await page.goto('/login?ref=BN-7F3K9');
     await page.evaluate(() => {
-      void Promise.reject(new Error('lookup failed for +919999900001'));
+      void Promise.reject(new Error('lookup failed for BN-7F3K9 at 14 Park Street +919999900001'));
     });
-    const reports = await page.evaluate(
-      () => (window.__bellnovaDevErrors ?? []) as { message: string }[],
-    );
+    const reports = await page.evaluate(() => window.__bellnovaDevErrors ?? []);
     expect(reports.length).toBeGreaterThan(0);
-    expect(JSON.stringify(reports)).not.toContain('9999900001');
-    expect(JSON.stringify(reports)).toContain('[number]');
+    const wire = JSON.stringify(reports);
+    for (const secret of ['BN-7F3K9', 'Park Street', '9999900001', 'lookup failed', 'ref=']) {
+      expect(wire).not.toContain(secret);
+    }
+    expect(reports[0]).toMatchObject({ errorType: 'Error', route: '/login' });
   });
 
   test('the session routes refuse cross-site style requests', async ({ request }) => {

@@ -13,7 +13,7 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   useEffect(() => {
-    captureException(error, { source: 'error-boundary', digest: error.digest });
+    captureException(error);
   }, [error]);
 
   return (

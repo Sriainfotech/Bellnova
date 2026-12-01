@@ -24,10 +24,8 @@ export function ErrorReporting() {
       setErrorTracker(tracker);
       window.__bellnovaDevErrors = tracker.recent;
     }
-    const onError = (event: ErrorEvent) =>
-      captureException(event.error ?? event.message, { source: 'window.onerror' });
-    const onRejection = (event: PromiseRejectionEvent) =>
-      captureException(event.reason, { source: 'unhandledrejection' });
+    const onError = (event: ErrorEvent) => captureException(event.error);
+    const onRejection = (event: PromiseRejectionEvent) => captureException(event.reason);
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
     return () => {

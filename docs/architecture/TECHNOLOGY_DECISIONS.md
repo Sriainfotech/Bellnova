@@ -213,10 +213,22 @@ registry authentication to pull, so they can't be the default for every develope
 
 ---
 
-## ADR-002: How the web apps hold the session in production (PROPOSED)
+## ADR-002: How the web apps hold the session in production (ACCEPTED, INTERIM)
 
-**Status.** Proposed on 2026-12-01 with Milestone 7a. It touches ADR-001 point 4 (no
-backend-for-frontend), so it needs the project lead's approval. Hosting is still open (OQ-005).
+**Status.** **Accepted (interim)** by the project lead on 2026-12-01, for **development and staging
+only**. It is a **temporary exception to ADR-001 point 4** (no backend-for-frontend). The exception is
+**removed under option A** (the backend sets the cookie) as soon as Bellnova's domain and hosting are
+confirmed (OQ-005); production should not go live on option B without a new decision. Until then the
+exception is kept narrow by a test: `src/app/session/session-routes.test.ts` fails if any route other
+than the four token routes appears under `/session/*`, and the routes may do nothing but move tokens.
+
+**Accepted risk (2026-12-01).** Combining concurrent refresh requests (the single-flight in
+`src/server/single-flight.ts`) happens **per server instance**. With several web instances, two tabs'
+simultaneous renewals can reach different instances and both call the backend with the same single-use
+token; **only Web Locks then protects a single browser** (one tab renews at a time). Browsers without Web
+Locks, or a tab that was suspended and wakes up with an old token, can still be signed out in that case.
+This is accepted for development and staging (one instance) and disappears under option A, where the API
+alone decides.
 
 **Context.** The backend issues a short-lived access token and a **single-use** refresh token in the
 response body (the same contract the mobile apps use). A browser must keep the refresh token where page
@@ -257,8 +269,12 @@ routes entirely.
    solve a browser-only race.
 5. **Deployment requirements for B:** TLS everywhere; the web server must reach the API over a private
    network; with several web instances, route a user's `/session/*` calls to the same instance (the
-   single-flight map is per process) or accept that Web Locks alone protect modern browsers; the CSP
-   `connect-src` must list the API origin.
+   single-flight map is per process) or accept the risk above; the CSP `connect-src` must list the API
+   origin.
+6. **Guard against growth.** Only `logout`, `otp-request`, `refresh` and `verify` exist under `/session`,
+   enforced by a test. Adding anything there needs a new decision.
+7. **Error reports** use an **allowlist** (error type, route name, request id, status code, stack frames);
+   see `src/observability/error-tracker.ts`.
 
 **Consequences.** Four extra routes per web app to maintain until A becomes possible. The browser keeps
 working in several tabs and across reloads. A script-injection bug can use the access token for its
