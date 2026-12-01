@@ -367,6 +367,42 @@ export class EnvironmentVariables {
   @Transform(toBoolean)
   @IsBoolean()
   REALTIME_REDIS_ADAPTER: boolean = true;
+
+  // --- Incidents, complaints and escalation (Milestone 6; defaults pending OQ-022) ---
+  /** Minutes before an unacknowledged CRITICAL incident escalates. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(240)
+  INCIDENT_ACK_MINUTES_CRITICAL: number = 5;
+
+  /** Minutes before an unacknowledged HIGH incident escalates. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  INCIDENT_ACK_MINUTES_HIGH: number = 15;
+
+  /** How often overdue incidents are escalated. 0 disables the timer. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  INCIDENT_ESCALATION_CHECK_SECONDS: number = 30;
+
+  /** Minutes after which an assigned ambulance that has not arrived is shown as late. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  ESCALATION_LATE_ARRIVAL_MINUTES: number = 30;
+
+  /** Ratings at or below this value alert supervisors. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  FEEDBACK_LOW_RATING_THRESHOLD: number = 2;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */

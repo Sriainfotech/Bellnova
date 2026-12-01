@@ -74,6 +74,17 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnMo
       }
       return Promise.resolve();
     });
+    this.events.subscribe('incident.alert', (e) => {
+      this.realtime.toDispatch('incident.alert', {
+        incidentId: e.incidentId,
+        reference: e.reference,
+        severity: e.severity,
+        category: e.category,
+        level: e.level,
+        kind: e.kind,
+      });
+      return Promise.resolve();
+    });
     this.recheckTimer = setInterval(() => void this.recheckSessions(), SESSION_RECHECK_MS);
     this.recheckTimer.unref();
   }

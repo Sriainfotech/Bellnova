@@ -14,6 +14,10 @@ export const EVENT_VARIABLES = {
   INVOICE_ISSUED: ['reference', 'invoiceNumber', 'amount'],
   PAYMENT_RECEIVED: ['reference', 'amount'],
   DOCUMENT_EXPIRING: ['documentType', 'subjectLabel', 'expiryDate', 'daysRemaining'],
+  INCIDENT_ALERT: ['reference', 'severity', 'category'],
+  INCIDENT_ESCALATED: ['reference', 'severity', 'level'],
+  COMPLAINT_RECEIVED: ['reference', 'bookingReference'],
+  LOW_RATING_ALERT: ['bookingReference', 'rating'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NotificationEvent = keyof typeof EVENT_VARIABLES;

@@ -269,6 +269,19 @@ export class EventProcessorService implements OnApplicationBootstrap, OnApplicat
         event = 'PAYMENT_RECEIVED';
         variables.amount = formatRupees(Number(row.metadata.amountPaise ?? 0));
       }
+      const staffEvent = this.staffAlert(row);
+      if (staffEvent) {
+        created.push(
+          ...(await this.notifications.create(tx, {
+            event: staffEvent.event,
+            recipientUserIds: await this.supervisors(tx),
+            variables: staffEvent.variables,
+            bookingId: staffEvent.bookingId,
+            sourceKey: `audit:${row.sequence}`,
+          })),
+        );
+        continue;
+      }
       if (!event || !bookingId) continue;
       const [booking] = await tx.query<{ reference: string; requested_by_user_id: string }[]>(
         'SELECT reference, requested_by_user_id FROM bookings WHERE id = $1',
@@ -287,6 +300,84 @@ export class EventProcessorService implements OnApplicationBootstrap, OnApplicat
     }
     await this.advance(tx, 'audit_logs', rows[rows.length - 1].sequence);
     return created;
+  }
+
+  // --- Supervisor alerts (Milestone 6) ---------------------------------------------------------
+
+  /** Maps an audit record to a supervisor alert; variables never contain personal data. */
+  private staffAlert(row: {
+    action: string;
+    entity_id: string;
+    metadata: Record<string, unknown>;
+  }): {
+    event: NotificationEvent;
+    variables: Record<string, string>;
+    bookingId: string | null;
+  } | null {
+    const m = row.metadata;
+    const text = (v: unknown): string =>
+      typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+    const alerting = (s: unknown) => s === 'HIGH' || s === 'CRITICAL';
+    if (row.action === 'incident.reported' && alerting(m.severity)) {
+      return {
+        event: 'INCIDENT_ALERT',
+        variables: {
+          reference: text(m.reference),
+          severity: text(m.severity),
+          category: text(m.category),
+        },
+        bookingId: null,
+      };
+    }
+    if (
+      row.action === 'incident.severity_changed' &&
+      alerting(m.severity) &&
+      !alerting(m.previousSeverity)
+    ) {
+      return {
+        event: 'INCIDENT_ALERT',
+        variables: { reference: text(m.reference), severity: text(m.severity), category: '' },
+        bookingId: null,
+      };
+    }
+    if (row.action === 'incident.escalated') {
+      return {
+        event: 'INCIDENT_ESCALATED',
+        variables: {
+          reference: text(m.reference),
+          severity: text(m.severity),
+          level: text(m.level),
+        },
+        bookingId: null,
+      };
+    }
+    if (row.action === 'complaint.created') {
+      return {
+        event: 'COMPLAINT_RECEIVED',
+        variables: { reference: text(m.reference), bookingReference: text(m.bookingReference) },
+        bookingId: null,
+      };
+    }
+    if (row.action === 'feedback.low_rating') {
+      return {
+        event: 'LOW_RATING_ALERT',
+        variables: { bookingReference: text(m.bookingReference), rating: text(m.rating) },
+        bookingId: row.entity_id,
+      };
+    }
+    return null;
+  }
+
+  /** Every active Shift Supervisor of the Bellnova operations organisation. */
+  private async supervisors(tx: EntityManager): Promise<string[]> {
+    const rows = await tx.query<{ user_id: string }[]>(
+      `SELECT DISTINCT m.user_id FROM organization_memberships m
+         JOIN organizations o ON o.id = m.organization_id AND o.type = 'PLATFORM' AND o.status = 'ACTIVE'
+         JOIN membership_roles mr ON mr.membership_id = m.id
+         JOIN roles r ON r.id = mr.role_id AND r.code = 'SHIFT_SUPERVISOR'
+        WHERE m.status = 'ACTIVE'`,
+    );
+    return rows.map((r) => r.user_id);
   }
 
   // --- Compliance expiry reminders --------------------------------------------------------------

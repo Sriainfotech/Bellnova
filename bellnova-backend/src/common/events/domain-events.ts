@@ -15,6 +15,15 @@ export type DomainEvent =
   | { type: 'booking.completed'; bookingId: string }
   | { type: 'booking.closed_without_trip'; bookingId: string }
   | {
+      type: 'incident.alert';
+      incidentId: string;
+      reference: string;
+      severity: string;
+      category: string;
+      level: number;
+      kind: 'reported' | 'escalated' | 'severity_raised';
+    }
+  | {
       type: 'vehicle.location';
       vehicleId: string;
       organizationId: string;
