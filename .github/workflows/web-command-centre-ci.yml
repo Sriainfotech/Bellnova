@@ -123,6 +123,9 @@ jobs:
       # The backend keeps its real sign-in limits; each browser test clears the local per-number counters.
       - name: Start the backend
         working-directory: bellnova-backend
+        env:
+          # The minimum lifetime, so the browser tests can run past one access-token lifetime.
+          AUTH_ACCESS_TOKEN_TTL_SECONDS: '60'
         run: |
           nohup node dist/main.js > ../backend.log 2>&1 &
           for i in $(seq 1 30); do

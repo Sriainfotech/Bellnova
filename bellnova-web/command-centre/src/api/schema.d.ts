@@ -2429,11 +2429,10 @@ export interface components {
             /** @enum {string} */
             kind: "reported" | "escalated" | "severity_raised";
         };
-        PlaceResponse: {
+        SafePlaceResponse: {
             lat: number;
             lng: number;
             address: string;
-            landmark: string | null;
         };
         DestinationResponse: {
             lat: number;
@@ -2449,7 +2448,6 @@ export interface components {
             channel: "PATIENT" | "HOSPITAL";
             /** Format: uuid */
             hospitalOrganizationId: string | null;
-            hospitalReference: string | null;
             /** @enum {string} */
             status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
             /**
@@ -2457,16 +2455,13 @@ export interface components {
              * @enum {string}
              */
             displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
-            statusReason: string | null;
+            /** @description Coded reason, never free text */
             cancellationReasonCode: string | null;
             /** @example BLS */
             serviceCategory: string;
-            pickup: components["schemas"]["PlaceResponse"];
+            pickup: components["schemas"]["SafePlaceResponse"];
             destination: components["schemas"]["DestinationResponse"];
-            /**
-             * Format: date-time
-             * @description Set while no eligible ambulance has been found
-             */
+            /** Format: date-time */
             noEligibleAmbulanceSince: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -2519,6 +2514,18 @@ export interface components {
             /** @description False until scheduled bookings are built (OQ-011) */
             scheduledBookingsSupported: boolean;
         };
+        PlaceResponse: {
+            lat: number;
+            lng: number;
+            address: string;
+            landmark: string | null;
+        };
+        PatientContactResponse: {
+            name: string | null;
+            contactPhone: string;
+            mobilityNeeds: string | null;
+            notes: string | null;
+        };
         TimelineEntryResponse: {
             /** @description Previous status; null for the first entry */
             from: string | null;
@@ -2553,12 +2560,6 @@ export interface components {
             /** Format: date-time */
             respondedAt: string | null;
             declineReason: string | null;
-        };
-        PatientContactResponse: {
-            name: string | null;
-            contactPhone: string;
-            mobilityNeeds: string | null;
-            notes: string | null;
         };
         DispatchBookingDetailResponse: {
             /** Format: uuid */
@@ -2596,11 +2597,40 @@ export interface components {
             assignedVehicleId: string | null;
             /** Format: uuid */
             assignedOrganizationId: string | null;
+            patient: components["schemas"]["PatientContactResponse"];
             timeline: components["schemas"]["TimelineEntryResponse"][];
             offers: components["schemas"]["OfferResponse"][];
-            patient: components["schemas"]["PatientContactResponse"];
             /** @description Masked contact number */
             requesterContact: string;
+        };
+        SafeTimelineEntryResponse: {
+            /** @description Previous status; null for the first entry */
+            from: string | null;
+            /** @enum {string} */
+            to: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /** Format: uuid */
+            actorUserId: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        SafeOfferResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** Format: uuid */
+            organizationId: string;
+            rank: number | null;
+            distanceM: number | null;
+            /** @enum {string} */
+            status: "OFFERED" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "WITHDRAWN";
+            isOverride: boolean;
+            /** Format: date-time */
+            offeredAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            respondedAt: string | null;
         };
         BookingTimelineResponse: {
             /** Format: uuid */
@@ -2611,7 +2641,6 @@ export interface components {
             channel: "PATIENT" | "HOSPITAL";
             /** Format: uuid */
             hospitalOrganizationId: string | null;
-            hospitalReference: string | null;
             /** @enum {string} */
             status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
             /**
@@ -2619,27 +2648,29 @@ export interface components {
              * @enum {string}
              */
             displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
-            statusReason: string | null;
+            /** @description Coded reason, never free text */
             cancellationReasonCode: string | null;
             /** @example BLS */
             serviceCategory: string;
-            pickup: components["schemas"]["PlaceResponse"];
+            pickup: components["schemas"]["SafePlaceResponse"];
             destination: components["schemas"]["DestinationResponse"];
-            /**
-             * Format: date-time
-             * @description Set while no eligible ambulance has been found
-             */
+            /** Format: date-time */
             noEligibleAmbulanceSince: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Server time when this view was produced (clients judge freshness from it)
+             */
+            generatedAt: string;
             /** Format: uuid */
             assignedVehicleId: string | null;
             /** Format: uuid */
             assignedOrganizationId: string | null;
-            timeline: components["schemas"]["TimelineEntryResponse"][];
-            offers: components["schemas"]["OfferResponse"][];
+            timeline: components["schemas"]["SafeTimelineEntryResponse"][];
+            offers: components["schemas"]["SafeOfferResponse"][];
         };
         OverrideDto: {
             reason: string;
@@ -4040,7 +4071,14 @@ export interface operations {
     };
     DispatchController_queue_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description Rows to skip (oldest first) */
+                offset?: number;
+                /** @description Only bookings in this segment (decided by the backend) */
+                segment?: "EMERGENCY" | "SCHEDULED" | "HOSPITAL" | "UNFULFILLED" | "DELAYED";
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -150,3 +150,28 @@ export class CrewStatusDto {
   @IsIn(CREW_SETTABLE_STATUSES)
   status!: (typeof CREW_SETTABLE_STATUSES)[number];
 }
+
+export class QueueQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 500, default: 100, description: 'Page size' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  limit?: number;
+
+  @ApiPropertyOptional({ minimum: 0, default: 0, description: 'Rows to skip (oldest first)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  @ApiPropertyOptional({
+    enum: ['EMERGENCY', 'SCHEDULED', 'HOSPITAL', 'UNFULFILLED', 'DELAYED'],
+    description: 'Only bookings in this segment (decided by the backend)',
+  })
+  @IsOptional()
+  @IsIn(['EMERGENCY', 'SCHEDULED', 'HOSPITAL', 'UNFULFILLED', 'DELAYED'])
+  segment?: string;
+}

@@ -18,6 +18,7 @@ export const QUEUE_STATUSES: BookingStatus[] = [
   'ON_TRIP',
   'AT_DESTINATION',
 ];
+const ACTIVE_BOOKINGS_SAFETY_CAP = 10_000;
 const AWAITING: BookingStatus[] = ['CREATED', 'VALIDATED', 'SEARCHING', 'OFFERED'];
 
 /** Read models for the Command Centre queue and its KPIs (Milestone 7b). */
@@ -47,15 +48,30 @@ export class QueueService {
   }
 
   /** Active bookings with the segments the backend assigns them. Oldest first. */
-  async queue() {
+  /**
+   * One page of the queue, oldest first. Segments and counts are always computed over ALL active
+   * bookings (never a truncated list), then the optional segment filter and the page are applied.
+   */
+  async queue(options: { limit?: number; offset?: number; segment?: string } = {}) {
+    const { items } = await this.snapshot();
+    const filtered = options.segment
+      ? items.filter((b) => (b.segments as string[]).includes(options.segment as string))
+      : items;
+    const offset = options.offset ?? 0;
+    return filtered.slice(offset, offset + (options.limit ?? 100));
+  }
+
+  /** The queue plus the (database) time it was read at, so clients can judge freshness from server time. */
+  private async snapshot() {
     // The database clock decides "how old" and "how late", exactly as the escalation board does, so the
     // two never disagree because the app server and the database clocks differ a little.
     const [{ now: dbNow }] = await this.dataSource.query<{ now: Date }[]>('SELECT now() AS now');
     const now = new Date(dbNow);
-    const active = await this.bookings.listActive(QUEUE_STATUSES);
+    // A generous safety cap only; paging happens below. Counts must never come from a truncated list.
+    const active = await this.bookings.listActive(QUEUE_STATUSES, ACTIVE_BOOKINGS_SAFETY_CAP);
     const accepted = await this.acceptedAt(active.map((b) => b.id));
-    return active.map((b) => ({
-      ...this.bookings.summary(b),
+    const items = active.map((b) => ({
+      ...this.bookings.safeSummary(b),
       ageSeconds: Math.round((now.getTime() - b.createdAt.getTime()) / 1000),
       needsAttention: b.searchExhaustedAt !== null,
       segments: segmentsFor(
@@ -69,11 +85,12 @@ export class QueueService {
         this.lateMinutes,
       ),
     }));
+    return { generatedAt: now.toISOString(), items };
   }
 
   /** KPIs, segment counts and vehicle counts for the dashboard. */
   async overview() {
-    const queue = await this.queue();
+    const { items: queue, generatedAt } = await this.snapshot();
     const segments = Object.fromEntries(QUEUE_SEGMENTS.map((s) => [s, 0])) as Record<
       QueueSegment,
       number
@@ -119,7 +136,7 @@ export class QueueService {
     );
 
     return {
-      generatedAt: new Date().toISOString(),
+      generatedAt,
       kpis: {
         activeBookings: queue.length,
         awaitingAssignment: awaiting.length,

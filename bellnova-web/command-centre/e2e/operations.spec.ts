@@ -60,7 +60,7 @@ test.describe('live operations', () => {
     await expect(page.getByText('E2E Demo Patient')).toHaveCount(0);
     expect(detailRequests).not.toContain('detail'); // nothing audited was read yet
 
-    await page.getByRole('button', { name: 'Show patient contact' }).click();
+    await page.getByRole('button', { name: 'Show patient contact and notes' }).click();
     await expect(page.getByText('E2E Demo Patient')).toBeVisible();
     expect(detailRequests.filter((r) => r === 'detail')).toHaveLength(1);
   });
@@ -235,7 +235,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('list', { name: /booking timeline/i })).toBeVisible();
       await expectNoA11yViolations(page, 'booking detail');
 
-      await page.getByRole('button', { name: 'Show patient contact' }).click();
+      await page.getByRole('button', { name: 'Show patient contact and notes' }).click();
       await expect(page.getByText('E2E Demo Patient')).toBeVisible();
       await expectNoA11yViolations(page, 'booking detail (patient contact shown)');
     });

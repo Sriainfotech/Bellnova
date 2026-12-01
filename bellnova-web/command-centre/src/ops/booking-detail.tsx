@@ -28,13 +28,16 @@ import {
 } from './format';
 
 type BookingTimeline = components['schemas']['BookingTimelineResponse'];
-type PatientContact = components['schemas']['PatientContactResponse'];
+type RecordedDetail = components['schemas']['DispatchBookingDetailResponse'];
+
+const serverTimeOf = (booking: BookingTimeline) => booking.generatedAt;
 
 /**
  * One booking: status, route, assignment, timeline and offers, kept current by the live channel.
  *
- * Privacy: the live view never reads patient contact data. It is loaded only when the person presses
- * "Show patient contact", and the backend records every such view in the audit log.
+ * Privacy: this live view carries NO free text and never reads patient data. Patient contact and every
+ * free-text note (hospital reference, landmark, reasons) are loaded only when the person presses
+ * "Show patient contact and notes"; the backend records each such view in the audit log.
  */
 export function BookingDetail({ bookingId }: { bookingId: string }) {
   const { api } = useSession();
@@ -52,7 +55,7 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
     (event: FeedEvent) => event.name === 'booking.status' && event.payload.bookingId === bookingId,
     [bookingId],
   );
-  const live = useLiveData({ load, isRelevant: isThisBooking });
+  const live = useLiveData({ load, isRelevant: isThisBooking, serverTimeOf });
   const stale = live.state === 'stale';
 
   if (live.data === null) {
@@ -93,6 +96,9 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
           {humanize(booking.status)}
         </StatusBadge>
       </h1>
+      <p>
+        <Link href={`/dispatch/${booking.id}`}>Open in the dispatch console</Link>
+      </p>
       <LiveStatusBar
         state={live.state}
         updatedText={live.updatedText}
@@ -109,14 +115,8 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
                 term: 'Requested by',
                 description: booking.channel === 'HOSPITAL' ? 'Hospital desk' : 'Patient or family',
               },
-              ...(booking.hospitalReference
-                ? [{ term: 'Hospital reference', description: booking.hospitalReference }]
-                : []),
               { term: 'Service', description: booking.serviceCategory },
               { term: 'Pickup', description: booking.pickup.address },
-              ...(booking.pickup.landmark
-                ? [{ term: 'Landmark', description: booking.pickup.landmark }]
-                : []),
               { term: 'Destination', description: booking.destination.address },
               {
                 term: 'Ambulance',
@@ -132,16 +132,13 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
                     },
                   ]
                 : []),
-              ...(booking.statusReason
-                ? [{ term: 'Status reason', description: booking.statusReason }]
-                : []),
             ]}
           />
         </Card>
 
         <Card>
-          <h2>Patient contact</h2>
-          <PatientContactPanel bookingId={bookingId} />
+          <h2>Patient contact and notes</h2>
+          <RecordedDetailsPanel bookingId={bookingId} />
         </Card>
       </div>
 
@@ -154,7 +151,6 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
             title: <strong>{humanize(entry.to)}</strong>,
             time: formatClock(entry.at),
             dateTime: entry.at,
-            detail: entry.reason ?? undefined,
           }))}
         />
       </Card>
@@ -186,13 +182,12 @@ function Offers({ offers, stale }: { offers: BookingTimeline['offers']; stale: b
           <th scope="col">Distance</th>
           <th scope="col">Outcome</th>
           <th scope="col">Offered</th>
-          <th scope="col">Note</th>
         </tr>
       </thead>
       <tbody>
         {offers.map((o) => (
           <tr key={o.id}>
-            <td>{o.rank}</td>
+            <td>{o.rank ?? '—'}</td>
             <td>{shortId(o.vehicleId)}</td>
             <td>{formatDistance(o.distanceM)}</td>
             <td>
@@ -206,7 +201,6 @@ function Offers({ offers, stale }: { offers: BookingTimeline['offers']; stale: b
               {o.isOverride ? <StatusBadge tone="warning">Supervisor override</StatusBadge> : null}
             </td>
             <td>{formatClock(o.offeredAt)}</td>
-            <td>{o.overrideReason ?? o.declineReason ?? '—'}</td>
           </tr>
         ))}
       </tbody>
@@ -214,10 +208,13 @@ function Offers({ offers, stale }: { offers: BookingTimeline['offers']; stale: b
   );
 }
 
-/** Patient contact is hidden until asked for; each reveal is recorded in the audit log by the backend. */
-function PatientContactPanel({ bookingId }: { bookingId: string }) {
+/**
+ * Patient contact and every free-text note stay hidden until asked for. Each reveal calls the audited
+ * detail endpoint, which records one audit entry with the person's name.
+ */
+function RecordedDetailsPanel({ bookingId }: { bookingId: string }) {
   const { api } = useSession();
-  const [contact, setContact] = useState<PatientContact | null>(null);
+  const [detail, setDetail] = useState<RecordedDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -225,12 +222,13 @@ function PatientContactPanel({ bookingId }: { bookingId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const detail = unwrap(
-        await api.GET('/api/v1/dispatch/bookings/{bookingId}', {
-          params: { path: { bookingId } },
-        }),
+      setDetail(
+        unwrap(
+          await api.GET('/api/v1/dispatch/bookings/{bookingId}', {
+            params: { path: { bookingId } },
+          }),
+        ),
       );
-      setContact(detail.patient);
     } catch (e) {
       setError(e);
     } finally {
@@ -238,16 +236,45 @@ function PatientContactPanel({ bookingId }: { bookingId: string }) {
     }
   }
 
-  if (contact) {
+  if (detail) {
+    const notes = [
+      ...(detail.hospitalReference
+        ? [{ term: 'Hospital reference', description: detail.hospitalReference }]
+        : []),
+      ...(detail.pickup.landmark
+        ? [{ term: 'Landmark', description: detail.pickup.landmark }]
+        : []),
+      ...(detail.statusReason ? [{ term: 'Status reason', description: detail.statusReason }] : []),
+      ...detail.timeline
+        .filter((t) => t.reason)
+        .map((t) => ({
+          term: `${humanize(t.to)} at ${formatClock(t.at)}`,
+          description: t.reason as string,
+        })),
+      ...detail.offers
+        .filter((o) => o.overrideReason || o.declineReason)
+        .map((o) => ({
+          term: `Offer ${shortId(o.vehicleId)}`,
+          description: (o.overrideReason ?? o.declineReason) as string,
+        })),
+    ];
     return (
-      <DescriptionList
-        items={[
-          { term: 'Name', description: contact.name ?? '—' },
-          { term: 'Phone', description: contact.contactPhone },
-          { term: 'Mobility needs', description: contact.mobilityNeeds ?? '—' },
-          { term: 'Notes', description: contact.notes ?? '—' },
-        ]}
-      />
+      <>
+        <DescriptionList
+          items={[
+            { term: 'Name', description: detail.patient.name ?? '—' },
+            { term: 'Phone', description: detail.patient.contactPhone },
+            { term: 'Mobility needs', description: detail.patient.mobilityNeeds ?? '—' },
+            { term: 'Notes', description: detail.patient.notes ?? '—' },
+          ]}
+        />
+        <h3>Notes recorded on this booking</h3>
+        {notes.length > 0 ? (
+          <DescriptionList items={notes} />
+        ) : (
+          <p className="live-updated">No notes or reasons recorded.</p>
+        )}
+      </>
     );
   }
   return (
@@ -255,7 +282,7 @@ function PatientContactPanel({ bookingId }: { bookingId: string }) {
       <p>Hidden by default. Showing it is recorded in the audit log with your name.</p>
       {error ? <ApiErrorPanel error={error} /> : null}
       <Button variant="secondary" onClick={() => void reveal()} disabled={busy}>
-        {busy ? 'Loading…' : 'Show patient contact'}
+        {busy ? 'Loading…' : 'Show patient contact and notes'}
       </Button>
     </>
   );

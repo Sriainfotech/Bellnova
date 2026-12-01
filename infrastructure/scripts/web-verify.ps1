@@ -73,6 +73,8 @@ if ($E2E) {
 
     # The backend keeps its REAL sign-in limits. The browser tests clear the per-number counters in the
     # local Redis before every test (bellnova-backend: npm run test-support:reset-otp).
+    # A short access-token lifetime (the minimum, 60 s) so the browser tests can run past one lifetime.
+    $env:AUTH_ACCESS_TOKEN_TTL_SECONDS = '60'
     $backendProcess = Start-Process -FilePath node -ArgumentList 'dist/main.js' `
         -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
     Write-Host 'Waiting for the backend...'

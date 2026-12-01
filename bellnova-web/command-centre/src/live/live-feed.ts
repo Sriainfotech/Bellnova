@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import type { components } from '@/api/schema';
+import { pollDelayMs } from './backoff';
 import type { Connection } from './freshness';
 
 type Schemas = components['schemas'];
@@ -12,7 +13,7 @@ export type FeedEvent =
 
 const EVENT_NAMES = ['booking.status', 'vehicle.position', 'incident.alert'] as const;
 
-export type SocketLike = Pick<Socket, 'on' | 'emit' | 'disconnect'>;
+export type SocketLike = Pick<Socket, 'on' | 'emit' | 'disconnect' | 'connect'>;
 export type IoFactory = (url: string, options: Record<string, unknown>) => SocketLike;
 
 type Ack = { ok: true; room: string } | { ok: false; error: string };
@@ -31,11 +32,15 @@ export function createLiveFeed(options: {
   url: string;
   getToken: () => Promise<string | null>;
   ioFactory?: IoFactory;
+  /** For tests: replaces Math.random. */
+  random?: () => number;
 }) {
   const factory: IoFactory =
     options.ioFactory ?? ((url, opts) => io(url, opts as Parameters<typeof io>[1]));
   let connection: Connection = 'connecting';
   let socket: SocketLike | null = null;
+  let serverRefusals = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const connectionListeners = new Set<(c: Connection) => void>();
   const eventListeners = new Set<(event: FeedEvent) => void>();
 
@@ -60,11 +65,25 @@ export function createLiveFeed(options: {
     // The backend authenticates a connection a moment AFTER it opens and then sends 'ready'. Subscribing
     // earlier is refused (and drops the connection), so wait for 'ready'.
     socket.on('ready', () => {
+      serverRefusals = 0;
       socket?.emit('subscribe', { channel: 'dispatch' }, (ack: Ack) => {
         setConnection(ack.ok ? 'live' : 'unavailable');
       });
     });
-    socket.on('disconnect', () => setConnection('disconnected'));
+    socket.on('disconnect', (reason: string) => {
+      setConnection('disconnected');
+      // Socket.IO reconnects by itself after network trouble, but NOT when the SERVER ends the connection
+      // (for example it refused the token). Without this the screen would poll forever and never go live
+      // again. Retry with exponential backoff and jitter; each attempt asks for a freshly renewed token.
+      if (reason === 'io server disconnect') {
+        serverRefusals += 1;
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(
+          () => socket?.connect(),
+          pollDelayMs({ pollMs: 1_000, failures: serverRefusals, random: options.random }),
+        );
+      }
+    });
     socket.on('connect_error', () => setConnection('disconnected'));
     for (const name of EVENT_NAMES) {
       socket.on(name, (payload: unknown) => {
@@ -75,6 +94,7 @@ export function createLiveFeed(options: {
   }
 
   function stop() {
+    clearTimeout(retryTimer);
     socket?.disconnect();
     socket = null;
     setConnection('connecting');

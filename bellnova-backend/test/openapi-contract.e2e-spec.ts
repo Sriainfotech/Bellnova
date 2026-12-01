@@ -104,7 +104,8 @@ describe('Command Centre contract and queue (e2e)', () => {
   });
 
   const queue = async () =>
-    (await http().get('/api/v1/dispatch/queue').set(auth(dispatcher)).expect(200)).body as {
+    (await http().get('/api/v1/dispatch/queue?limit=500').set(auth(dispatcher)).expect(200))
+      .body as {
       id: string;
       segments: string[];
       status: string;
@@ -219,6 +220,41 @@ describe('Command Centre contract and queue (e2e)', () => {
       expect(item?.segments).toEqual(expect.arrayContaining(['HOSPITAL', 'DELAYED']));
     });
 
+    it('pages the queue and filters by segment on the server, oldest first', async () => {
+      const all = await queue();
+      expect(all.length).toBeGreaterThanOrEqual(2);
+      const page = async (query: string) =>
+        (await http().get(`/api/v1/dispatch/queue?${query}`).set(auth(dispatcher)).expect(200))
+          .body as { id: string; segments: string[] }[];
+
+      const first = await page('limit=1');
+      const second = await page('limit=1&offset=1');
+      expect(first).toHaveLength(1);
+      expect(first[0]?.id).toBe(all[0]?.id);
+      expect(second[0]?.id).toBe(all[1]?.id);
+
+      const hospital = await page('segment=HOSPITAL&limit=500');
+      expect(hospital.length).toBeGreaterThan(0);
+      for (const item of hospital) expect(item.segments).toContain('HOSPITAL');
+      expect((await page('segment=SCHEDULED')).length).toBe(0);
+    });
+
+    it('rejects an absurd page size or an unknown segment instead of guessing', async () => {
+      for (const query of ['limit=0', 'limit=501', 'offset=-1', 'segment=NOPE']) {
+        await http().get(`/api/v1/dispatch/queue?${query}`).set(auth(dispatcher)).expect(400);
+      }
+    });
+
+    it('never truncates the counts: the overview covers every active booking, whatever the page size', async () => {
+      const overview = (
+        await http().get('/api/v1/dispatch/overview').set(auth(dispatcher)).expect(200)
+      ).body;
+      const everything = (
+        await http().get('/api/v1/dispatch/queue?limit=500').set(auth(dispatcher)).expect(200)
+      ).body as unknown[];
+      expect(overview.kpis.activeBookings).toBeGreaterThanOrEqual(everything.length);
+    });
+
     it('the overview counts match the queue segments and use the same rules', async () => {
       const [items, overview] = await Promise.all([
         queue(),
@@ -274,6 +310,105 @@ describe('Command Centre contract and queue (e2e)', () => {
         .expect(200);
       expect(res.body.patient.name).toBe('E2E Contract Patient');
       expect(await viewedCount(patientBookingId)).toBe(before + 1);
+    });
+  });
+
+  describe('unaudited views carry no free text', () => {
+    const FREE_TEXT_FIELDS = [
+      'statusReason',
+      'hospitalReference',
+      'landmark',
+      'reason',
+      'metadata',
+      'overrideReason',
+      'declineReason',
+      'notes',
+      'patient',
+    ];
+
+    /** Every property name reachable from a schema, following $ref. */
+    const propertyNames = (schema: unknown, seen = new Set<string>()): string[] => {
+      const schemas = (contract.document.components as { schemas: Record<string, unknown> })
+        .schemas;
+      const names: string[] = [];
+      const walk = (node: unknown) => {
+        if (!node || typeof node !== 'object') return;
+        const n = node as Record<string, unknown>;
+        if (typeof n.$ref === 'string') {
+          const name = n.$ref.split('/').pop() as string;
+          if (!seen.has(name)) {
+            seen.add(name);
+            walk(schemas[name]);
+          }
+          return;
+        }
+        if (n.properties && typeof n.properties === 'object') {
+          for (const [key, value] of Object.entries(n.properties)) {
+            names.push(key);
+            walk(value);
+          }
+        }
+        walk(n.items);
+        for (const key of ['allOf', 'oneOf', 'anyOf']) {
+          if (Array.isArray(n[key])) (n[key] as unknown[]).forEach(walk);
+        }
+      };
+      walk(schema);
+      return names;
+    };
+
+    it.each(['/api/v1/dispatch/queue', '/api/v1/dispatch/bookings/{bookingId}/timeline'])(
+      'the documented response of %s has no free-text property',
+      (path) => {
+        const names = propertyNames(contract.schemaFor('get', path, 200));
+        for (const forbidden of FREE_TEXT_FIELDS) expect(names).not.toContain(forbidden);
+        expect(names).toContain('pickup'); // the walk really did reach nested schemas
+      },
+    );
+
+    it('free text stored on a booking never appears in the queue or the timeline, only in the audited detail', async () => {
+      const SENTINELS = {
+        reason: 'SENTINEL-PATIENT-NOTE-ALPHA',
+        landmark: 'SENTINEL-LANDMARK-BETA',
+        hospitalRef: 'SENTINEL-MRN-GAMMA',
+        history: 'SENTINEL-HISTORY-DELTA',
+      };
+      await db.query(
+        `UPDATE bookings SET status_reason = $2, pickup_landmark = $3, hospital_reference = $4 WHERE id = $1`,
+        [patientBookingId, SENTINELS.reason, SENTINELS.landmark, SENTINELS.hospitalRef],
+      );
+      await db.query(
+        `INSERT INTO booking_status_history (booking_id, from_status, to_status, reason, metadata)
+         VALUES ($1, 'SEARCHING', 'SEARCHING', $2, '{"note":"SENTINEL-META-EPSILON"}'::jsonb)`,
+        [patientBookingId, SENTINELS.history],
+      );
+
+      const queueText = JSON.stringify((await queue()).find((b) => b.id === patientBookingId));
+      const timelineText = JSON.stringify(
+        (
+          await http()
+            .get(`/api/v1/dispatch/bookings/${patientBookingId}/timeline`)
+            .set(auth(dispatcher))
+            .expect(200)
+        ).body,
+      );
+      for (const text of [queueText, timelineText]) {
+        for (const secret of [...Object.values(SENTINELS), 'SENTINEL-META-EPSILON']) {
+          expect(text).not.toContain(secret);
+        }
+      }
+
+      const detail = JSON.stringify(
+        (
+          await http()
+            .get(`/api/v1/dispatch/bookings/${patientBookingId}`)
+            .set(auth(dispatcher))
+            .expect(200)
+        ).body,
+      );
+      for (const secret of [...Object.values(SENTINELS), 'SENTINEL-META-EPSILON']) {
+        expect(detail).toContain(secret); // still available, but only through the audited endpoint
+      }
     });
   });
 

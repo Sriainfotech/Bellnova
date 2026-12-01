@@ -48,8 +48,28 @@ const statusEvent = (bookingId = 'b1'): FeedEvent => ({
 
 const isStatus = (e: FeedEvent) => e.name === 'booking.status';
 
-function Probe({ load }: { load: () => Promise<number> }) {
-  const live = useLiveData({ load, isRelevant: isStatus, pollMs: 5_000, liveResyncMs: 30_000 });
+// Fixed 'random' values keep timing deterministic (and avoid a new function every render).
+const MIDDLE = () => 0.5;
+const LATEST = () => 0.999;
+const serverTimeOf = () => '2026-12-01T10:00:00.000Z';
+
+function Probe({
+  load,
+  random = MIDDLE,
+  withServerTime = false,
+}: {
+  load: () => Promise<number>;
+  random?: () => number;
+  withServerTime?: boolean;
+}) {
+  const live = useLiveData({
+    load,
+    isRelevant: isStatus,
+    pollMs: 5_000,
+    liveResyncMs: 30_000,
+    random,
+    serverTimeOf: withServerTime ? serverTimeOf : undefined,
+  });
   return (
     <div>
       <span data-testid="data">{live.data ?? 'none'}</span>
@@ -166,7 +186,7 @@ describe('useLiveData', () => {
     expect(text('error')).toBe('error');
   });
 
-  it('re-reads immediately when the connection returns, and recovers to "live"', async () => {
+  it('re-reads when the connection returns, after a random delay, and recovers to "live"', async () => {
     const harness = fakeFeed('live');
     let value = 1;
     const load = vi.fn(() => Promise.resolve(value));
@@ -182,6 +202,8 @@ describe('useLiveData', () => {
     const callsBefore = load.mock.calls.length;
     act(() => harness.setConnection('live'));
     await flush(50);
+    expect(load.mock.calls.length).toBe(callsBefore); // not yet: a random delay comes first
+    await flush(1_100);
     expect(load.mock.calls.length).toBe(callsBefore + 1);
     expect(text('data')).toBe('9');
     expect(text('state')).toBe('live');
@@ -208,5 +230,82 @@ describe('useLiveData', () => {
     await flush(400);
     expect(text('data')).toBe('6');
     expect(text('error')).toBe('ok');
+  });
+
+  it('spreads the catch-up read after a reconnect over a random window (no stampede)', async () => {
+    const harness = fakeFeed('live');
+    const load = vi.fn().mockResolvedValue(1);
+    render(
+      <LiveProvider feed={harness.feed}>
+        <Probe load={load} random={LATEST} />
+      </LiveProvider>,
+    );
+    await flush(10);
+    act(() => harness.setConnection('disconnected'));
+    await flush(100);
+    const before = load.mock.calls.length;
+    act(() => harness.setConnection('live'));
+    await flush(1_500);
+    expect(load.mock.calls.length).toBe(before); // the unluckiest client is still waiting
+    await flush(600);
+    expect(load.mock.calls.length).toBe(before + 1);
+  });
+
+  it('backs off while reads keep failing instead of polling at full speed', async () => {
+    const harness = fakeFeed('disconnected');
+    const load = vi.fn().mockRejectedValue(new TypeError('backend down'));
+    render(
+      <LiveProvider feed={harness.feed}>
+        <Probe load={load} />
+      </LiveProvider>,
+    );
+    await flush(60_000);
+    // At the normal 5 s interval that would be 12+ reads in a minute; with backoff it is far fewer.
+    expect(load.mock.calls.length).toBeLessThanOrEqual(8);
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the normal polling interval while reads succeed', async () => {
+    const harness = fakeFeed('disconnected');
+    const load = vi.fn().mockResolvedValue(1);
+    render(
+      <LiveProvider feed={harness.feed}>
+        <Probe load={load} />
+      </LiveProvider>,
+    );
+    await flush(30_100);
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(6); // ~ every 5 s
+  });
+
+  it('judges freshness by elapsed time, not the browser clock: a clock jump changes nothing', async () => {
+    const harness = fakeFeed('live');
+    const load = vi.fn().mockResolvedValue(1);
+    render(
+      <LiveProvider feed={harness.feed}>
+        <Probe load={load} />
+      </LiveProvider>,
+    );
+    await flush(10);
+    // The computer's clock jumps three hours ahead (a wrong clock, a time-zone change, a resync).
+    vi.setSystemTime(new Date(Date.now() + 3 * 60 * 60 * 1000));
+    await flush(2_000);
+    expect(text('state')).toBe('live');
+    expect(text('text')).not.toMatch(/\bh\b/);
+    // And the other way: a clock jump back does not make the data look newer than it is.
+    vi.setSystemTime(new Date(Date.now() - 6 * 60 * 60 * 1000));
+    await flush(2_000);
+    expect(text('state')).toBe('live');
+    expect(text('text')).toMatch(/^Updated \d+ s ago$/);
+  });
+
+  it('shows the SERVER time the data was produced at', async () => {
+    const harness = fakeFeed('live');
+    render(
+      <LiveProvider feed={harness.feed}>
+        <Probe load={vi.fn().mockResolvedValue(1)} withServerTime />
+      </LiveProvider>,
+    );
+    await flush(10);
+    expect(text('text')).toMatch(/\(server time /);
   });
 });

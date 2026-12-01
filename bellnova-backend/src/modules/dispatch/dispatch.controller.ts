@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -24,7 +25,7 @@ import { maskPhone } from '../users/phone';
 import { BookingsService } from './bookings.service';
 import { Booking, BookingPatientDetails, DispatchOffer } from './dispatch.entities';
 import { DispatchService } from './dispatch.service';
-import { CancelBookingDto, OverrideDto, ReasonDto } from './dto/dispatch.dto';
+import { CancelBookingDto, OverrideDto, QueueQueryDto, ReasonDto } from './dto/dispatch.dto';
 import {
   BookingStatusEvent,
   BookingTimelineResponse,
@@ -58,8 +59,8 @@ export class DispatchController {
       'Active bookings, oldest first, with the segments the backend assigns (emergency, hospital, unfulfilled, delayed)',
   })
   @ApiOkResponse({ type: [QueueItemResponse] })
-  queue() {
-    return this.queues.queue();
+  queue(@Query() query: QueueQueryDto) {
+    return this.queues.queue(query);
   }
 
   @Get('overview')
@@ -129,9 +130,10 @@ export class DispatchController {
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
   ) {
     const booking = await this.bookings.getOr404(bookingId);
-    const [details, view] = await Promise.all([
+    const [details, history, offers] = await Promise.all([
       this.dataSource.getRepository(BookingPatientDetails).findOneOrFail({ where: { bookingId } }),
-      this.timelineView(booking),
+      this.bookings.history(bookingId),
+      this.offersOf(bookingId),
     ]);
     // Patient contact data viewed by operations staff is always audited.
     await this.audit.record({
@@ -142,39 +144,10 @@ export class DispatchController {
       actorUserId: principal.userId,
     });
     return {
-      ...view,
-      patient: {
-        name: details.patientName,
-        contactPhone: details.contactPhone,
-        mobilityNeeds: details.mobilityNeeds,
-        notes: details.notes,
-      },
-      requesterContact: maskPhone(details.contactPhone),
-    };
-  }
-
-  @Get('bookings/:bookingId/timeline')
-  @RequirePlatformPermission('platform.dispatch.read')
-  @ApiOperation({
-    summary:
-      'Booking status timeline, offers and assignment WITHOUT patient contact data (not audited; safe to refresh live)',
-  })
-  @ApiOkResponse({ type: BookingTimelineResponse })
-  async timeline(@Param('bookingId', new ParseUUIDPipe()) bookingId: string) {
-    return this.timelineView(await this.bookings.getOr404(bookingId));
-  }
-
-  private async timelineView(booking: Booking) {
-    const [history, offers] = await Promise.all([
-      this.bookings.history(booking.id),
-      this.dataSource
-        .getRepository(DispatchOffer)
-        .find({ where: { bookingId: booking.id }, order: { offeredAt: 'ASC' } }),
-    ]);
-    return {
       ...this.bookings.summary(booking),
       assignedVehicleId: booking.assignedVehicleId,
       assignedOrganizationId: booking.assignedOrganizationId,
+      // Full history WITH free-text reasons: this endpoint is audited, the timeline endpoint is not.
       timeline: history.map((h) => ({
         from: h.fromStatus,
         to: h.toStatus,
@@ -196,6 +169,67 @@ export class DispatchController {
         expiresAt: o.expiresAt.toISOString(),
         respondedAt: o.respondedAt?.toISOString() ?? null,
         declineReason: o.declineReason,
+      })),
+      patient: {
+        name: details.patientName,
+        contactPhone: details.contactPhone,
+        mobilityNeeds: details.mobilityNeeds,
+        notes: details.notes,
+      },
+      requesterContact: maskPhone(details.contactPhone),
+    };
+  }
+
+  @Get('bookings/:bookingId/timeline')
+  @RequirePlatformPermission('platform.dispatch.read')
+  @ApiOperation({
+    summary:
+      'Booking status timeline, offers and assignment WITHOUT patient contact data (not audited; safe to refresh live)',
+  })
+  @ApiOkResponse({ type: BookingTimelineResponse })
+  async timeline(@Param('bookingId', new ParseUUIDPipe()) bookingId: string) {
+    return this.timelineView(await this.bookings.getOr404(bookingId));
+  }
+
+  private offersOf(bookingId: string) {
+    return this.dataSource
+      .getRepository(DispatchOffer)
+      .find({ where: { bookingId }, order: { offeredAt: 'ASC' } });
+  }
+
+  /**
+   * Timeline, offers and assignment with NO free text (no reasons, notes, metadata, hospital reference or
+   * landmark): this view is not audited and is refreshed live, so it must not be able to carry patient
+   * details. The audited detail endpoint returns the free text.
+   */
+  private async timelineView(booking: Booking) {
+    const [history, offers, [{ now }]] = await Promise.all([
+      this.bookings.history(booking.id),
+      this.offersOf(booking.id),
+      this.dataSource.query<{ now: Date }[]>('SELECT now() AS now'),
+    ]);
+    return {
+      ...this.bookings.safeSummary(booking),
+      generatedAt: new Date(now).toISOString(),
+      assignedVehicleId: booking.assignedVehicleId,
+      assignedOrganizationId: booking.assignedOrganizationId,
+      timeline: history.map((h) => ({
+        from: h.fromStatus,
+        to: h.toStatus,
+        actorUserId: h.actorUserId,
+        at: h.occurredAt.toISOString(),
+      })),
+      offers: offers.map((o) => ({
+        id: o.id,
+        vehicleId: o.vehicleId,
+        organizationId: o.organizationId,
+        rank: o.rank,
+        distanceM: o.distanceM,
+        status: o.status,
+        isOverride: o.isOverride,
+        offeredAt: o.offeredAt.toISOString(),
+        expiresAt: o.expiresAt.toISOString(),
+        respondedAt: o.respondedAt?.toISOString() ?? null,
       })),
     };
   }

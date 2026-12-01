@@ -60,7 +60,38 @@ export class BookingSummaryResponse {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
 
-export class QueueItemResponse extends BookingSummaryResponse {
+/**
+ * Unaudited views (the queue and the live timeline) must carry NO free text: hospital references, status
+ * reasons, landmarks, notes or decline reasons can contain patient details. Those stay in the audited
+ * detail endpoint. This is the safe subset of the booking summary.
+ */
+export class SafePlaceResponse {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() address!: string;
+}
+
+export class BookingListSummaryResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'BN8K3F2Q' }) reference!: string;
+  @ApiProperty({ enum: ['PATIENT', 'HOSPITAL'] }) channel!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) hospitalOrganizationId!:
+    string | null;
+  @ApiProperty({ enum: BOOKING_STATUSES }) status!: string;
+  @ApiProperty({ enum: PATIENT_LABELS, description: 'Patient-facing progress label (DRD §3.3)' })
+  displayStatus!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Coded reason, never free text' })
+  cancellationReasonCode!: string | null;
+  @ApiProperty({ example: 'BLS' }) serviceCategory!: string;
+  @ApiProperty({ type: SafePlaceResponse }) pickup!: SafePlaceResponse;
+  @ApiProperty({ type: DestinationResponse }) destination!: DestinationResponse;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  noEligibleAmbulanceSince!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class QueueItemResponse extends BookingListSummaryResponse {
   @ApiProperty({ description: 'Seconds since the booking was created' }) ageSeconds!: number;
   @ApiProperty({ description: 'True when no eligible ambulance was found (unfulfilled)' })
   needsAttention!: boolean;
@@ -110,16 +141,52 @@ export class OfferResponse {
   @ApiProperty({ type: String, nullable: true }) declineReason!: string | null;
 }
 
-export class BookingTimelineResponse extends BookingSummaryResponse {
+export class SafeTimelineEntryResponse {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Previous status; null for the first entry',
+  })
+  from!: string | null;
+  @ApiProperty({ enum: BOOKING_STATUSES }) to!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) actorUserId!: string | null;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+}
+
+export class SafeOfferResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty({ format: 'uuid' }) organizationId!: string;
+  @ApiProperty({ type: Number, nullable: true }) rank!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) distanceM!: number | null;
+  @ApiProperty({ enum: ['OFFERED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'WITHDRAWN'] })
+  status!: string;
+  @ApiProperty() isOverride!: boolean;
+  @ApiProperty({ format: 'date-time' }) offeredAt!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) respondedAt!: string | null;
+}
+
+export class BookingTimelineResponse extends BookingListSummaryResponse {
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Server time when this view was produced (clients judge freshness from it)',
+  })
+  generatedAt!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedVehicleId!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedOrganizationId!:
     string | null;
-  @ApiProperty({ type: [TimelineEntryResponse] }) timeline!: TimelineEntryResponse[];
-  @ApiProperty({ type: [OfferResponse] }) offers!: OfferResponse[];
+  @ApiProperty({ type: [SafeTimelineEntryResponse] }) timeline!: SafeTimelineEntryResponse[];
+  @ApiProperty({ type: [SafeOfferResponse] }) offers!: SafeOfferResponse[];
 }
 
-export class DispatchBookingDetailResponse extends BookingTimelineResponse {
+export class DispatchBookingDetailResponse extends BookingSummaryResponse {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedVehicleId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedOrganizationId!:
+    string | null;
   @ApiProperty({ type: PatientContactResponse }) patient!: PatientContactResponse;
+  @ApiProperty({ type: [TimelineEntryResponse] }) timeline!: TimelineEntryResponse[];
+  @ApiProperty({ type: [OfferResponse] }) offers!: OfferResponse[];
   @ApiProperty({ description: 'Masked contact number' }) requesterContact!: string;
 }
 

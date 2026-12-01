@@ -335,6 +335,31 @@ export class BookingsService {
     };
   }
 
+  /**
+   * The summary WITHOUT free text (no hospital reference, status reason or landmark). Used by unaudited
+   * views, because those free-text fields can contain patient details.
+   */
+  safeSummary(booking: Booking) {
+    return {
+      id: booking.id,
+      reference: booking.reference,
+      channel: booking.channel,
+      hospitalOrganizationId: booking.hospitalOrganizationId,
+      status: booking.status,
+      displayStatus: patientLabel(booking.status),
+      cancellationReasonCode: booking.cancellationReasonCode,
+      serviceCategory: booking.serviceCategoryCode,
+      pickup: { ...fromPoint(booking.pickupLocation), address: booking.pickupAddress },
+      destination: {
+        ...fromPoint(booking.destinationLocation),
+        address: booking.destinationAddress,
+      },
+      noEligibleAmbulanceSince: booking.searchExhaustedAt?.toISOString() ?? null,
+      createdAt: booking.createdAt.toISOString(),
+      updatedAt: booking.updatedAt.toISOString(),
+    };
+  }
+
   summary(booking: Booking) {
     return {
       id: booking.id,
@@ -417,11 +442,11 @@ export class BookingsService {
   }
 
   /** Statuses with dispatcher attention (used by the queue). */
-  listActive(statuses: BookingStatus[]): Promise<Booking[]> {
+  listActive(statuses: BookingStatus[], limit = 500): Promise<Booking[]> {
     return this.dataSource.getRepository(Booking).find({
       where: { status: In(statuses) },
       order: { createdAt: 'ASC' },
-      take: 500,
+      take: limit,
     });
   }
 }

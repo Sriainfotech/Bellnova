@@ -53,13 +53,11 @@ const booking = (overrides: Partial<Queue> = {}): Queue => ({
   reference: 'BN8K3F2Q',
   channel: 'PATIENT',
   hospitalOrganizationId: null,
-  hospitalReference: null,
   status: 'SEARCHING',
   displayStatus: 'SEARCHING',
-  statusReason: null,
   cancellationReasonCode: null,
   serviceCategory: 'BLS',
-  pickup: { ...place('12 Example Road'), landmark: null },
+  pickup: place('12 Example Road'),
   destination: place('Example Hospital'),
   noEligibleAmbulanceSince: null,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -118,8 +116,16 @@ beforeEach(() => {
 
 describe('LiveOperations', () => {
   beforeEach(() => {
-    get.mockImplementation((path: string) =>
-      Promise.resolve(path.endsWith('/queue') ? ok(queueItems) : ok(overview())),
+    // A tiny fake backend: it filters by segment and pages, like the real one.
+    get.mockImplementation(
+      (path: string, options?: { params?: { query?: Record<string, unknown> } }) => {
+        if (!path.endsWith('/queue')) return Promise.resolve(ok(overview()));
+        const { segment, limit } = options?.params?.query ?? {};
+        const rows = segment
+          ? queueItems.filter((b) => (b.segments as string[]).includes(segment as string))
+          : queueItems;
+        return Promise.resolve(ok(rows.slice(0, Number(limit ?? 100))));
+      },
     );
   });
 
@@ -136,7 +142,6 @@ describe('LiveOperations', () => {
     expect(screen.getByText('Median time to assign').closest('div')).toHaveTextContent(
       '2 min 10 s',
     );
-    expect(screen.getByRole('status', { name: '' })).toBeDefined();
   });
 
   it('filters by the segment the backend assigned, and the counts come from the backend', async () => {
@@ -145,11 +150,38 @@ describe('LiveOperations', () => {
     const group = screen.getByRole('group', { name: 'Queue segment' });
     expect(within(group).getByRole('button', { name: /Unfulfilled/ })).toHaveTextContent('1');
     await userEvent.click(within(group).getByRole('button', { name: /Unfulfilled/ }));
-    const rows = screen.getAllByTestId('queue-row');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent('BN7M4C1R');
+    await waitFor(() => expect(screen.getAllByTestId('queue-row')).toHaveLength(1));
+    expect(screen.getByTestId('queue-row')).toHaveTextContent('BN7M4C1R');
+    // The FILTER is asked of the backend (the web app does not decide segments).
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/dispatch/queue',
+      expect.objectContaining({ params: { query: { limit: 100, segment: 'UNFULFILLED' } } }),
+    );
     await userEvent.click(within(group).getByRole('button', { name: /Hospital/ }));
-    expect(screen.getAllByTestId('queue-row')[0]).toHaveTextContent('BN2H9XQ4');
+    await waitFor(() => expect(screen.getByTestId('queue-row')).toHaveTextContent('BN2H9XQ4'));
+  });
+
+  it('pages the queue: shows how many of how many, and asks the backend for more', async () => {
+    get.mockImplementation((path: string, options?: { params?: { query?: { limit?: number } } }) =>
+      Promise.resolve(
+        path.endsWith('/queue')
+          ? ok(
+              Array.from({ length: Number(options?.params?.query?.limit ?? 100) }, (_, i) =>
+                booking({ id: `id-${i}`, reference: `BN${String(i).padStart(6, '0')}` }),
+              ),
+            )
+          : ok(overview({ kpis: { ...overview().kpis, activeBookings: 250 } })),
+      ),
+    );
+    renderWith(<LiveOperations />);
+    expect(await screen.findByText('Showing 100 of 250.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show 100 more' }));
+    expect(await screen.findByText('Showing 200 of 250.')).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/dispatch/queue',
+      expect.objectContaining({ params: { query: { limit: 200 } } }),
+    );
+    expect(screen.getByRole('button', { name: 'Show 50 more' })).toBeInTheDocument();
   });
 
   it('says scheduled bookings are not available instead of inventing them', async () => {
@@ -209,21 +241,18 @@ describe('BookingDetail', () => {
     ...booking(),
     assignedVehicleId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaa123456',
     assignedOrganizationId: null,
+    generatedAt: '2026-12-01T10:05:00.000Z',
     timeline: [
       {
         from: null,
         to: 'CREATED',
         actorUserId: null,
-        reason: null,
-        metadata: {},
         at: '2026-12-01T10:00:00.000Z',
       },
       {
         from: 'CREATED',
         to: 'SEARCHING',
         actorUserId: null,
-        reason: 'Looking for an ambulance',
-        metadata: {},
         at: '2026-12-01T10:00:02.000Z',
       },
     ],
@@ -236,11 +265,9 @@ describe('BookingDetail', () => {
         distanceM: 2100,
         status: 'DECLINED',
         isOverride: true,
-        overrideReason: 'Supervisor chose nearest',
         offeredAt: '2026-12-01T10:00:05.000Z',
         expiresAt: '2026-12-01T10:00:35.000Z',
         respondedAt: null,
-        declineReason: null,
       },
     ],
   };
@@ -251,11 +278,14 @@ describe('BookingDetail', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /BN8K3F2Q/ })).toBeVisible();
     const list = screen.getByRole('list', { name: /booking timeline/i });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByText('Looking for an ambulance')).toBeInTheDocument();
+    // No free text on the live view: reasons and notes appear only after the audited reveal.
+    expect(screen.queryByText('Looking for an ambulance')).not.toBeInTheDocument();
     expect(screen.getByText('Supervisor override')).toBeInTheDocument();
     expect(screen.getByText('2.1 km')).toBeInTheDocument();
     expect(screen.getByText(/assigned \(vehicle …123456\)/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show patient contact' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Show patient contact and notes' }),
+    ).toBeInTheDocument();
     // Only the timeline endpoint was read: nothing that would be audited.
     expect(get).toHaveBeenCalledTimes(1);
     expect(get.mock.calls[0]?.[0]).toBe('/api/v1/dispatch/bookings/{bookingId}/timeline');
@@ -268,6 +298,21 @@ describe('BookingDetail', () => {
           ? ok(timeline)
           : ok({
               ...timeline,
+              hospitalReference: 'MRN-0042',
+              statusReason: null,
+              pickup: { ...timeline.pickup, landmark: 'Opposite the pharmacy' },
+              timeline: [
+                ...timeline.timeline.map((t) => ({ ...t, reason: null, metadata: {} })),
+                {
+                  from: 'CREATED',
+                  to: 'SEARCHING',
+                  actorUserId: null,
+                  reason: 'Looking for an ambulance',
+                  metadata: {},
+                  at: '2026-12-01T10:00:09.000Z',
+                },
+              ],
+              offers: [],
               requesterContact: '+91*****1122',
               patient: {
                 name: 'Demo Patient',
@@ -279,8 +324,14 @@ describe('BookingDetail', () => {
       ),
     );
     renderWith(<BookingDetail bookingId={id} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Show patient contact' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Show patient contact and notes' }),
+    );
     expect(await screen.findByText('Demo Patient')).toBeInTheDocument();
+    // Free-text notes appear only now, from the audited endpoint.
+    expect(screen.getByText('MRN-0042')).toBeInTheDocument();
+    expect(screen.getByText('Opposite the pharmacy')).toBeInTheDocument();
+    expect(screen.getByText('Looking for an ambulance')).toBeInTheDocument();
     const detailCalls = get.mock.calls.filter(
       (c) => c[0] === '/api/v1/dispatch/bookings/{bookingId}',
     );

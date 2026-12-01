@@ -30,6 +30,7 @@
     "migration:run:dist": "typeorm migration:run -d dist/database/data-source.js",
     "admin:bootstrap": "node -r ts-node/register/transpile-only src/cli/bootstrap-super-admin.ts",
     "seed:demo-staff": "node -r ts-node/register/transpile-only src/cli/seed-demo-staff.ts",
+    "seed:volume": "node -r ts-node/register/transpile-only src/cli/seed-volume.ts",
     "test-support:reset-otp": "node scripts/reset-otp-counters.mjs"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Button,
   DataTable,
   FilterChips,
   LiveStatusBar,
@@ -24,24 +25,33 @@ type QueueItem = components['schemas']['QueueItemResponse'];
 type Overview = components['schemas']['DispatchOverviewResponse'];
 
 const SEGMENT_ORDER = ['EMERGENCY', 'SCHEDULED', 'HOSPITAL', 'UNFULFILLED', 'DELAYED'] as const;
+type Segment = (typeof SEGMENT_ORDER)[number];
+
+const serverTimeOf = (data: { overview: Overview }) => data.overview.generatedAt;
 
 // A booking changed: re-read the queue and the numbers. (Other events do not affect this screen.)
 const isBookingChange = (event: FeedEvent) => event.name === 'booking.status';
+
+const PAGE_SIZE = 100;
 
 /** The live queue and dashboard. Every number, segment and status comes from the backend. */
 export function LiveOperations() {
   const { api } = useSession();
   const [segment, setSegment] = useState('ALL');
+  const [limit, setLimit] = useState(PAGE_SIZE);
 
   const load = useCallback(async () => {
+    // The backend filters by segment and pages; counts always cover every active booking.
     const [queue, overview] = await Promise.all([
-      api.GET('/api/v1/dispatch/queue'),
+      api.GET('/api/v1/dispatch/queue', {
+        params: { query: { limit, ...(segment === 'ALL' ? {} : { segment: segment as Segment }) } },
+      }),
       api.GET('/api/v1/dispatch/overview'),
     ]);
-    return { queue: unwrap(queue), overview: unwrap(overview) };
-  }, [api]);
+    return { key: `${segment}:${limit}`, queue: unwrap(queue), overview: unwrap(overview) };
+  }, [api, segment, limit]);
 
-  const live = useLiveData({ load, isRelevant: isBookingChange });
+  const live = useLiveData({ load, isRelevant: isBookingChange, serverTimeOf });
   const stale = live.state === 'stale';
 
   if (live.data === null) {
@@ -55,8 +65,11 @@ export function LiveOperations() {
   }
 
   const { queue, overview } = live.data;
-  const visible =
-    segment === 'ALL' ? queue : queue.filter((b) => (b.segments as string[]).includes(segment));
+  // Right after a filter change the previous rows are still on screen until the new page arrives:
+  // never show them under the new filter.
+  const rowsMatchFilter = live.data.key === `${segment}:${limit}`;
+  const total =
+    segment === 'ALL' ? overview.kpis.activeBookings : overview.segments[segment as Segment];
   const elapsed = live.syncedAt !== null && !stale ? (live.now - live.syncedAt) / 1000 : 0;
 
   return (
@@ -74,9 +87,12 @@ export function LiveOperations() {
       <FilterChips
         label="Queue segment"
         value={segment}
-        onChange={setSegment}
+        onChange={(value) => {
+          setSegment(value);
+          setLimit(PAGE_SIZE);
+        }}
         options={[
-          { value: 'ALL', label: 'All', count: queue.length },
+          { value: 'ALL', label: 'All', count: overview.kpis.activeBookings },
           ...SEGMENT_ORDER.map((s) => ({
             value: s,
             label: SEGMENT_LABEL[s] ?? s,
@@ -87,7 +103,23 @@ export function LiveOperations() {
       {segment === 'SCHEDULED' && !overview.scheduledBookingsSupported ? (
         <Notice kind="info">Scheduled bookings are not available in this release.</Notice>
       ) : null}
-      <QueueTable items={visible} elapsedSeconds={elapsed} stale={stale} />
+      {rowsMatchFilter ? (
+        <>
+          <QueueTable items={queue} elapsedSeconds={elapsed} stale={stale} />
+          <p className="live-updated" role="status">
+            Showing {queue.length} of {total}.
+          </p>
+          {queue.length < total ? (
+            <Button variant="secondary" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+              Show {Math.min(PAGE_SIZE, total - queue.length)} more
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <p role="status" aria-live="polite">
+          Loading…
+        </p>
+      )}
     </>
   );
 }
