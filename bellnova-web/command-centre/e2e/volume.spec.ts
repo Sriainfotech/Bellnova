@@ -47,12 +47,10 @@ test.describe('with about 500 active bookings and 100 vehicles', () => {
     });
     const detail = Date.now() - opened;
 
-    test
-      .info()
-      .annotations.push({
-        type: 'volume-usable-ms',
-        description: `home ${home}, detail ${detail}`,
-      });
+    test.info().annotations.push({
+      type: 'volume-usable-ms',
+      description: `home ${home}, detail ${detail}`,
+    });
     expect(home).toBeLessThan(1_500);
     expect(detail).toBeLessThan(1_500);
   });
