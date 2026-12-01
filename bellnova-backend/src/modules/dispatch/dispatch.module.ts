@@ -10,6 +10,7 @@ import { DISPATCH_ENTITIES } from './dispatch.entities';
 import { DispatchService } from './dispatch.service';
 import { DriverController } from './driver.controller';
 import { DriverService } from './driver.service';
+import { QueueService } from './queue.service';
 
 /**
  * Milestone 3: bookings, dispatch, trip execution and vehicle availability.
@@ -25,7 +26,7 @@ import { DriverService } from './driver.service';
     DriverController,
     DispatchController,
   ],
-  providers: [BookingStateService, BookingsService, DispatchService, DriverService],
+  providers: [BookingStateService, BookingsService, DispatchService, DriverService, QueueService],
   exports: [BookingsService, DriverService],
 })
 export class DispatchModule {}

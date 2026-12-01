@@ -28,7 +28,7 @@ Each slice is one commit and stops for review.
 | Slice | Scope                                                                                                         | Status           |
 | ----- | ------------------------------------------------------------------------------------------------------------- | ---------------- |
 | M7a   | Skeleton: sign-in, route and role guard, shell, design tokens, typed API client, CI                           | **Done**: see §5 |
-| M7b   | Live operations: KPIs, queue, booking detail and timeline, live updates with polling fallback                 | Not started      |
+| M7b   | Live operations: KPIs, queue, booking detail and timeline, live updates with polling fallback                 | **Done**: see §7 |
 | M7c   | Dispatch console: backend candidates and exclusion reasons, offer, reassign, supervisor override with reason  | Not started      |
 | M7d   | Escalation board and incident workflow: acknowledge, investigate, resolve, supervisor-only close, live alerts | Not started      |
 | M7e   | Supervisor audit view, accessibility (axe: 0 violations), large-screen layout                                 | Not started      |
@@ -183,3 +183,80 @@ Run with `infrastructure\scripts\web-verify.ps1 -E2E` (real backend limits, no r
 deterministic proof is the unit test with two simulated tabs. Storybook's dev tooling has two moderate
 advisories in transitive packages (not shipped; `npm audit --omit=dev` is clean). The CI workflow still
 has not run (nothing is pushed). Keyboard testing covers the shell and sign-in; new screens add their own.
+
+## 7. M7b: Live operations (2026-12-01)
+
+**Status: complete.** Dashboard KPIs, a segmented booking queue, booking detail with timeline, and live
+updates over the M5 real-time channel with a polling fallback.
+
+### 7.1 Backend first (response schemas and contract checks)
+
+| Change                                                                                                                                            | Why                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Response schemas for `GET /dispatch/queue`, `/dispatch/overview`, `/dispatch/bookings/{id}`, `/dispatch/bookings/{id}/timeline` (and `/users/me`) | The web client is generated from the contract; these were untyped                                                                                                                                       |
+| Real-time event payloads (`BookingStatusEvent`, `VehiclePositionEvent`, `IncidentAlertEvent`) documented as schemas                               | The web app generates its event types too, never hand-writes them                                                                                                                                       |
+| `GET /dispatch/overview` (new)                                                                                                                    | KPIs, segment counts and vehicle counts, decided by the backend                                                                                                                                         |
+| `segments` added to each queue item (additive)                                                                                                    | The backend decides which segment a booking is in (`queue-segments.ts`); see OQ-024                                                                                                                     |
+| `GET /dispatch/bookings/{id}/timeline` (new)                                                                                                      | Timeline, offers and assignment **without patient contact data and not audited**, safe to refresh live. The existing detail endpoint audits every call, so refreshing it live would flood the audit log |
+| Queue age and lateness use the database clock                                                                                                     | Same rule as the escalation board; app and database clocks can differ slightly                                                                                                                          |
+| `test/openapi-contract.e2e-spec.ts` (17 tests)                                                                                                    | Validates **real** responses against the OpenAPI schemas (Ajv), checks segments and KPIs, proves the timeline is never audited and the full detail is audited once per call                             |
+| `npm run seed:demo-staff` also creates a demo hospital and desk agent                                                                             | So browser tests can create hospital bookings                                                                                                                                                           |
+
+**Contract check in the web app:** `npm run api:coverage` fails if any endpoint the web app calls has no
+documented 2xx response schema (or is missing from the contract). It runs in `web-verify.ps1` and CI.
+
+### 7.2 What was built
+
+- **Live operations** (`/`): 12 key numbers, filter chips (All, Emergency, Scheduled, Hospital, Unfulfilled,
+  Delayed) with counts from the backend, and the queue (reference, status, segments, service, pickup,
+  waiting time). **Scheduled** shows "not available in this release" because the backend has none.
+- **Booking detail** (`/bookings/{id}`): trip, assignment, timeline, offers (rank, distance, outcome,
+  supervisor override). **Patient contact is hidden** until "Show patient contact" is pressed (one audit
+  entry per press).
+- **Live updates:** one Socket.IO connection for the console (WebSocket only). A booking change re-reads the
+  data (debounced). The client subscribes only after the backend's `ready` signal.
+- **Connection loss:** a warning ("Live connection lost") and polling every 5 s. If polling also fails for
+  three intervals, an **alert** says the data is out of date, the table and numbers get a dashed red outline
+  and grayscale, and the timestamp reads "Last updated ...", **never** "Updated just now". Failed reads never
+  overwrite good data or refresh the timestamp. On reconnect the screen re-reads at once.
+- **Shared UI** (`@bellnova/ui`, each with a Storybook story and tests): StatGrid/StatTile, FilterChips,
+  StatusBadge, DataTable, LiveStatusBar, Timeline, DescriptionList.
+- No business logic in the web app: segments, KPIs and statuses all come from the backend. Colour choices
+  (`statusTone`) are presentation only.
+
+### 7.3 Verification
+
+| Check                                                                               | Result                                                                                                                                                   |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend unit tests                                                                  | **234 passed** (19 suites; was 228)                                                                                                                      |
+| Backend end-to-end tests                                                            | **195 passed** (9 suites; was 178), including 17 contract tests                                                                                          |
+| Shared UI: lint, types, Storybook build                                             | Passed; **11 tests**                                                                                                                                     |
+| Web: format, lint, types, API drift, **response-schema coverage**, production build | Passed                                                                                                                                                   |
+| Web component and unit tests (Vitest)                                               | **93 passed** (18 files)                                                                                                                                 |
+| Playwright (Chromium, real backend, real sign-in limits)                            | **37 passed** (14 are new for M7b)                                                                                                                       |
+| axe, 0 violations                                                                   | Live operations, booking detail (before and after showing patient contact), "Not permitted", the polling state and the out-of-date state, light and dark |
+
+**Measured on this machine** (production build, local backend): live operations **usable in 251 ms** (page
+load to queue and numbers on screen), booking detail **232 ms**, a new booking on screen **1,055 ms** after
+it is created. Targets: under 1,500 ms and under 2,000 ms. The live update time is dominated by the backend's
+1-second event processing interval.
+
+### 7.4 Problems found and fixed
+
+- **A real backend/client race (found by the browser test).** The browser subscribed the instant the socket
+  connected, but the backend finishes authenticating a moment later and drops an early subscription, so a
+  direct browser connection never went live. Tests that route the socket through a proxy hid it. The client
+  now waits for the backend's `ready` event (unit test added).
+- **axe: out-of-date styling failed contrast.** Dimming with opacity lowered text contrast below WCAG; stale
+  data is now marked with a dashed outline and grayscale instead.
+- **Audit flooding avoided by design:** the existing detail endpoint writes an audit entry on every call; live
+  refreshes use the new non-audited timeline endpoint.
+- **A test mock made a screen re-read in a loop.** A screen re-reads when its loader changes; the real session
+  keeps one stable API object, and the test mock now does too.
+
+### 7.5 Not in this slice
+
+Map (the dispatch map and its stand-in adapter come with the dispatch console, M7c), vehicle positions on a
+map, incident alerts on this screen (M7d), and the dispatch actions (M7c).
+
+**New open question:** OQ-024.

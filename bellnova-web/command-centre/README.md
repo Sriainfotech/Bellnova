@@ -24,11 +24,12 @@ npm run dev                    # http://localhost:3002
 Demo sign-in: use a seeded number below. The development sign-in code is `DEV_OTP_CODE` from the backend
 `.env` (`246810` in `.env.example`). This is a **development stand-in** and is labelled on screen.
 
-| Role                 | Number (fictional) |
-| -------------------- | ------------------ |
-| Dispatcher           | +919999900001      |
-| Shift Supervisor     | +919999900002      |
-| Compliance / Quality | +919999900003      |
+| Role                                        | Number (fictional) |
+| ------------------------------------------- | ------------------ |
+| Dispatcher                                  | +919999900001      |
+| Shift Supervisor                            | +919999900002      |
+| Compliance / Quality                        | +919999900003      |
+| Hospital desk agent (creates test bookings) | +919999900004      |
 
 ## Scripts
 
@@ -40,6 +41,7 @@ Demo sign-in: use a seeded number below. The development sign-in code is `DEV_OT
 | `npm run test:e2e`                          | Browser tests (Playwright) against a **real** seeded backend  |
 | `npm run api:generate`                      | Regenerate `src/api/schema.d.ts` from `docs/api/openapi.json` |
 | `npm run api:check`                         | Fail if the generated types are out of date                   |
+| `npm run api:coverage`                      | Fail if the app calls an endpoint that has no response schema |
 
 Everything CI runs, in one command: `.\infrastructure\scripts\web-verify.ps1 -E2E`. With `-E2E` it also starts
 the backend **with its real sign-in limits**; the browser tests clear the local per-number sign-in counters
@@ -59,6 +61,8 @@ development/test).
   Storybook: `cd ..\packages\ui; npm run storybook`.
 - **Accessibility:** every new screen gets a Playwright test that calls `expectNoA11yViolations`
   (`e2e/a11y.ts`). Zero violations is required.
+- **Live data:** screens read through `useLiveData` (`src/live`): events refresh it, polling takes over when the live
+  connection drops, and stale data is labelled **out of date**, never shown as current.
 - **Errors:** report through `captureException` (`src/observability`), never `console.error` with user data.
 - A rule that is not in the requirements goes into `docs/requirements/OPEN_QUESTIONS.md`.
 
@@ -71,5 +75,7 @@ development/test).
 | `src/server/`        | Server-only helpers for the `/session/*` routes                                  |
 | `src/app/`           | Next.js routes: `/login`, console screens, `/session/*`                          |
 | `src/ui/`            | Shell wiring, error panel, stand-in banner (generic parts are in `@bellnova/ui`) |
+| `src/live/`          | Real-time connection, freshness rules, `useLiveData`                             |
+| `src/ops/`           | Live operations and booking detail screens                                       |
 | `src/observability/` | Error-tracking adapter and its development stand-in                              |
 | `e2e/`               | Playwright tests                                                                 |

@@ -9,7 +9,9 @@ import { useSession } from '@/auth/session-provider';
 import { EnvironmentBanner } from './stand-in';
 
 function isCurrent(pathname: string, href: string): boolean {
-  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  // A booking opened from the queue still belongs to Live operations.
+  if (href === '/') return pathname === '/' || pathname.startsWith('/bookings/');
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function NextLink({ href, children, ...rest }: ShellLinkProps) {

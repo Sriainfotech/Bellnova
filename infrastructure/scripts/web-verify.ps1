@@ -55,6 +55,7 @@ Invoke-Step 'Format check' { npm run format:check }
 Invoke-Step 'Lint' { npm run lint }
 Invoke-Step 'Type check' { npm run typecheck }
 Invoke-Step 'API types match the backend contract' { npm run api:check }
+Invoke-Step 'Every endpoint the app calls has a response schema' { npm run api:coverage }
 Invoke-Step 'Component tests' { npm test }
 Invoke-Step 'Build' { npm run build }
 

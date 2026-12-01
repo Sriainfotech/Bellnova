@@ -853,8 +853,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active bookings, oldest first; unfulfilled searches are flagged */
+        /** Active bookings, oldest first, with the segments the backend assigns (emergency, hospital, unfulfilled, delayed) */
         get: operations["DispatchController_queue_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispatch/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard: KPIs, segment counts and vehicle counts */
+        get: operations["DispatchController_overview_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -887,8 +904,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Booking detail: timeline, offers and patient contact (access audited) */
+        /** Booking detail with patient contact. Every call is recorded in the audit log; use /timeline for live refreshes */
         get: operations["DispatchController_detail_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispatch/bookings/{bookingId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booking status timeline, offers and assignment WITHOUT patient contact data (not audited; safe to refresh live) */
+        get: operations["DispatchController_timeline_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2362,6 +2396,251 @@ export interface components {
             /** @enum {string} */
             status: "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED";
         };
+        BookingStatusEvent: {
+            /** Format: uuid */
+            bookingId: string;
+            reference: string;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            /** Format: date-time */
+            at: string;
+        };
+        VehiclePositionEvent: {
+            /** Format: uuid */
+            vehicleId: string;
+            /** Format: uuid */
+            organizationId: string;
+            availability: string;
+            lat: number;
+            lng: number;
+            /** Format: date-time */
+            at: string;
+        };
+        IncidentAlertEvent: {
+            /** Format: uuid */
+            incidentId: string;
+            reference: string;
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            category: string;
+            level: number;
+            /** @enum {string} */
+            kind: "reported" | "escalated" | "severity_raised";
+        };
+        PlaceResponse: {
+            lat: number;
+            lng: number;
+            address: string;
+            landmark: string | null;
+        };
+        DestinationResponse: {
+            lat: number;
+            lng: number;
+            address: string;
+        };
+        QueueItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example BN8K3F2Q */
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            /** Format: uuid */
+            hospitalOrganizationId: string | null;
+            hospitalReference: string | null;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /**
+             * @description Patient-facing progress label (DRD §3.3)
+             * @enum {string}
+             */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            statusReason: string | null;
+            cancellationReasonCode: string | null;
+            /** @example BLS */
+            serviceCategory: string;
+            pickup: components["schemas"]["PlaceResponse"];
+            destination: components["schemas"]["DestinationResponse"];
+            /**
+             * Format: date-time
+             * @description Set while no eligible ambulance has been found
+             */
+            noEligibleAmbulanceSince: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Seconds since the booking was created */
+            ageSeconds: number;
+            /** @description True when no eligible ambulance was found (unfulfilled) */
+            needsAttention: boolean;
+            /** @description Queue segments decided by the backend (queue-segments.ts). A booking may be in several. */
+            segments: ("EMERGENCY" | "SCHEDULED" | "HOSPITAL" | "UNFULFILLED" | "DELAYED")[];
+        };
+        OverviewKpisResponse: {
+            /** @description Bookings not yet completed, cancelled or failed */
+            activeBookings: number;
+            /** @description Created, validated, searching or offered */
+            awaitingAssignment: number;
+            /** @description Accepted up to at destination */
+            inProgress: number;
+            /** @description Age in seconds of the oldest booking still awaiting assignment */
+            oldestWaitingSeconds: number | null;
+            completedLast24h: number;
+            cancelledLast24h: number;
+            failedLast24h: number;
+            /** @description Median seconds from creation to first acceptance, for bookings accepted in the last 24 hours */
+            medianAssignmentSecondsLast24h: number | null;
+        };
+        SegmentCountsResponse: {
+            EMERGENCY: number;
+            /** @description Always 0: scheduled bookings are not built yet (OQ-011) */
+            SCHEDULED: number;
+            HOSPITAL: number;
+            UNFULFILLED: number;
+            DELAYED: number;
+        };
+        VehicleCountsResponse: {
+            /** @description On shift and available */
+            online: number;
+            /** @description On shift on a trip */
+            busy: number;
+            /** @description On shift but no recent location (DISPATCH_LOCATION_STALE_SECONDS) */
+            stale: number;
+        };
+        DispatchOverviewResponse: {
+            /** Format: date-time */
+            generatedAt: string;
+            kpis: components["schemas"]["OverviewKpisResponse"];
+            segments: components["schemas"]["SegmentCountsResponse"];
+            vehicles: components["schemas"]["VehicleCountsResponse"];
+            /** @description False until scheduled bookings are built (OQ-011) */
+            scheduledBookingsSupported: boolean;
+        };
+        TimelineEntryResponse: {
+            /** @description Previous status; null for the first entry */
+            from: string | null;
+            /** @enum {string} */
+            to: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /** Format: uuid */
+            actorUserId: string | null;
+            reason: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            at: string;
+        };
+        OfferResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** Format: uuid */
+            organizationId: string;
+            rank: number;
+            distanceM: number | null;
+            /** @enum {string} */
+            status: "OFFERED" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "WITHDRAWN";
+            isOverride: boolean;
+            overrideReason: string | null;
+            /** Format: date-time */
+            offeredAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            respondedAt: string | null;
+            declineReason: string | null;
+        };
+        PatientContactResponse: {
+            name: string | null;
+            contactPhone: string;
+            mobilityNeeds: string | null;
+            notes: string | null;
+        };
+        DispatchBookingDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example BN8K3F2Q */
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            /** Format: uuid */
+            hospitalOrganizationId: string | null;
+            hospitalReference: string | null;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /**
+             * @description Patient-facing progress label (DRD §3.3)
+             * @enum {string}
+             */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            statusReason: string | null;
+            cancellationReasonCode: string | null;
+            /** @example BLS */
+            serviceCategory: string;
+            pickup: components["schemas"]["PlaceResponse"];
+            destination: components["schemas"]["DestinationResponse"];
+            /**
+             * Format: date-time
+             * @description Set while no eligible ambulance has been found
+             */
+            noEligibleAmbulanceSince: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: uuid */
+            assignedVehicleId: string | null;
+            /** Format: uuid */
+            assignedOrganizationId: string | null;
+            timeline: components["schemas"]["TimelineEntryResponse"][];
+            offers: components["schemas"]["OfferResponse"][];
+            patient: components["schemas"]["PatientContactResponse"];
+            /** @description Masked contact number */
+            requesterContact: string;
+        };
+        BookingTimelineResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example BN8K3F2Q */
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            /** Format: uuid */
+            hospitalOrganizationId: string | null;
+            hospitalReference: string | null;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /**
+             * @description Patient-facing progress label (DRD §3.3)
+             * @enum {string}
+             */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            statusReason: string | null;
+            cancellationReasonCode: string | null;
+            /** @example BLS */
+            serviceCategory: string;
+            pickup: components["schemas"]["PlaceResponse"];
+            destination: components["schemas"]["DestinationResponse"];
+            /**
+             * Format: date-time
+             * @description Set while no eligible ambulance has been found
+             */
+            noEligibleAmbulanceSince: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: uuid */
+            assignedVehicleId: string | null;
+            /** Format: uuid */
+            assignedOrganizationId: string | null;
+            timeline: components["schemas"]["TimelineEntryResponse"][];
+            offers: components["schemas"]["OfferResponse"][];
+        };
         OverrideDto: {
             reason: string;
             vehicleId: string;
@@ -3772,7 +4051,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["QueueItemResponse"][];
+                };
+            };
+        };
+    };
+    DispatchController_overview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchOverviewResponse"];
+                };
             };
         };
     };
@@ -3808,7 +4108,30 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DispatchBookingDetailResponse"];
+                };
+            };
+        };
+    };
+    DispatchController_timeline_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingTimelineResponse"];
+                };
             };
         };
     };

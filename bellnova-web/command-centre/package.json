@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "api:generate": "openapi-typescript ../../docs/api/openapi.json -o src/api/schema.d.ts",
-    "api:check": "node scripts/check-api-types.mjs"
+    "api:check": "node scripts/check-api-types.mjs",
+    "api:coverage": "node scripts/api-coverage.mjs"
   },
   "dependencies": {
     "@bellnova/ui": "file:../packages/ui",
@@ -26,7 +27,8 @@
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

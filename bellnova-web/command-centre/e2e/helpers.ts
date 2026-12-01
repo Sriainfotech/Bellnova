@@ -5,6 +5,8 @@ export const DEMO = {
   dispatcher: '+919999900001',
   supervisor: '+919999900002',
   quality: '+919999900003',
+  /** Desk agent of the Demo Hospital: creates hospital bookings in tests. */
+  hospitalDesk: '+919999900004',
   /** Has no membership at all: signs in successfully but has no console role. */
   outsider: '+919999900099',
 } as const;

@@ -21,6 +21,8 @@ export default defineConfig({
         command: 'npm run build && npm run start',
         url: BASE_URL,
         reuseExistingServer: true,
+        // Polling every 1.5 s (not the production 5 s) keeps the connection-drop tests quick.
+        env: { NEXT_PUBLIC_LIVE_POLL_MS: '1500' },
         timeout: 240_000,
       },
 });

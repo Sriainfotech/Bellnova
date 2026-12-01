@@ -73,6 +73,9 @@ jobs:
       - name: API types match the backend contract
         run: npm run api:check
 
+      - name: Every endpoint the app calls has a response schema
+        run: npm run api:coverage
+
       - name: Component and unit tests
         run: npm test
 

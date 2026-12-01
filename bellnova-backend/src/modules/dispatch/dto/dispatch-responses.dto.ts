@@ -1,0 +1,201 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { BOOKING_STATUSES } from '../booking-rules';
+import { QUEUE_SEGMENTS } from '../queue-segments';
+
+/**
+ * Response schemas of the Command Centre endpoints. They exist so that web and mobile clients are
+ * generated from the contract (docs/api/openapi.json) instead of hand-writing response types, and so
+ * backend e2e tests can validate real responses against them (test/openapi-contract.e2e-spec.ts).
+ * Keep them in step with the objects the controllers return.
+ */
+
+const PATIENT_LABELS = [
+  'REQUESTED',
+  'SEARCHING',
+  'ASSIGNED',
+  'EN_ROUTE',
+  'ARRIVED',
+  'ON_TRIP',
+  'COMPLETED',
+  'CANCELLED',
+  'NOT_FULFILLED',
+];
+
+export class PlaceResponse {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() address!: string;
+  @ApiProperty({ type: String, nullable: true }) landmark?: string | null;
+}
+
+export class DestinationResponse {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() address!: string;
+}
+
+export class BookingSummaryResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'BN8K3F2Q' }) reference!: string;
+  @ApiProperty({ enum: ['PATIENT', 'HOSPITAL'] }) channel!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) hospitalOrganizationId!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) hospitalReference!: string | null;
+  @ApiProperty({ enum: BOOKING_STATUSES }) status!: string;
+  @ApiProperty({ enum: PATIENT_LABELS, description: 'Patient-facing progress label (DRD §3.3)' })
+  displayStatus!: string;
+  @ApiProperty({ type: String, nullable: true }) statusReason!: string | null;
+  @ApiProperty({ type: String, nullable: true }) cancellationReasonCode!: string | null;
+  @ApiProperty({ example: 'BLS' }) serviceCategory!: string;
+  @ApiProperty({ type: PlaceResponse }) pickup!: PlaceResponse;
+  @ApiProperty({ type: DestinationResponse }) destination!: DestinationResponse;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Set while no eligible ambulance has been found',
+  })
+  noEligibleAmbulanceSince!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class QueueItemResponse extends BookingSummaryResponse {
+  @ApiProperty({ description: 'Seconds since the booking was created' }) ageSeconds!: number;
+  @ApiProperty({ description: 'True when no eligible ambulance was found (unfulfilled)' })
+  needsAttention!: boolean;
+  @ApiProperty({
+    enum: QUEUE_SEGMENTS,
+    isArray: true,
+    description:
+      'Queue segments decided by the backend (queue-segments.ts). A booking may be in several.',
+  })
+  segments!: string[];
+}
+
+export class PatientContactResponse {
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+  @ApiProperty() contactPhone!: string;
+  @ApiProperty({ type: String, nullable: true }) mobilityNeeds!: string | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+}
+
+export class TimelineEntryResponse {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Previous status; null for the first entry',
+  })
+  from!: string | null;
+  @ApiProperty({ enum: BOOKING_STATUSES }) to!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) actorUserId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) reason!: string | null;
+  @ApiProperty({ type: 'object', additionalProperties: true }) metadata!: Record<string, unknown>;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+}
+
+export class OfferResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty({ format: 'uuid' }) organizationId!: string;
+  @ApiProperty() rank!: number;
+  @ApiProperty({ type: Number, nullable: true }) distanceM!: number | null;
+  @ApiProperty({ enum: ['OFFERED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'WITHDRAWN'] })
+  status!: string;
+  @ApiProperty() isOverride!: boolean;
+  @ApiProperty({ type: String, nullable: true }) overrideReason!: string | null;
+  @ApiProperty({ format: 'date-time' }) offeredAt!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) respondedAt!: string | null;
+  @ApiProperty({ type: String, nullable: true }) declineReason!: string | null;
+}
+
+export class BookingTimelineResponse extends BookingSummaryResponse {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedVehicleId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignedOrganizationId!:
+    string | null;
+  @ApiProperty({ type: [TimelineEntryResponse] }) timeline!: TimelineEntryResponse[];
+  @ApiProperty({ type: [OfferResponse] }) offers!: OfferResponse[];
+}
+
+export class DispatchBookingDetailResponse extends BookingTimelineResponse {
+  @ApiProperty({ type: PatientContactResponse }) patient!: PatientContactResponse;
+  @ApiProperty({ description: 'Masked contact number' }) requesterContact!: string;
+}
+
+export class SegmentCountsResponse {
+  @ApiProperty() EMERGENCY!: number;
+  @ApiProperty({ description: 'Always 0: scheduled bookings are not built yet (OQ-011)' })
+  SCHEDULED!: number;
+  @ApiProperty() HOSPITAL!: number;
+  @ApiProperty() UNFULFILLED!: number;
+  @ApiProperty() DELAYED!: number;
+}
+
+export class VehicleCountsResponse {
+  @ApiProperty({ description: 'On shift and available' }) online!: number;
+  @ApiProperty({ description: 'On shift on a trip' }) busy!: number;
+  @ApiProperty({ description: 'On shift but no recent location (DISPATCH_LOCATION_STALE_SECONDS)' })
+  stale!: number;
+}
+
+export class OverviewKpisResponse {
+  @ApiProperty({ description: 'Bookings not yet completed, cancelled or failed' })
+  activeBookings!: number;
+  @ApiProperty({ description: 'Created, validated, searching or offered' })
+  awaitingAssignment!: number;
+  @ApiProperty({ description: 'Accepted up to at destination' }) inProgress!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Age in seconds of the oldest booking still awaiting assignment',
+  })
+  oldestWaitingSeconds!: number | null;
+  @ApiProperty() completedLast24h!: number;
+  @ApiProperty() cancelledLast24h!: number;
+  @ApiProperty() failedLast24h!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Median seconds from creation to first acceptance, for bookings accepted in the last 24 hours',
+  })
+  medianAssignmentSecondsLast24h!: number | null;
+}
+
+export class DispatchOverviewResponse {
+  @ApiProperty({ format: 'date-time' }) generatedAt!: string;
+  @ApiProperty({ type: OverviewKpisResponse }) kpis!: OverviewKpisResponse;
+  @ApiProperty({ type: SegmentCountsResponse }) segments!: SegmentCountsResponse;
+  @ApiProperty({ type: VehicleCountsResponse }) vehicles!: VehicleCountsResponse;
+  @ApiProperty({ description: 'False until scheduled bookings are built (OQ-011)' })
+  scheduledBookingsSupported!: boolean;
+}
+
+// ---- Real-time events (Socket.IO namespace /realtime). Documented here so clients can generate types.
+
+export class BookingStatusEvent {
+  @ApiProperty({ format: 'uuid' }) bookingId!: string;
+  @ApiProperty() reference!: string;
+  @ApiProperty({ enum: BOOKING_STATUSES }) status!: string;
+  @ApiProperty({ enum: PATIENT_LABELS }) displayStatus!: string;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+}
+
+export class VehiclePositionEvent {
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty({ format: 'uuid' }) organizationId!: string;
+  @ApiProperty() availability!: string;
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+}
+
+export class IncidentAlertEvent {
+  @ApiProperty({ format: 'uuid' }) incidentId!: string;
+  @ApiProperty() reference!: string;
+  @ApiProperty({ enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] }) severity!: string;
+  @ApiProperty() category!: string;
+  @ApiProperty() level!: number;
+  @ApiProperty({ enum: ['reported', 'escalated', 'severity_raised'] }) kind!: string;
+}

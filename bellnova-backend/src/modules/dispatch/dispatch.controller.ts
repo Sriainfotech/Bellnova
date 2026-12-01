@@ -8,53 +8,66 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiExtraModels,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { CurrentPrincipal, RequirePlatformPermission } from '../access-control/access.decorators';
 import type { AuthPrincipal } from '../access-control/access.types';
 import { AuditService } from '../audit/audit.service';
 import { maskPhone } from '../users/phone';
-import type { BookingStatus } from './booking-rules';
 import { BookingsService } from './bookings.service';
-import { BookingPatientDetails, DispatchOffer } from './dispatch.entities';
+import { Booking, BookingPatientDetails, DispatchOffer } from './dispatch.entities';
 import { DispatchService } from './dispatch.service';
 import { CancelBookingDto, OverrideDto, ReasonDto } from './dto/dispatch.dto';
-
-const QUEUE_STATUSES: BookingStatus[] = [
-  'CREATED',
-  'VALIDATED',
-  'SEARCHING',
-  'OFFERED',
-  'ACCEPTED',
-  'EN_ROUTE',
-  'ARRIVED',
-  'ON_TRIP',
-  'AT_DESTINATION',
-];
+import {
+  BookingStatusEvent,
+  BookingTimelineResponse,
+  DispatchBookingDetailResponse,
+  DispatchOverviewResponse,
+  IncidentAlertEvent,
+  QueueItemResponse,
+  VehiclePositionEvent,
+} from './dto/dispatch-responses.dto';
+import { QueueService } from './queue.service';
 
 /** Command Centre (FTS §3.5, DRD §6.1). */
 @ApiTags('Dispatch (command centre)')
 @ApiBearerAuth()
+// Real-time event payloads (Socket.IO /realtime, room "dispatch") are documented as schemas too.
+@ApiExtraModels(BookingStatusEvent, VehiclePositionEvent, IncidentAlertEvent)
 @Controller('dispatch')
 export class DispatchController {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly bookings: BookingsService,
     private readonly dispatch: DispatchService,
+    private readonly queues: QueueService,
     private readonly audit: AuditService,
   ) {}
 
   @Get('queue')
   @RequirePlatformPermission('platform.dispatch.read')
-  @ApiOperation({ summary: 'Active bookings, oldest first; unfulfilled searches are flagged' })
-  async queue() {
-    const active = await this.bookings.listActive(QUEUE_STATUSES);
-    return active.map((b) => ({
-      ...this.bookings.summary(b),
-      ageSeconds: Math.round((Date.now() - b.createdAt.getTime()) / 1000),
-      needsAttention: b.searchExhaustedAt !== null,
-    }));
+  @ApiOperation({
+    summary:
+      'Active bookings, oldest first, with the segments the backend assigns (emergency, hospital, unfulfilled, delayed)',
+  })
+  @ApiOkResponse({ type: [QueueItemResponse] })
+  queue() {
+    return this.queues.queue();
+  }
+
+  @Get('overview')
+  @RequirePlatformPermission('platform.dispatch.read')
+  @ApiOperation({ summary: 'Dashboard: KPIs, segment counts and vehicle counts' })
+  @ApiOkResponse({ type: DispatchOverviewResponse })
+  overview() {
+    return this.queues.overview();
   }
 
   @Get('vehicles')
@@ -107,19 +120,18 @@ export class DispatchController {
   @Get('bookings/:bookingId')
   @RequirePlatformPermission('platform.dispatch.read')
   @ApiOperation({
-    summary: 'Booking detail: timeline, offers and patient contact (access audited)',
+    summary:
+      'Booking detail with patient contact. Every call is recorded in the audit log; use /timeline for live refreshes',
   })
+  @ApiOkResponse({ type: DispatchBookingDetailResponse })
   async detail(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
   ) {
     const booking = await this.bookings.getOr404(bookingId);
-    const [details, history, offers] = await Promise.all([
+    const [details, view] = await Promise.all([
       this.dataSource.getRepository(BookingPatientDetails).findOneOrFail({ where: { bookingId } }),
-      this.bookings.history(bookingId),
-      this.dataSource
-        .getRepository(DispatchOffer)
-        .find({ where: { bookingId }, order: { offeredAt: 'ASC' } }),
+      this.timelineView(booking),
     ]);
     // Patient contact data viewed by operations staff is always audited.
     await this.audit.record({
@@ -130,15 +142,39 @@ export class DispatchController {
       actorUserId: principal.userId,
     });
     return {
-      ...this.bookings.summary(booking),
-      assignedVehicleId: booking.assignedVehicleId,
-      assignedOrganizationId: booking.assignedOrganizationId,
+      ...view,
       patient: {
         name: details.patientName,
         contactPhone: details.contactPhone,
         mobilityNeeds: details.mobilityNeeds,
         notes: details.notes,
       },
+      requesterContact: maskPhone(details.contactPhone),
+    };
+  }
+
+  @Get('bookings/:bookingId/timeline')
+  @RequirePlatformPermission('platform.dispatch.read')
+  @ApiOperation({
+    summary:
+      'Booking status timeline, offers and assignment WITHOUT patient contact data (not audited; safe to refresh live)',
+  })
+  @ApiOkResponse({ type: BookingTimelineResponse })
+  async timeline(@Param('bookingId', new ParseUUIDPipe()) bookingId: string) {
+    return this.timelineView(await this.bookings.getOr404(bookingId));
+  }
+
+  private async timelineView(booking: Booking) {
+    const [history, offers] = await Promise.all([
+      this.bookings.history(booking.id),
+      this.dataSource
+        .getRepository(DispatchOffer)
+        .find({ where: { bookingId: booking.id }, order: { offeredAt: 'ASC' } }),
+    ]);
+    return {
+      ...this.bookings.summary(booking),
+      assignedVehicleId: booking.assignedVehicleId,
+      assignedOrganizationId: booking.assignedOrganizationId,
       timeline: history.map((h) => ({
         from: h.fromStatus,
         to: h.toStatus,
@@ -161,7 +197,6 @@ export class DispatchController {
         respondedAt: o.respondedAt?.toISOString() ?? null,
         declineReason: o.declineReason,
       })),
-      requesterContact: maskPhone(details.contactPhone),
     };
   }
 
