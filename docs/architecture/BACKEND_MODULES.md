@@ -54,8 +54,8 @@
 | 20 | `invoices` → **`billing`** | Final bills and invoices | M4 | DONE |
 | 21 | `settlements` → **`billing`** | Partner ledger, settlement batches, reconciliation | M4 | DONE (payout rails later) |
 | 22 | `notifications` + `realtime` | SMS, push, in-app, templates, communication log, WebSocket updates | M5 | DONE (dev adapters; e-mail later) |
-| 23 | `incidents` | Operational incidents | Later | Not started |
-| 24 | `complaints` | Complaints handling | Later | Not started |
+| 23 | `incidents` | Operational incidents, escalation, evidence | M6 | DONE (defaults OQ-022) |
+| 24 | `complaints` → **`incidents`** | Complaints and trip feedback | M6 | DONE |
 | 25 | `reports` | Reporting and analytics | Later | Not started |
 
 ## Business rules to preserve (from the master instructions)

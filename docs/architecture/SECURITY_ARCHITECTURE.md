@@ -183,6 +183,17 @@ OQ-006.
 | Provider safety | SMS/push development adapters are refused in staging/production (configuration check and module check) |
 | Communication log | Every message is stored (status, provider, attempts) and visible only to Super Admin |
 
+## 5e. Incidents, complaints and feedback (Milestone 6)
+
+| Aspect | Implementation |
+|---|---|
+| Who can report | Crew (own vehicle and own booking only; another driver's booking returns 404) and command staff |
+| Who can see | `platform.incidents.read` staff; the fleet partner for its own vehicles; **never** patients or hospitals. Complaint text only for `platform.complaints.read`, and **every view is audited**. |
+| Alerts carry no free text | Supervisor alerts and audit records contain only reference, severity, category, level and booking reference; descriptions, names and phone numbers are never copied (tested) |
+| Evidence | Same controls as compliance files: content-based type check, size limit, private storage, audited downloads, `no-store` |
+| Integrity | Incident timeline is append-only (database trigger); status changes follow one transition table; close needs a separate supervisor permission |
+| Abuse limits | At most 5 complaints per booking (row-locked); one rating per booking; ratings only for completed trips |
+
 ## 6. Privacy (design)
 
 - Privacy by design: collect the minimum patient data, restrict clinical and personal fields

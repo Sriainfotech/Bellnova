@@ -28,6 +28,7 @@ decision.
 | OQ-019 | Dispatch defaults (Milestone 3) | Client | Confirmation of engineering defaults | OPEN |
 | OQ-020 | Fare formula, tax and money rules (Milestone 4) | Client / tax adviser | Go-live of billing | OPEN |
 | OQ-021 | Notification wording, languages and channels (Milestone 5) | Client | Go-live of notifications | OPEN |
+| OQ-022 | Incident, complaint and escalation defaults (Milestone 6) | Client / operations | Go-live of incident handling | OPEN |
 | TD-001 | Backend framework and database stack | Project lead | — | CLOSED |
 
 ---
@@ -376,3 +377,26 @@ Decisions M5-D1..D4 (project lead, 2026-11-30) are in
 7. **Push provider** (for example Firebase). A real adapter needs a project and credentials.
 8. **Missing from this milestone:** e-mail, masked calling and chat (DRD §3.3), and an
    escalation board with supervisor alerts for critical incidents (FTS §10).
+
+---
+
+## OQ-022: Incident, complaint and escalation defaults (Milestone 6)
+
+Engineering defaults in [MILESTONE_6_PLAN.md](../milestones/MILESTONE_6_PLAN.md). Please confirm
+or change them with the operations team:
+
+1. **Severity levels and categories.** LOW, MEDIUM, HIGH, CRITICAL, with 8 categories from the
+   DRD §6.1 board topics. Who decides what is "critical"?
+2. **Acknowledgement deadlines.** CRITICAL escalates after 5 minutes unacknowledged, HIGH after 15,
+   up to level 3. What should each level do (for example, call the duty manager)? Today every
+   escalation alerts all Shift Supervisors again.
+3. **Who is alerted.** Shift Supervisors only. Should Super Admins or the fleet owner also be alerted?
+4. **Late-arrival threshold:** 30 minutes after assignment (a setting). Should it depend on the distance?
+5. **Complaint categories** (service delay, crew conduct, billing, safety, other) and the limit of 5
+   complaints per booking.
+6. **Who handles complaints.** There is no Customer Support role in the approved list (OQ-003), so
+   Shift Supervisor, Compliance/Quality and Super Admin handle them. Is that right?
+7. **Low-rating threshold:** 2 out of 5 or less alerts supervisors (a setting).
+8. **Escalation to the emergency services and the staffed SOS line** (DRD §3.3) are not built.
+   They need the operational protocol (OQ-015, "emergency classification").
+9. **Retention** of incident evidence, GPS history and complaints (OQ-006). Nothing is deleted today.
