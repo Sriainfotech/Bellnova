@@ -13,7 +13,11 @@
 - The OpenAPI document is generated from the code and served (in development/test) at
   `/api/docs/openapi.json`, with Swagger UI at `/api/docs`.
 - Web and mobile API clients and types should be **generated** from this document, not
-  written by hand.
+  written by hand. The committed copy is `docs/api/openapi.json`; refresh it from a running backend
+  with `infrastructurescriptsexport-openapi.ps1`. The Command Centre generates its types from it
+  (`npm run api:generate`, checked in CI by `npm run api:check`).
+- Only some operations declare a response schema so far; response DTOs are added to each endpoint
+  group as the first client that needs it is built (see MILESTONE_7_PLAN.md §4).
 - Every endpoint documents its request DTO, response type, error responses and required
   permission.
 
@@ -30,8 +34,9 @@
 - Organisation-scoped resources take the organisation from the **URL**
   (`/organizations/{organizationId}/...`). Never send organisation IDs in bodies; they are
   rejected.
-- `GET /api/v1/users/me` returns the caller's memberships and roles. Web and mobile apps use
-  it to decide which screens to show, but **the server enforces every permission anyway**.
+- `GET /api/v1/users/me` returns the caller's memberships and roles and, since Milestone 7,
+  `platformPermissions` (permission codes held through ACTIVE platform memberships). Web and mobile
+  apps use it to decide which screens to show, but **the server enforces every permission anyway**.
 
 Implemented endpoints and the full security model:
 [SECURITY_ARCHITECTURE.md](../architecture/SECURITY_ARCHITECTURE.md).
@@ -70,17 +75,17 @@ Every error uses the same shape:
 }
 ```
 
-| Field | Meaning |
-|---|---|
-| `error` | Stable machine-readable code (`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, ...) |
-| `message` | Human-readable summary. For 500 errors it is always generic. |
-| `details` | Optional field-level messages |
-| `correlationId` | Quote this when reporting a problem; it links to server logs |
-| `path` | Request path **without** the query string |
+| Field           | Meaning                                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error`         | Stable machine-readable code (`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, ...) |
+| `message`       | Human-readable summary. For 500 errors it is always generic.                                                                                                          |
+| `details`       | Optional field-level messages                                                                                                                                         |
+| `correlationId` | Quote this when reporting a problem; it links to server logs                                                                                                          |
+| `path`          | Request path **without** the query string                                                                                                                             |
 
 ## Health endpoints
 
-| Endpoint | 200 | 503 |
-|---|---|---|
-| `GET /api/health/live` | Process is running | — |
+| Endpoint                | 200                            | 503                                                       |
+| ----------------------- | ------------------------------ | --------------------------------------------------------- |
+| `GET /api/health/live`  | Process is running             | —                                                         |
 | `GET /api/health/ready` | PostgreSQL and Redis reachable | `details` lists failed components, e.g. `["redis: down"]` |

@@ -13,7 +13,7 @@ Bellnova/
 ├── bellnova-backend/            NestJS API — own package.json / package-lock.json
 ├── bellnova-web/
 │   ├── hospital-portal/         Next.js app (planned)
-│   ├── command-centre/          Next.js app (planned)
+│   ├── command-centre/          Next.js app (Milestone 7, in progress)
 │   ├── fleet-portal/            Next.js app: Fleet Owner Portal (planned)
 │   └── admin-finance/           Next.js app (planned)
 ├── bellnova-mobile/

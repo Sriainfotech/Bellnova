@@ -1,0 +1,143 @@
+name: Command Centre CI
+
+on:
+  pull_request:
+    paths:
+      - 'bellnova-web/command-centre/**'
+      - 'docs/api/openapi.json'
+      - '.github/workflows/web-command-centre-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'bellnova-web/command-centre/**'
+      - 'docs/api/openapi.json'
+      - '.github/workflows/web-command-centre-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: command-centre-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: bellnova-web/command-centre
+
+jobs:
+  checks:
+    name: Install, format, lint, types, API contract, component tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: bellnova-web/command-centre/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: API types match the backend contract
+        run: npm run api:check
+
+      - name: Component and unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: Browser tests against the real backend (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            bellnova-backend/package-lock.json
+            bellnova-web/command-centre/package-lock.json
+
+      # Development-only example credentials; the containers are ephemeral and bound to localhost.
+      - name: Prepare environment files
+        working-directory: .
+        run: |
+          cp infrastructure/docker/.env.example infrastructure/docker/.env
+          cp bellnova-backend/.env.example bellnova-backend/.env
+
+      - name: Start PostgreSQL/PostGIS, Redis and object storage
+        working-directory: .
+        run: >
+          docker compose -f infrastructure/docker/docker-compose.yml
+          --env-file infrastructure/docker/.env up -d --wait
+
+      - name: Build, migrate and seed the backend
+        working-directory: bellnova-backend
+        run: |
+          npm ci
+          npm run build
+          npm run migration:run
+          npm run seed:demo-staff
+
+      - name: Start the backend
+        working-directory: bellnova-backend
+        env:
+          # The browser tests sign in many times, so relax the per-number OTP limits (tests only).
+          OTP_RESEND_COOLDOWN_SECONDS: '0'
+          OTP_MAX_REQUESTS_PER_HOUR: '50'
+          OTP_MAX_VERIFY_ATTEMPTS: '10'
+        run: |
+          nohup node dist/main.js > ../backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:3000/api/health/ready && exit 0
+            sleep 2
+          done
+          cat ../backend.log
+          exit 1
+
+      - name: Install web dependencies and browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: bellnova-web/command-centre/test-results/
+          retention-days: 7
+
+      - name: Backend log on failure
+        if: failure()
+        working-directory: .
+        run: cat backend.log || true
+
+      - name: Stop services
+        if: always()
+        working-directory: .
+        run: docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env down --volumes

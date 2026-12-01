@@ -1,15 +1,16 @@
 # bellnova-web
 
-Four React / Next.js (TypeScript) web applications. **Not started**: implementation follows
-the backend foundation and API contracts (Milestone 1 scope is directory structure and
-documentation only).
+Four React / Next.js (TypeScript) web applications. **In progress**: the Command Centre
+(Milestone 7) is being built in slices (M7a skeleton done, see
+[docs/milestones/MILESTONE_7_PLAN.md](../docs/milestones/MILESTONE_7_PLAN.md)). The other three portals have not
+started.
 
-| App | Folder | Primary users (to be confirmed from FTS/DRD) |
-|---|---|---|
-| Hospital Portal | [hospital-portal/](hospital-portal/) | Hospital staff |
-| Command Centre | [command-centre/](command-centre/) | Bellnova operations and dispatchers |
-| Fleet Owner Portal | [fleet-portal/](fleet-portal/) | Ambulance fleet owners / partners |
-| Admin & Finance | [admin-finance/](admin-finance/) | Administrators and finance team |
+| App                | Folder                               | Primary users (to be confirmed from FTS/DRD)              |
+| ------------------ | ------------------------------------ | --------------------------------------------------------- |
+| Hospital Portal    | [hospital-portal/](hospital-portal/) | Hospital staff                                            |
+| Command Centre     | [command-centre/](command-centre/)   | Bellnova operations and dispatchers (**M7, in progress**) |
+| Fleet Owner Portal | [fleet-portal/](fleet-portal/)       | Ambulance fleet owners / partners                         |
+| Admin & Finance    | [admin-finance/](admin-finance/)     | Administrators and finance team                           |
 
 ## Planned approach
 
