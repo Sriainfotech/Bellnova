@@ -5,7 +5,7 @@
 .DESCRIPTION
     format:check -> lint -> typecheck -> API contract check -> component tests -> build.
     With -E2E it also starts Docker services, applies migrations, seeds demo staff, starts the
-    backend (with relaxed one-time-code limits, for the tests only) and runs the Playwright tests
+    backend and runs the Playwright tests
     in a browser against that real backend, then stops the backend again.
 
 .EXAMPLE
@@ -21,6 +21,7 @@ $ErrorActionPreference = 'Continue'
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $webDir = Join-Path $repoRoot 'bellnova-web\command-centre'
+$uiDir = Join-Path $repoRoot 'bellnova-web\packages\ui'
 $backendDir = Join-Path $repoRoot 'bellnova-backend'
 $backendProcess = $null
 
@@ -40,6 +41,14 @@ function Invoke-Step([string]$Name, [scriptblock]$Command) {
         exit 1
     }
 }
+
+Push-Location $uiDir
+Invoke-Step 'Shared UI: format check' { npm run format:check }
+Invoke-Step 'Shared UI: lint' { npm run lint }
+Invoke-Step 'Shared UI: type check' { npm run typecheck }
+Invoke-Step 'Shared UI: component tests' { npm test }
+Invoke-Step 'Shared UI: Storybook build' { npm run build-storybook }
+Pop-Location
 
 Push-Location $webDir
 Invoke-Step 'Format check' { npm run format:check }
@@ -61,10 +70,8 @@ if ($E2E) {
         $global:LASTEXITCODE = $code
     }
 
-    # Tests only: sign-in limits are relaxed because the browser tests sign in many times.
-    $env:OTP_RESEND_COOLDOWN_SECONDS = '0'
-    $env:OTP_MAX_REQUESTS_PER_HOUR = '50'
-    $env:OTP_MAX_VERIFY_ATTEMPTS = '10'
+    # The backend keeps its REAL sign-in limits. The browser tests clear the per-number counters in the
+    # local Redis before every test (bellnova-backend: npm run test-support:reset-otp).
     $backendProcess = Start-Process -FilePath node -ArgumentList 'dist/main.js' `
         -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
     Write-Host 'Waiting for the backend...'

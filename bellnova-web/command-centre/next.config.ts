@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const apiOrigin = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
@@ -28,6 +29,17 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The shared design system ships TypeScript source from bellnova-web/packages/ui.
+  transpilePackages: ['@bellnova/ui'],
+  turbopack: {
+    // Lets the bundler read the shared package that sits next to this app.
+    root: path.join(__dirname, '..'),
+    // One copy of React only: the shared package has its own for Storybook.
+    resolveAlias: {
+      react: './command-centre/node_modules/react',
+      'react-dom': './command-centre/node_modules/react-dom',
+    },
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

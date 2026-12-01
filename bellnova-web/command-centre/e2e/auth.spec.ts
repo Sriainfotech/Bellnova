@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { DEMO, DEV_OTP, signIn } from './helpers';
 
 test.describe('sign-in and access (real backend)', () => {
@@ -58,7 +58,7 @@ test.describe('sign-in and access (real backend)', () => {
     await expect(page.getByRole('heading', { name: 'Live operations' })).toBeVisible();
 
     const cookies = await context.cookies();
-    const refresh = cookies.find((c) => c.name === 'bn_rt');
+    const refresh = cookies.find((c) => c.name.endsWith('bn_rt'));
     expect(refresh?.httpOnly).toBe(true);
     expect(refresh?.sameSite).toBe('Strict');
     expect(await page.evaluate(() => document.cookie)).not.toContain('bn_rt');
@@ -77,7 +77,24 @@ test.describe('sign-in and access (real backend)', () => {
 
   test('labels the development stand-ins on screen', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('note')).toContainText('stand-ins');
+    await expect(page.getByRole('region', { name: 'Environment notice' })).toContainText(
+      'stand-ins',
+    );
+  });
+
+  test('uncaught errors are reported through the adapter with personal data removed', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await page.evaluate(() => {
+      void Promise.reject(new Error('lookup failed for +919999900001'));
+    });
+    const reports = await page.evaluate(
+      () => (window.__bellnovaDevErrors ?? []) as { message: string }[],
+    );
+    expect(reports.length).toBeGreaterThan(0);
+    expect(JSON.stringify(reports)).not.toContain('9999900001');
+    expect(JSON.stringify(reports)).toContain('[number]');
   });
 
   test('the session routes refuse cross-site style requests', async ({ request }) => {

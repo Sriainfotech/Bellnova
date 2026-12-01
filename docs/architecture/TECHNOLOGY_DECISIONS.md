@@ -14,11 +14,11 @@ be changed by a new approved decision.
 
 1. One GitHub repository, `Sriainfotech/Bellnova`, with exactly three development areas:
 
-   | Area | Contents | Technology |
-   |---|---|---|
-   | `bellnova-backend/` | The complete, centralised backend | NestJS, Node.js, TypeScript |
-   | `bellnova-web/` | Four separate web apps: Hospital Portal, Command Centre, Fleet Owner Portal, Admin & Finance Portal | React / Next.js, TypeScript |
-   | `bellnova-mobile/` | Two separate apps: Patient App, Ambulance Partner App | Flutter, Dart |
+   | Area                | Contents                                                                                            | Technology                  |
+   | ------------------- | --------------------------------------------------------------------------------------------------- | --------------------------- |
+   | `bellnova-backend/` | The complete, centralised backend                                                                   | NestJS, Node.js, TypeScript |
+   | `bellnova-web/`     | Four separate web apps: Hospital Portal, Command Centre, Fleet Owner Portal, Admin & Finance Portal | React / Next.js, TypeScript |
+   | `bellnova-mobile/`  | Two separate apps: Patient App, Ambulance Partner App                                               | Flutter, Dart               |
 
 2. All six applications communicate with the backend **only** through secured, versioned
    APIs (`/api/v1/...`, see [API_CONVENTIONS.md](../api/API_CONVENTIONS.md)).
@@ -61,6 +61,7 @@ advisories (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). `@nestjs/typeorm` 11 supp
 **Decision.** Use TypeORM 1.x.
 
 **Consequences.**
+
 - `npm audit --omit=dev` is clean.
 - Migrations are registered explicitly in `src/database/migrations/index.ts`, because
   glob-based loading produced invalid paths on Windows under Jest. A unit test enforces the
@@ -157,6 +158,7 @@ Implementation starts after the backend foundation and API contracts are in plac
 mean hand-building all three.
 
 **Consequences.**
+
 - Authorisation is enforced by the gateway, not by the HTTP guards, which skip WebSocket traffic.
 - Delivery is best effort, and REST remains the source of truth.
 - Mobile and web clients must send `auth.token` and re-subscribe after reconnecting.
@@ -169,6 +171,7 @@ mean hand-building all three.
 without dispatch depending on billing.
 
 **Decision.** A small in-process `DomainEvents` bus (`src/common/events/domain-events.ts`).
+
 - Events are published **after** the originating transaction commits.
 - Handler failures are logged and never affect the publisher.
 - Billing handlers are idempotent; anything they cannot finish appears in the finance review queue.
@@ -186,12 +189,14 @@ MinIO locally (M2-D3). On 2026-11-30, MinIO community images on Docker Hub and Q
 registry authentication to pull, so they can't be the default for every developer.
 
 **Decision.**
+
 - The backend uses `@aws-sdk/client-s3` against any S3-compatible service (`STORAGE_ENDPOINT`;
   leave it empty for AWS S3).
 - Local development and CI run **SeaweedFS 4.53** (`chrislusf/seaweedfs`, Apache-2.0), with
   authenticated S3 access only.
 
 **Rules.**
+
 - Objects are private. Files are streamed through the API after an authorisation check, and
   every download is audited.
 - Keys contain only IDs.
@@ -201,6 +206,60 @@ registry authentication to pull, so they can't be the default for every develope
   https endpoint are enforced at startup.
 
 **Consequences.**
+
 - The production provider follows the hosting decision (OQ-005). AWS S3 and most clouds' S3
   APIs work without code changes.
 - Malware scanning of uploads is not yet implemented and should be added before go-live.
+
+---
+
+## ADR-002: How the web apps hold the session in production (PROPOSED)
+
+**Status.** Proposed on 2026-12-01 with Milestone 7a. It touches ADR-001 point 4 (no
+backend-for-frontend), so it needs the project lead's approval. Hosting is still open (OQ-005).
+
+**Context.** The backend issues a short-lived access token and a **single-use** refresh token in the
+response body (the same contract the mobile apps use). A browser must keep the refresh token where page
+scripts cannot read it, otherwise one script-injection bug steals a long-lived credential. That means an
+HTTP-only cookie, and something has to set that cookie.
+
+**Options.**
+
+|                     | A. Backend sets the cookie (same site)                                                                                                                                       | B. A Next.js server route sets the cookie (current)                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How                 | Web at `app.example.com`, API at `api.example.com` (same registrable domain). The backend gets a cookie variant of login/refresh/logout. The browser calls the API directly. | Each web app has four tiny server routes (`/session/*`) that forward to the backend and keep the refresh token in a cookie scoped to the web origin. |
+| ADR-001             | Fits: no web server code at all.                                                                                                                                             | Stretches point 4: a "backend-for-frontend", but with **no business logic** (token transport only).                                                  |
+| Hosting             | Needs the web and API on one site. Not possible if they end up on unrelated domains.                                                                                         | Works with any hosting, as long as the web server can reach the API.                                                                                 |
+| Backend work        | New cookie endpoints, CORS with credentials, CSRF protection, cookie-based session tests.                                                                                    | None.                                                                                                                                                |
+| Cookie              | `Domain=.example.com`, shared with every subdomain (wider exposure).                                                                                                         | Host-only, `Path=/session`, `__Secure-` prefix in production (smaller exposure).                                                                     |
+| Several web servers | Not an issue: the API is the only authority.                                                                                                                                 | The single-flight protection is per process (see below).                                                                                             |
+| Mobile apps         | Unchanged.                                                                                                                                                                   | Unchanged.                                                                                                                                           |
+
+**Decision (proposed).** Use **B for now** and design it so that **A can replace it** without touching any
+screen: all token handling is behind `/session/*` and `src/auth/token-store.ts`. Revisit when hosting is
+decided (OQ-005). If the web apps and API end up on one site, prefer A, because it removes the web server
+routes entirely.
+
+**Rules for B (what the code does today).**
+
+1. Cookie `bn_rt` (`__Secure-bn_rt` in production): `HttpOnly`, `SameSite=Strict`, `Secure` in production,
+   `Path=/session`, host-only. The access token lives in browser memory only.
+2. Session routes accept only JSON and a same-host `Origin` (on top of `SameSite=Strict`).
+3. The routes contain **no business logic**: no permission checks, no data. Anything else belongs in the
+   backend. The four routes are the same in every web app and move to a shared package when the second
+   portal is built.
+4. **Concurrent renewals.** Refresh tokens work once, so two tabs renewing together could end the session.
+   Chosen fix, in order: (a) **Web Locks**, one tab renews at a time; (b) a **BroadcastChannel**, so the
+   tab that renewed shares the new access token (same origin, memory only) and everyone learns about
+   sign-out at once; (c) the refresh route serves concurrent requests carrying the same token with **one**
+   backend call. A short **grace window in the backend** was rejected: it weakens reuse detection (the
+   control that ends a session when a stolen token is replayed) for every client, including mobile, to
+   solve a browser-only race.
+5. **Deployment requirements for B:** TLS everywhere; the web server must reach the API over a private
+   network; with several web instances, route a user's `/session/*` calls to the same instance (the
+   single-flight map is per process) or accept that Web Locks alone protect modern browsers; the CSP
+   `connect-src` must list the API origin.
+
+**Consequences.** Four extra routes per web app to maintain until A becomes possible. The browser keeps
+working in several tabs and across reloads. A script-injection bug can use the access token for its
+short lifetime but can never steal the refresh token.

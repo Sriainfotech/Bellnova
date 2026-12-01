@@ -21,6 +21,7 @@
     "api:check": "node scripts/check-api-types.mjs"
   },
   "dependencies": {
+    "@bellnova/ui": "file:../packages/ui",
     "next": "^16.4.6",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

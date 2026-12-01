@@ -1,10 +1,11 @@
 'use client';
 
+import { AuthPage, StandInBadge } from '@bellnova/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
 import { LoginForm } from '@/auth/login-form';
 import { useSession } from '@/auth/session-provider';
-import { StandInBadge, StandInBanner, DEV_STANDINS_ENABLED } from '@/ui/stand-in';
+import { DEV_STANDINS_ENABLED, EnvironmentBanner } from '@/ui/stand-in';
 
 function LoginScreen() {
   const { state, signedIn } = useSession();
@@ -23,17 +24,15 @@ function LoginScreen() {
 
   return (
     <>
-      <StandInBanner />
-      <main className="auth-page">
-        <div>
-          <LoginForm onAuthenticated={signedIn} notice={notice} />
-          {DEV_STANDINS_ENABLED ? (
-            <p style={{ textAlign: 'center' }}>
-              <StandInBadge>Dev sign-in code in use</StandInBadge>
-            </p>
-          ) : null}
-        </div>
-      </main>
+      <EnvironmentBanner />
+      <AuthPage>
+        <LoginForm onAuthenticated={signedIn} notice={notice} />
+        {DEV_STANDINS_ENABLED ? (
+          <p style={{ textAlign: 'center' }}>
+            <StandInBadge>Dev sign-in code in use</StandInBadge>
+          </p>
+        ) : null}
+      </AuthPage>
     </>
   );
 }

@@ -8,7 +8,7 @@ export default function LiveOperationsPage() {
   const { state } = useSession();
   const name = state.status === 'authenticated' ? state.me.displayName : null;
   return (
-    <RequirePermission permission={PERMISSION.dispatchRead}>
+    <RequirePermission permission={PERMISSION.dispatchRead} title="Live operations">
       <h1>Live operations</h1>
       <div className="card">
         <p>

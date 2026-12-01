@@ -98,11 +98,12 @@ describe('console guard and shell', () => {
   it('blocks a screen the person has no permission for, even by direct URL', () => {
     mockState = { status: 'authenticated', me: me(['platform.dispatch.read']) };
     render(
-      <RequirePermission permission="platform.audit.read">
+      <RequirePermission permission="platform.audit.read" title="Audit">
         <p>audit data</p>
       </RequirePermission>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Not permitted');
+    expect(screen.getByRole('heading', { level: 1, name: 'Audit' })).toBeVisible();
     expect(screen.queryByText('audit data')).not.toBeInTheDocument();
   });
 });

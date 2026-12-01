@@ -14,6 +14,7 @@ Bellnova/
 ├── bellnova-web/
 │   ├── hospital-portal/         Next.js app (planned)
 │   ├── command-centre/          Next.js app (Milestone 7, in progress)
+│   ├── packages/ui/             Shared web design system (@bellnova/ui) + Storybook
 │   ├── fleet-portal/            Next.js app: Fleet Owner Portal (planned)
 │   └── admin-finance/           Next.js app (planned)
 ├── bellnova-mobile/

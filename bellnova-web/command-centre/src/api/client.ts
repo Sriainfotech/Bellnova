@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import { captureMessage } from '@/observability/error-tracker';
 import type { paths } from './schema';
 import type { TokenStore } from '@/auth/token-store';
 
@@ -22,6 +23,17 @@ type Options = {
  *  - on 403, returns the response untouched so the screen can show "not permitted" (the backend
  *    is the authority, the UI never retries or works around it).
  */
+/** Server failures are reported (path and reference only: never query strings, bodies or tokens). */
+function reportServerError(request: Request, response: Response): void {
+  if (response.status < 500) return;
+  captureMessage(`Backend answered ${response.status}`, {
+    method: request.method,
+    path: new URL(request.url).pathname,
+    status: response.status,
+    correlationId: response.headers.get('x-correlation-id') ?? undefined,
+  });
+}
+
 export function createApiClient({ baseUrl, tokens, onSessionEnded, fetchImpl }: Options) {
   const baseFetch = fetchImpl ?? ((request: Request) => fetch(request));
 
@@ -31,6 +43,7 @@ export function createApiClient({ baseUrl, tokens, onSessionEnded, fetchImpl }: 
     if (token) request.headers.set('authorization', `Bearer ${token}`);
 
     const response = await baseFetch(request);
+    reportServerError(request, response);
     if (response.status !== 401 || !token) return response;
 
     const fresh = await tokens.refresh(token);

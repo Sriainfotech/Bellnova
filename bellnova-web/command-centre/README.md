@@ -41,8 +41,10 @@ Demo sign-in: use a seeded number below. The development sign-in code is `DEV_OT
 | `npm run api:generate`                      | Regenerate `src/api/schema.d.ts` from `docs/api/openapi.json` |
 | `npm run api:check`                         | Fail if the generated types are out of date                   |
 
-Everything CI runs, in one command: `.\infrastructure\scripts\web-verify.ps1 -E2E` (add `-E2E` for the
-browser tests, which also start the backend with relaxed one-time-code limits **for the tests only**).
+Everything CI runs, in one command: `.\infrastructure\scripts\web-verify.ps1 -E2E`. With `-E2E` it also starts
+the backend **with its real sign-in limits**; the browser tests clear the local per-number sign-in counters
+before every test (`npm run test-support:reset-otp` in the backend, which refuses to run outside
+development/test).
 
 ## Rules for contributors
 
@@ -52,16 +54,22 @@ browser tests, which also start the backend with relaxed one-time-code limits **
   403 and the screen must show it (`ApiErrorPanel`).
 - **Tokens:** the access token lives in memory only; the refresh token only in the HTTP-only cookie.
   Never use `localStorage` or `sessionStorage` for credentials.
-- **Stand-ins** (sign-in codes, map) must be labelled on screen (`StandInBadge`).
+- **Stand-ins** (sign-in codes, map, error reporting) must be labelled on screen (`StandInBadge`).
+- **Shared UI:** tokens and components live in `../packages/ui` (`@bellnova/ui`), never in this app. Its
+  Storybook: `cd ..\packages\ui; npm run storybook`.
+- **Accessibility:** every new screen gets a Playwright test that calls `expectNoA11yViolations`
+  (`e2e/a11y.ts`). Zero violations is required.
+- **Errors:** report through `captureException` (`src/observability`), never `console.error` with user data.
 - A rule that is not in the requirements goes into `docs/requirements/OPEN_QUESTIONS.md`.
 
 ## Layout
 
-| Path          | Purpose                                                          |
-| ------------- | ---------------------------------------------------------------- |
-| `src/api/`    | Generated schema, typed client, error type                       |
-| `src/auth/`   | Sign-in flow, token store, session provider, guards, permissions |
-| `src/server/` | Server-only helpers for the `/session/*` routes                  |
-| `src/app/`    | Next.js routes: `/login`, console screens, `/session/*`          |
-| `src/ui/`     | Shell, error panel, stand-in labels                              |
-| `e2e/`        | Playwright tests                                                 |
+| Path                 | Purpose                                                                          |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `src/api/`           | Generated schema, typed client, error type                                       |
+| `src/auth/`          | Sign-in flow, token store, session provider, guards, permissions                 |
+| `src/server/`        | Server-only helpers for the `/session/*` routes                                  |
+| `src/app/`           | Next.js routes: `/login`, console screens, `/session/*`                          |
+| `src/ui/`            | Shell wiring, error panel, stand-in banner (generic parts are in `@bellnova/ui`) |
+| `src/observability/` | Error-tracking adapter and its development stand-in                              |
+| `e2e/`               | Playwright tests                                                                 |

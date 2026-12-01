@@ -6,7 +6,9 @@ import { cookies } from 'next/headers';
  * (a script-injection bug cannot steal a long-lived credential). The short-lived access token
  * is kept in browser memory by the client.
  */
-export const REFRESH_COOKIE = 'bn_rt';
+// In production the browser also enforces the __Secure- prefix: the cookie is only accepted over HTTPS.
+// (__Host- would be stricter but needs Path=/, and this cookie is deliberately limited to /session.)
+export const REFRESH_COOKIE = process.env.NODE_ENV === 'production' ? '__Secure-bn_rt' : 'bn_rt';
 
 const PATH = '/session';
 

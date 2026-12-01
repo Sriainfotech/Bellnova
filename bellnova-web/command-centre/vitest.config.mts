@@ -4,7 +4,11 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    // One copy of React, even though the shared UI package has its own for Storybook.
+    dedupe: ['react', 'react-dom'],
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],

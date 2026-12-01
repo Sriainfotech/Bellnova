@@ -12,6 +12,11 @@ started.
 | Fleet Owner Portal | [fleet-portal/](fleet-portal/)       | Ambulance fleet owners / partners                         |
 | Admin & Finance    | [admin-finance/](admin-finance/)     | Administrators and finance team                           |
 
+## Shared package
+
+[packages/ui](packages/ui/) is the shared design system (`@bellnova/ui`): tokens, accessible components and
+Storybook. Owner: the web team. Consumers: all four portals.
+
 ## Planned approach
 
 - Each portal is an independent Next.js app with its own `package.json`, built and deployed

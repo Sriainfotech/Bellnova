@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useReducer, useState } from 'react';
+import { AuthCard, Button, Notice, TextField } from '@bellnova/ui';
+import { useReducer, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { components } from '@/api/schema';
 import { ApiError } from '@/api/errors';
@@ -40,8 +41,6 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const phoneId = useId();
-  const codeId = useId();
 
   async function requestCode(event: FormEvent) {
     event.preventDefault();
@@ -98,38 +97,26 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
   }
 
   return (
-    <div className="auth-card">
-      <div className="brand">BELLNOVA · Command Centre</div>
-      <h1>Sign in</h1>
-      {notice ? (
-        <div className="notice notice-info" role="status">
-          {notice}
-        </div>
-      ) : null}
+    <AuthCard brand="BELLNOVA · Command Centre" title="Sign in">
+      {notice ? <Notice kind="info">{notice}</Notice> : null}
       {error ? <ApiErrorPanel error={error} signingIn /> : null}
 
       {flow.step === 'phone' ? (
         <form onSubmit={requestCode} noValidate>
-          <div className="field">
-            <label htmlFor={phoneId}>Mobile number</label>
-            <input
-              id={phoneId}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              aria-describedby={`${phoneId}-hint`}
-              aria-invalid={fieldError ? true : undefined}
-              required
-            />
-            <span id={`${phoneId}-hint`} className="hint">
-              {fieldError ?? 'We will send a one-time code to this number.'}
-            </span>
-          </div>
-          <button className="btn" type="submit" disabled={busy}>
+          <TextField
+            label="Mobile number"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            hint="We will send a one-time code to this number."
+            error={fieldError ?? undefined}
+            required
+          />
+          <Button type="submit" disabled={busy}>
             {busy ? 'Sending…' : 'Send code'}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -138,23 +125,19 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
           <p>
             Enter the code sent to <strong>{flow.phone}</strong>.
           </p>
-          <div className="field">
-            <label htmlFor={codeId}>One-time code</label>
-            <input
-              id={codeId}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-            />
-          </div>
-          <button className="btn" type="submit" disabled={busy || code.trim().length === 0}>
+          <TextField
+            label="One-time code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
+          <Button type="submit" disabled={busy || code.trim().length === 0}>
             {busy ? 'Checking…' : 'Sign in'}
-          </button>{' '}
-          <button
-            className="btn btn-secondary"
-            type="button"
+          </Button>{' '}
+          <Button
+            variant="secondary"
             onClick={() => {
               setCode('');
               setError(null);
@@ -162,16 +145,16 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
             }}
           >
             Use a different number
-          </button>
+          </Button>
         </form>
       ) : null}
 
       {flow.step === 'second_factor' ? (
-        <div role="status" className="notice notice-info">
+        <Notice kind="info">
           An extra verification step is required for your role. This step is not available yet (open
           question OQ-007); please contact your administrator.
-        </div>
+        </Notice>
       ) : null}
-    </div>
+    </AuthCard>
   );
 }

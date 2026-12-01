@@ -87,7 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       body: '{}',
     }).catch(() => undefined);
-    tokenStore.clear();
+    tokenStore.clear('signed_out');
     setState({ status: 'anonymous', reason: 'signed_out' });
   }, []);
 
@@ -95,6 +95,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const me = await loadMe();
     if (me) setState({ status: 'authenticated', me });
   }, [loadMe]);
+
+  // After EVERY renewal (here or in another tab) re-read my profile, so a changed role or permission
+  // shows up during the session instead of at the next sign-in. The backend stays the authority.
+  useEffect(() => {
+    if (state.status !== 'authenticated') return;
+    return tokenStore.onRenewed(() => void reloadMe());
+  }, [state.status, reloadMe]);
+
+  // Signing out (or losing the session) in one tab ends it in every tab.
+  useEffect(
+    () =>
+      tokenStore.onEnded((reason) => {
+        setState({ status: 'anonymous', reason });
+      }),
+    [],
+  );
 
   const value = useMemo<SessionContextValue>(
     () => ({

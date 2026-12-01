@@ -417,6 +417,11 @@ const looksLikePlaceholder = (value: string | undefined): boolean =>
  *
  * Error messages name the offending variables but never echo their values.
  */
+/** Engineering floor/ceiling for sign-in limits in deployed environments (OQ-004 sets the final policy). */
+export const MIN_PRODUCTION_OTP_COOLDOWN_SECONDS = 30;
+export const MAX_PRODUCTION_OTP_REQUESTS_PER_HOUR = 10;
+export const MAX_PRODUCTION_OTP_VERIFY_ATTEMPTS = 5;
+
 export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVariables {
   const config = plainToInstance(EnvironmentVariables, raw, {
     exposeDefaultValues: true,
@@ -461,6 +466,23 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     }
     if (config.DEV_OTP_CODE !== undefined) {
       problems.push('DEV_OTP_CODE: must not be set in staging/production');
+    }
+    // Relaxed sign-in limits exist only so automated browser tests can sign in repeatedly on a
+    // development machine. A deployed system must keep the brute-force and SMS-cost protections.
+    if (config.OTP_RESEND_COOLDOWN_SECONDS < MIN_PRODUCTION_OTP_COOLDOWN_SECONDS) {
+      problems.push(
+        `OTP_RESEND_COOLDOWN_SECONDS: must be at least ${MIN_PRODUCTION_OTP_COOLDOWN_SECONDS} in staging/production`,
+      );
+    }
+    if (config.OTP_MAX_REQUESTS_PER_HOUR > MAX_PRODUCTION_OTP_REQUESTS_PER_HOUR) {
+      problems.push(
+        `OTP_MAX_REQUESTS_PER_HOUR: must be at most ${MAX_PRODUCTION_OTP_REQUESTS_PER_HOUR} in staging/production`,
+      );
+    }
+    if (config.OTP_MAX_VERIFY_ATTEMPTS > MAX_PRODUCTION_OTP_VERIFY_ATTEMPTS) {
+      problems.push(
+        `OTP_MAX_VERIFY_ATTEMPTS: must be at most ${MAX_PRODUCTION_OTP_VERIFY_ATTEMPTS} in staging/production`,
+      );
     }
     for (const key of [
       'AUTH_ACCESS_TOKEN_SECRET',

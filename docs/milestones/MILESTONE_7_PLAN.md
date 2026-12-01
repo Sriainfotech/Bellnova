@@ -43,9 +43,9 @@ Each slice is one commit and stops for review.
 - **Refresh token:** stored only in an **HTTP-only, SameSite=Strict cookie** (`bn_rt`, path
   `/session`), so page scripts can never read it. **Access token:** kept in browser memory only (never
   `localStorage`) and renewed shortly before it expires.
-- Refresh tokens are **single-use** (API conventions), so renewals are serialised: one renewal at a time
-  per tab, and `navigator.locks` across tabs. After a reload the access token is recovered from the
-  cookie.
+- Refresh tokens are **single-use** (API conventions), so renewals are coordinated across tabs with Web
+  Locks, a BroadcastChannel and a single-flight session route (§6, ADR-002). After a reload the access
+  token is recovered from the cookie. The permissions are re-read after every renewal.
 - On a 401 the client renews once and retries the request; if renewal fails the user is returned to the
   sign-in page with "Your session ended". A **403 is never retried**: it is shown as "Not permitted".
 - Session routes accept only JSON and a same-host `Origin`, on top of SameSite=Strict.
@@ -78,8 +78,9 @@ the map do not reach real people or services"). The map adapter is added with th
 
 ### 3.5 Shell and design tokens
 
-CSS variables for colour, spacing and type in `src/app/globals.css` (light and dark, AA-contrast pairs),
-skip link, landmarks, visible focus, and a wider layout from 1800 px for control-room screens.
+CSS variables for colour, spacing and type (light and dark, AA-contrast pairs), skip link, landmarks,
+visible focus, and a wider layout from 1800 px for control-room screens. These now live in the shared
+package `bellnova-web/packages/ui` (§6), not in the app.
 
 ## 4. Backend additions made for this milestone
 
@@ -99,7 +100,7 @@ uses**, so the web app never hand-writes response types.
 
 ## 5. Status and verification (M7a)
 
-**Slice M7a: complete (2026-12-01).** Checks run with `infrastructurescriptsweb-verify.ps1 -E2E` and
+**Slice M7a: complete (2026-12-01).** Checks run with `infrastructure\scripts\web-verify.ps1 -E2E` and
 `backend-verify.ps1 -E2E`:
 
 | Check                                                                 | Result                                                                              |
@@ -125,8 +126,8 @@ are labelled; the session routes reject non-JSON and foreign-origin requests.
 - A wrong sign-in code was reported as "Signed out, your session has ended". On the sign-in form a 401 now
   shows the backend's own message ("Could not sign in").
 - The backend's per-number one-time-code limits (60 s cooldown, 5 requests per hour) block repeated test
-  sign-ins. The browser tests run the backend with relaxed limits, within the backend's allowed range
-  (cooldown 0, 50 per hour, 10 attempts); the real limits are untouched.
+  sign-ins. In M7a the browser tests ran the backend with relaxed limits. **Replaced in the M7a fixes
+  (§6):** the backend keeps its real limits and the tests clear the local counters instead.
 
 **Not verified yet:** the new GitHub Actions workflow (`web-command-centre-ci.yml`) has not run, because
 nothing is pushed. It is written to the same pattern as the backend workflow.
@@ -137,3 +138,48 @@ of 50 allows roughly 7 full runs per hour on one local database; CI starts clean
 
 **New open question:** OQ-023 (console access, session lifetime, shared workstations, concurrent sessions,
 map provider).
+
+## 6. M7a review fixes (2026-12-01)
+
+The project lead approved M7a with four fixes and some extras. All are done in one commit.
+
+| #   | Fix                             | What was done                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Renewal across tabs             | Web Locks plus a BroadcastChannel in `token-store.ts`, and a single-flight on the refresh route. A backend grace window was **rejected** (it weakens reuse detection for every client); reasons in [ADR-002](../architecture/TECHNOLOGY_DECISIONS.md#adr-002-how-the-web-apps-hold-the-session-in-production-proposed). Sign-out or a rejected renewal in one tab now ends the session in every tab. |
+| 2   | Accessibility                   | axe (WCAG 2.2 A/AA and best-practice) runs in Playwright through `e2e/a11y.ts` (`expectNoA11yViolations`) on sign-in (4 states), "No access", "Not permitted" and the shell with its three placeholder screens, in light and dark themes, plus a keyboard-only test. **Later slices must call it for every new screen.**                                                                             |
+| 3   | Shared design system            | Tokens and components moved to `bellnova-web/packages/ui` (`@bellnova/ui`): Button, TextField, Notice, Card, StandInBadge and Banner, AuthPage/AuthCard, AppShell. Storybook 10 with the axe addon (a violation fails a story) and 5 component tests. The app consumes it as `file:../packages/ui`.                                                                                                  |
+| 4   | `/users/me` after every renewal | The session provider re-reads the profile after every renewal in this or another tab, so a changed role shows up during the session.                                                                                                                                                                                                                                                                 |
+
+Extras:
+
+- **Sign-in limits.** The backend no longer needs relaxed limits for tests. `npm run test-support:reset-otp`
+  (backend) clears the per-number counters in the local Redis; the Playwright fixture runs it before
+  **every** test. It refuses to run outside development/test or against a non-local Redis. In
+  staging/production the backend now **refuses to start** with a resend cooldown under 30 s, more than 10
+  requests per hour, or more than 5 verify attempts per code (8 new unit tests).
+- **ADR-002** (proposed): how the refresh cookie works in production, with the two options compared.
+- **Error-tracking adapter** (`src/observability`): interface plus a labelled development stand-in
+  (console and in-memory). Everything is scrubbed of phone numbers and tokens before reaching an
+  adapter. Uncaught errors, error boundaries and backend 5xx answers are reported (path and reference
+  only). No provider is chosen.
+- **Cookie hardening:** `__Secure-` name prefix in production.
+- **OQ-023** extended: wall-display session, error-tracking provider, ADR-002 approval.
+- A refused screen now keeps its `<h1>` (axe found that "Not permitted" had none: a real accessibility bug).
+
+### Verification (M7a fixes)
+
+Run with `infrastructure\scripts\web-verify.ps1 -E2E` (real backend limits, no relaxed settings):
+
+| Check                                                       | Result                                                                                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Shared UI: format, lint, types, tests, Storybook build      | Passed; **5 tests**                                                                                                           |
+| Web: format, lint, types, API drift check, production build | Passed                                                                                                                        |
+| Web component and unit tests (Vitest)                       | **51 passed** (12 files), including two simulated tabs against a backend that enforces single-use tokens                      |
+| Playwright (Chromium, real backend)                         | **23 passed**: sign-in and session tests, axe and keyboard tests (light and dark), three two-tab tests, the error-report test |
+| Backend unit tests                                          | **228 passed** (was 220; +8 for the production sign-in limits)                                                                |
+| Backend end-to-end tests                                    | **178 passed**                                                                                                                |
+
+**Honest limits:** the two-tab browser tests pass, but browser timing is not a deterministic proof; the
+deterministic proof is the unit test with two simulated tabs. Storybook's dev tooling has two moderate
+advisories in transitive packages (not shipped; `npm audit --omit=dev` is clean). The CI workflow still
+has not run (nothing is pushed). Keyboard testing covers the shell and sign-in; new screens add their own.

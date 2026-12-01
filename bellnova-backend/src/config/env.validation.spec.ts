@@ -124,6 +124,44 @@ describe('validateEnvironment', () => {
       expect(problemsOf(validProductionEnv())).toEqual(['OTP_PROVIDER']);
     });
 
+    it.each([
+      ['OTP_RESEND_COOLDOWN_SECONDS', '0'],
+      ['OTP_RESEND_COOLDOWN_SECONDS', '29'],
+      ['OTP_MAX_REQUESTS_PER_HOUR', '50'],
+      ['OTP_MAX_REQUESTS_PER_HOUR', '11'],
+      ['OTP_MAX_VERIFY_ATTEMPTS', '10'],
+      ['OTP_MAX_VERIFY_ATTEMPTS', '6'],
+    ])('refuses relaxed sign-in limit %s=%s in production and staging', (key, value) => {
+      for (const env of ['production', 'staging']) {
+        expect(problemsOf({ ...validProductionEnv(), NODE_ENV: env, [key]: value })).toContain(key);
+      }
+    });
+
+    it('accepts the strict sign-in limits in production', () => {
+      expect(
+        problemsOf({
+          ...validProductionEnv(),
+          OTP_RESEND_COOLDOWN_SECONDS: '30',
+          OTP_MAX_REQUESTS_PER_HOUR: '10',
+          OTP_MAX_VERIFY_ATTEMPTS: '5',
+        }),
+      ).toEqual(['OTP_PROVIDER']);
+    });
+
+    it('still allows relaxed sign-in limits in development and test', () => {
+      for (const env of ['development', 'test']) {
+        expect(
+          problemsOf({
+            ...validDevelopmentEnv(),
+            NODE_ENV: env,
+            OTP_RESEND_COOLDOWN_SECONDS: '0',
+            OTP_MAX_REQUESTS_PER_HOUR: '50',
+            OTP_MAX_VERIFY_ATTEMPTS: '10',
+          }),
+        ).toEqual([]);
+      }
+    });
+
     it('rejects DEV_OTP_CODE in production', () => {
       expect(problemsOf({ ...validProductionEnv(), DEV_OTP_CODE: '123456' })).toContain(
         'DEV_OTP_CODE',

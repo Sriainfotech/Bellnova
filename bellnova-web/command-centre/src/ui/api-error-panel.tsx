@@ -1,3 +1,4 @@
+import { Notice } from '@bellnova/ui';
 import { isApiError } from '@/api/errors';
 
 /**
@@ -58,13 +59,13 @@ export function ApiErrorPanel({ error, signingIn }: { error: unknown; signingIn?
   const { title, body, kind } = describeError(error, { signingIn });
   const correlationId = isApiError(error) ? error.correlationId : undefined;
   return (
-    <div className={`notice notice-${kind === 'error' ? 'error' : 'warning'}`} role="alert">
+    <Notice kind={kind}>
       <strong>{title}.</strong> {body}
       {correlationId ? (
         <div>
           <small>Reference: {correlationId}</small>
         </div>
       ) : null}
-    </div>
+    </Notice>
   );
 }

@@ -359,3 +359,8 @@ a {
     --bn-shell-nav-width: 264px;
   }
 }
+
+.field .hint-error {
+  color: var(--bn-danger);
+  font-weight: 600;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { AuthCard, AuthPage, Button, Notice } from '@bellnova/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
@@ -23,26 +24,25 @@ export function ConsoleGuard({ children }: { children: ReactNode }) {
 
   if (state.status !== 'authenticated') {
     return (
-      <div className="auth-page" role="status" aria-live="polite">
-        Loading…
-      </div>
+      <AuthPage>
+        <p role="status" aria-live="polite">
+          Loading…
+        </p>
+      </AuthPage>
     );
   }
 
   if (!canUseConsole(state.me)) {
     return (
-      <div className="auth-page">
-        <div className="auth-card">
-          <h1>No access to the Command Centre</h1>
+      <AuthPage>
+        <AuthCard brand="BELLNOVA · Command Centre" title="No access to the Command Centre">
           <p>
             You are signed in, but your account has no Command Centre role. Ask an administrator to
             add you, then sign in again.
           </p>
-          <button className="btn" type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
-      </div>
+          <Button onClick={() => void signOut()}>Sign out</Button>
+        </AuthCard>
+      </AuthPage>
     );
   }
 
@@ -52,17 +52,23 @@ export function ConsoleGuard({ children }: { children: ReactNode }) {
 /** Wraps one screen that needs a specific permission. */
 export function RequirePermission({
   permission,
+  title,
   children,
 }: {
   permission: string;
+  /** The screen name, shown as the page heading even when access is refused. */
+  title: string;
   children: ReactNode;
 }) {
   const { can } = useSession();
   if (!can(permission)) {
     return (
-      <div className="notice notice-warning" role="alert">
-        <strong>Not permitted.</strong> Your role does not include this screen.
-      </div>
+      <>
+        <h1>{title}</h1>
+        <Notice kind="warning" role="alert">
+          <strong>Not permitted.</strong> Your role does not include this screen.
+        </Notice>
+      </>
     );
   }
   return <>{children}</>;

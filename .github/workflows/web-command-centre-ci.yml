@@ -4,12 +4,15 @@ on:
   pull_request:
     paths:
       - 'bellnova-web/command-centre/**'
+      - 'bellnova-web/packages/ui/**'
+      - 'bellnova-backend/scripts/reset-otp-counters.mjs'
       - 'docs/api/openapi.json'
       - '.github/workflows/web-command-centre-ci.yml'
   push:
     branches: [main]
     paths:
       - 'bellnova-web/command-centre/**'
+      - 'bellnova-web/packages/ui/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/web-command-centre-ci.yml'
   workflow_dispatch:
@@ -37,7 +40,20 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: bellnova-web/command-centre/package-lock.json
+          cache-dependency-path: |
+            bellnova-web/command-centre/package-lock.json
+            bellnova-web/packages/ui/package-lock.json
+
+      # The app consumes the shared design system by path (file:../packages/ui).
+      - name: Shared UI package (install, checks, tests, Storybook build)
+        working-directory: bellnova-web/packages/ui
+        run: |
+          npm ci
+          npm run format:check
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build-storybook
 
       - name: Install dependencies
         run: npm ci
@@ -78,6 +94,7 @@ jobs:
           cache-dependency-path: |
             bellnova-backend/package-lock.json
             bellnova-web/command-centre/package-lock.json
+            bellnova-web/packages/ui/package-lock.json
 
       # Development-only example credentials; the containers are ephemeral and bound to localhost.
       - name: Prepare environment files
@@ -100,13 +117,9 @@ jobs:
           npm run migration:run
           npm run seed:demo-staff
 
+      # The backend keeps its real sign-in limits; each browser test clears the local per-number counters.
       - name: Start the backend
         working-directory: bellnova-backend
-        env:
-          # The browser tests sign in many times, so relax the per-number OTP limits (tests only).
-          OTP_RESEND_COOLDOWN_SECONDS: '0'
-          OTP_MAX_REQUESTS_PER_HOUR: '50'
-          OTP_MAX_VERIFY_ATTEMPTS: '10'
         run: |
           nohup node dist/main.js > ../backend.log 2>&1 &
           for i in $(seq 1 30); do
@@ -118,10 +131,11 @@ jobs:
 
       - name: Install web dependencies and browser
         run: |
+          (cd ../packages/ui && npm ci)
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: Browser tests
+      - name: Browser tests (axe accessibility checks included)
         run: npm run test:e2e
 
       - name: Upload Playwright report on failure

@@ -425,3 +425,13 @@ change them:
    method (for example single sign-on, or a hardware key under OQ-007)?
 4. **Concurrent sessions.** May one person be signed in on several workstations at once?
 5. **Map provider** for the dispatch map (OQ-015). Until chosen, the map is a clearly labelled stand-in.
+6. **Wall-display session.** Will control rooms need a **read-only wall display** (a big screen showing the
+   queue and escalation board) that stays signed in for the whole shift, without a person typing a code
+   each time? If yes, it needs its own kind of account or device credential with read-only rights and a
+   long, revocable session, and a decision on how it is issued and who can revoke it. Today every session
+   needs a one-time code and is renewed only while a person's role is valid.
+7. **Error-tracking provider.** Which service (if any) may receive browser error reports, and where may
+   that data be stored? Reports are scrubbed of phone numbers and tokens before they reach any provider.
+   Until chosen, reports go to a labelled development stand-in (the browser console).
+8. **Web session architecture (ADR-002).** Approval of the proposed session-cookie design, and whether
+   the web apps and API will share one site (which would remove the web server routes).
