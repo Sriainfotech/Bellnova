@@ -2,6 +2,7 @@ import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Authenticated, CurrentPrincipal } from '../access-control/access.decorators';
+import { AccessControlService } from '../access-control/access-control.service';
 import type { AuthPrincipal } from '../access-control/access.types';
 import { MembershipsService } from '../organizations/memberships.service';
 import { UsersService } from '../users/users.service';
@@ -29,6 +30,13 @@ export class MeResponse {
   @ApiProperty({ example: '+919876543210' }) phone!: string;
   @ApiProperty({ nullable: true, type: String }) displayName!: string | null;
   @ApiProperty({ type: [MyMembership] }) memberships!: MyMembership[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'Platform-level permissions held through ACTIVE platform memberships. A UI hint only: the server enforces every permission on every request.',
+    example: ['platform.bookings.read'],
+  })
+  platformPermissions!: string[];
 }
 
 @ApiTags('Account')
@@ -38,6 +46,7 @@ export class AccountController {
   constructor(
     private readonly users: UsersService,
     private readonly memberships: MembershipsService,
+    private readonly accessControl: AccessControlService,
   ) {}
 
   @Get()
@@ -61,9 +70,10 @@ export class AccountController {
   }
 
   private async build(userId: string): Promise<MeResponse> {
-    const [user, memberships] = await Promise.all([
+    const [user, memberships, platformPermissions] = await Promise.all([
       this.users.findById(userId),
       this.memberships.listForUser(userId),
+      this.accessControl.getPlatformPermissions(userId),
     ]);
     if (!user) throw new Error('Authenticated user not found');
     return {
@@ -78,6 +88,7 @@ export class AccountController {
         status: m.status,
         roles: m.roles.map((r) => r.code).sort(),
       })),
+      platformPermissions: [...platformPermissions].sort(),
     };
   }
 }

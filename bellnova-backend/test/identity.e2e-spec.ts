@@ -152,6 +152,8 @@ describe('Identity, organisation isolation, RBAC and audit (e2e)', () => {
           roles: ['HOSPITAL_ADMIN'],
         }),
       ]);
+      // A hospital user holds no platform permission.
+      expect(res.body.platformPermissions).toEqual([]);
     });
 
     it.each([
