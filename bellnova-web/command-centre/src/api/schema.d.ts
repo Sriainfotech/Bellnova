@@ -948,6 +948,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dispatch/bookings/{bookingId}/candidate-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dispatch console: every ambulance on shift, ranked or excluded, with the backend's ranking breakdown and every exclusion reason */
+        get: operations["DispatchController_candidateReport_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dispatch/bookings/{bookingId}/retry-search": {
         parameters: {
             query?: never;
@@ -957,7 +974,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Search again (includes ambulances that let earlier offers time out) */
+        /** Offer the booking to the best eligible ambulance (search again; includes ambulances that let earlier offers time out) */
         post: operations["DispatchController_retry_v1"];
         delete?: never;
         options?: never;
@@ -2514,6 +2531,24 @@ export interface components {
             /** @description False until scheduled bookings are built (OQ-011) */
             scheduledBookingsSupported: boolean;
         };
+        LiveVehicleResponse: {
+            /** Format: uuid */
+            vehicleId: string;
+            registrationNumber: string;
+            serviceCategory: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            availability: "ONLINE" | "BUSY";
+            latitude: number | null;
+            longitude: number | null;
+            /** Format: date-time */
+            lastLocationAt: string | null;
+            stale: boolean;
+            batteryPercent: number | null;
+            networkType: string | null;
+        };
         PlaceResponse: {
             lat: number;
             lng: number;
@@ -2672,12 +2707,119 @@ export interface components {
             timeline: components["schemas"]["SafeTimelineEntryResponse"][];
             offers: components["schemas"]["SafeOfferResponse"][];
         };
+        CandidateBookingResponse: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            serviceCategory: string;
+            pickup: components["schemas"]["SafePlaceResponse"];
+        };
+        CandidateResponse: {
+            /** Format: uuid */
+            vehicleId: string;
+            registrationNumber: string;
+            serviceCategory: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            availability: "ONLINE" | "BUSY";
+            /** @description Last reported latitude */
+            latitude: number | null;
+            /** @description Last reported longitude */
+            longitude: number | null;
+            /** Format: date-time */
+            lastLocationAt: string | null;
+            /** @description Age of the last location, seconds */
+            gpsAgeSeconds: number | null;
+            /** @description True when the last location is older than the backend limit */
+            gpsStale: boolean;
+            /** @description Ranking breakdown: straight-line distance from the pickup, metres */
+            distanceM: number | null;
+            /** @description True when the backend would dispatch this ambulance */
+            eligible: boolean;
+            /** @description Position among eligible ambulances */
+            rank: number | null;
+            /** @description Ranking breakdown: how many eligible ambulances are ranked ahead of this one (null when not ranked) */
+            eligibleAhead: number | null;
+            /** @description Ranking breakdown: metres farther than the best-ranked ambulance (null when not ranked) */
+            metresBehindBest: number | null;
+            /** @description Every reason the backend excluded this ambulance; empty when it is eligible */
+            exclusionReasons: string[];
+        };
+        CandidateReportResponse: {
+            /**
+             * Format: date-time
+             * @description Server time of this report
+             */
+            generatedAt: string;
+            booking: components["schemas"]["CandidateBookingResponse"];
+            /** @description The backend's ranking rule, in words */
+            rankingRule: string;
+            searchRadiusKm: number;
+            locationStaleSeconds: number;
+            /** @description Actions the booking's CURRENT state allows (permissions are checked separately by the server) */
+            availableActions: ("OFFER" | "OVERRIDE" | "REASSIGN")[];
+            /** @description Ranked first, then excluded nearest first */
+            candidates: components["schemas"]["CandidateResponse"][];
+        };
+        OfferActionResponse: {
+            /** @description True when an ambulance was offered the booking */
+            offered: boolean;
+            /** Format: uuid */
+            offerId: string | null;
+        };
         OverrideDto: {
             reason: string;
             vehicleId: string;
         };
+        OverrideActionResponse: {
+            /** Format: uuid */
+            offerId: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         ReasonDto: {
             reason: string;
+        };
+        BookingSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example BN8K3F2Q */
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            /** Format: uuid */
+            hospitalOrganizationId: string | null;
+            hospitalReference: string | null;
+            /** @enum {string} */
+            status: "CREATED" | "VALIDATED" | "SEARCHING" | "OFFERED" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "AT_DESTINATION" | "COMPLETED" | "CANCELLED" | "FAILED";
+            /**
+             * @description Patient-facing progress label (DRD §3.3)
+             * @enum {string}
+             */
+            displayStatus: "REQUESTED" | "SEARCHING" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "ON_TRIP" | "COMPLETED" | "CANCELLED" | "NOT_FULFILLED";
+            statusReason: string | null;
+            cancellationReasonCode: string | null;
+            /** @example BLS */
+            serviceCategory: string;
+            pickup: components["schemas"]["PlaceResponse"];
+            destination: components["schemas"]["DestinationResponse"];
+            /**
+             * Format: date-time
+             * @description Set while no eligible ambulance has been found
+             */
+            noEligibleAmbulanceSince: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         PointDto: {
             lat: number;
@@ -4127,7 +4269,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LiveVehicleResponse"][];
+                };
             };
         };
     };
@@ -4192,7 +4336,7 @@ export interface operations {
             };
         };
     };
-    DispatchController_retry_v1: {
+    DispatchController_candidateReport_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4207,14 +4351,52 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CandidateReportResponse"];
+                };
+            };
+        };
+    };
+    DispatchController_retry_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Send one per intention and REUSE it when retrying after a timeout: a repeat returns the first result instead of acting twice. 8-128 characters. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferActionResponse"];
+                };
+            };
+            /** @description The booking changed (for example another dispatcher acted first) or the key was reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
     DispatchController_override_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send one per intention and REUSE it when retrying after a timeout: a repeat returns the first result instead of acting twice. 8-128 characters. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -4230,14 +4412,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OverrideActionResponse"];
+                };
+            };
+            /** @description The booking changed (for example another dispatcher acted first) or the key was reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
     DispatchController_reassign_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send one per intention and REUSE it when retrying after a timeout: a repeat returns the first result instead of acting twice. 8-128 characters. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -4253,14 +4449,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookingSummaryResponse"];
+                };
+            };
+            /** @description The booking changed (for example another dispatcher acted first) or the key was reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
     DispatchController_cancel_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send one per intention and REUSE it when retrying after a timeout: a repeat returns the first result instead of acting twice. 8-128 characters. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -4276,14 +4486,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookingSummaryResponse"];
+                };
+            };
+            /** @description The booking changed (for example another dispatcher acted first) or the key was reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
     DispatchController_fail_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send one per intention and REUSE it when retrying after a timeout: a repeat returns the first result instead of acting twice. 8-128 characters. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -4299,7 +4523,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookingSummaryResponse"];
+                };
+            };
+            /** @description The booking changed (for example another dispatcher acted first) or the key was reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

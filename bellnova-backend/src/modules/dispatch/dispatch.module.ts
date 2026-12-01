@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
 import { FleetModule } from '../fleet/fleet.module';
+import { ActionIdempotencyService } from './action-idempotency.service';
 import { BookingStateService } from './booking-state.service';
+import { CandidateReportService } from './candidate-report.service';
 import { HospitalBookingsController, PatientBookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 import { DispatchController } from './dispatch.controller';
@@ -26,7 +28,15 @@ import { QueueService } from './queue.service';
     DriverController,
     DispatchController,
   ],
-  providers: [BookingStateService, BookingsService, DispatchService, DriverService, QueueService],
+  providers: [
+    ActionIdempotencyService,
+    BookingStateService,
+    BookingsService,
+    CandidateReportService,
+    DispatchService,
+    DriverService,
+    QueueService,
+  ],
   exports: [BookingsService, DriverService],
 })
 export class DispatchModule {}

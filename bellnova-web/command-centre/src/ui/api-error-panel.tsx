@@ -21,6 +21,13 @@ export function describeError(
         kind: 'warning',
       };
     }
+    if (error.code === 'SESSION_RENEWED') {
+      return {
+        title: 'Please repeat that',
+        body: 'Your session was renewed just now, so the action was not sent. Press the button again.',
+        kind: 'warning',
+      };
+    }
     if (error.isUnauthorized && options.signingIn) {
       // While signing in, 401 means the code or number was not accepted, not that a session ended.
       return { title: 'Could not sign in', body: error.message, kind: 'error' };
@@ -58,9 +65,18 @@ export function describeError(
 export function ApiErrorPanel({ error, signingIn }: { error: unknown; signingIn?: boolean }) {
   const { title, body, kind } = describeError(error, { signingIn });
   const correlationId = isApiError(error) ? error.correlationId : undefined;
+  // The backend's own explanation (for example why an ambulance may not be dispatched), for client errors only.
+  const details = isApiError(error) && error.status < 500 ? error.details : [];
   return (
     <Notice kind={kind}>
       <strong>{title}.</strong> {body}
+      {details.length > 0 ? (
+        <ul className="reason-list">
+          {details.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      ) : null}
       {correlationId ? (
         <div>
           <small>Reference: {correlationId}</small>

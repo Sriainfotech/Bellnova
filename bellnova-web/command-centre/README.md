@@ -24,12 +24,14 @@ npm run dev                    # http://localhost:3002
 Demo sign-in: use a seeded number below. The development sign-in code is `DEV_OTP_CODE` from the backend
 `.env` (`246810` in `.env.example`). This is a **development stand-in** and is labelled on screen.
 
-| Role                                        | Number (fictional) |
-| ------------------------------------------- | ------------------ |
-| Dispatcher                                  | +919999900001      |
-| Shift Supervisor                            | +919999900002      |
-| Compliance / Quality                        | +919999900003      |
-| Hospital desk agent (creates test bookings) | +919999900004      |
+| Role                                               | Number (fictional)             |
+| -------------------------------------------------- | ------------------------------ |
+| Dispatcher                                         | +919999900001                  |
+| Shift Supervisor                                   | +919999900002                  |
+| Compliance / Quality                               | +919999900003                  |
+| Hospital desk agent (creates test bookings)        | +919999900004                  |
+| Fleet owner of the Demo Fleet (lists its vehicles) | +919999900015                  |
+| Demo Fleet drivers (DEMO0001 to DEMO0004)          | +919999900011 to +919999900014 |
 
 ## Scripts
 

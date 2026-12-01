@@ -115,9 +115,14 @@ export class QueueService {
               count(*) FILTER (WHERE status = 'CANCELLED')::text AS cancelled,
               count(*) FILTER (WHERE status = 'FAILED')::text AS failed,
               (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (a.at - b2.created_at)))::text
-                 FROM bookings b2
-                 JOIN LATERAL (SELECT min(occurred_at) AS at FROM booking_status_history
-                                WHERE booking_id = b2.id AND to_status = 'ACCEPTED') a ON a.at IS NOT NULL
+                 FROM (SELECT booking_id, min(occurred_at) AS at
+                         FROM booking_status_history
+                        WHERE to_status = 'ACCEPTED'
+                          AND booking_id IN (SELECT booking_id FROM booking_status_history
+                                              WHERE to_status = 'ACCEPTED'
+                                                AND occurred_at > now() - interval '24 hours')
+                        GROUP BY booking_id) a
+                 JOIN bookings b2 ON b2.id = a.booking_id
                 WHERE a.at > now() - interval '24 hours') AS median_assignment
          FROM bookings
         WHERE status IN ('COMPLETED', 'CANCELLED', 'FAILED') AND updated_at > now() - interval '24 hours'`,

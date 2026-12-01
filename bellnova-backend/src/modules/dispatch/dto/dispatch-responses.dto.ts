@@ -266,3 +266,112 @@ export class IncidentAlertEvent {
   @ApiProperty() level!: number;
   @ApiProperty({ enum: ['reported', 'escalated', 'severity_raised'] }) kind!: string;
 }
+
+// ---- Dispatch console (Milestone 7c) -------------------------------------------------------------
+// Nullable values are plain nullable numbers/strings (never a nullable OBJECT): OpenAPI 3.0 cannot say
+// "object or null" in a way every validator agrees on.
+
+export class CandidateResponse {
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty() registrationNumber!: string;
+  @ApiProperty() serviceCategory!: string;
+  @ApiProperty({ format: 'uuid' }) organizationId!: string;
+  @ApiProperty() organizationName!: string;
+  @ApiProperty({ enum: ['ONLINE', 'BUSY'] }) availability!: string;
+  @ApiProperty({ type: Number, nullable: true, description: 'Last reported latitude' })
+  latitude!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Last reported longitude' })
+  longitude!: number | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) lastLocationAt!:
+    string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Age of the last location, seconds' })
+  gpsAgeSeconds!: number | null;
+  @ApiProperty({ description: 'True when the last location is older than the backend limit' })
+  gpsStale!: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Ranking breakdown: straight-line distance from the pickup, metres',
+  })
+  distanceM!: number | null;
+  @ApiProperty({ description: 'True when the backend would dispatch this ambulance' })
+  eligible!: boolean;
+  @ApiProperty({ type: Number, nullable: true, description: 'Position among eligible ambulances' })
+  rank!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Ranking breakdown: how many eligible ambulances are ranked ahead of this one (null when not ranked)',
+  })
+  eligibleAhead!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Ranking breakdown: metres farther than the best-ranked ambulance (null when not ranked)',
+  })
+  metresBehindBest!: number | null;
+  @ApiProperty({
+    type: [String],
+    description: 'Every reason the backend excluded this ambulance; empty when it is eligible',
+  })
+  exclusionReasons!: string[];
+}
+
+export class CandidateBookingResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() reference!: string;
+  @ApiProperty({ enum: BOOKING_STATUSES }) status!: string;
+  @ApiProperty({ enum: PATIENT_LABELS }) displayStatus!: string;
+  @ApiProperty() serviceCategory!: string;
+  @ApiProperty({ type: SafePlaceResponse }) pickup!: SafePlaceResponse;
+}
+
+export class CandidateReportResponse {
+  @ApiProperty({ format: 'date-time', description: 'Server time of this report' })
+  generatedAt!: string;
+  @ApiProperty({ type: CandidateBookingResponse }) booking!: CandidateBookingResponse;
+  @ApiProperty({ description: "The backend's ranking rule, in words" }) rankingRule!: string;
+  @ApiProperty() searchRadiusKm!: number;
+  @ApiProperty() locationStaleSeconds!: number;
+  @ApiProperty({
+    enum: ['OFFER', 'OVERRIDE', 'REASSIGN'],
+    isArray: true,
+    description:
+      "Actions the booking's CURRENT state allows (permissions are checked separately by the server)",
+  })
+  availableActions!: string[];
+  @ApiProperty({
+    type: [CandidateResponse],
+    description: 'Ranked first, then excluded nearest first',
+  })
+  candidates!: CandidateResponse[];
+}
+
+export class OfferActionResponse {
+  @ApiProperty({ description: 'True when an ambulance was offered the booking' }) offered!: boolean;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) offerId!: string | null;
+}
+
+export class OverrideActionResponse {
+  @ApiProperty({ format: 'uuid' }) offerId!: string;
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+}
+
+export class LiveVehicleResponse {
+  @ApiProperty({ format: 'uuid' }) vehicleId!: string;
+  @ApiProperty() registrationNumber!: string;
+  @ApiProperty() serviceCategory!: string;
+  @ApiProperty({ format: 'uuid' }) organizationId!: string;
+  @ApiProperty() organizationName!: string;
+  @ApiProperty({ enum: ['ONLINE', 'BUSY'] }) availability!: string;
+  @ApiProperty({ type: Number, nullable: true }) latitude!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) longitude!: number | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) lastLocationAt!:
+    string | null;
+  @ApiProperty() stale!: boolean;
+  @ApiProperty({ type: Number, nullable: true }) batteryPercent!: number | null;
+  @ApiProperty({ type: String, nullable: true }) networkType!: string | null;
+}

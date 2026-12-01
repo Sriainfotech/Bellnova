@@ -5,33 +5,34 @@ Status values: **OPEN** (needs an answer), **ANSWERED** (answer recorded, not ye
 with an approved answer. Where engineering gives a _recommendation_, it is a proposal, not a
 decision.
 
-| ID     | Topic                                                                 | Decision owner       | Blocks                                                                      | Status                      |
-| ------ | --------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------- | --------------------------- |
-| OQ-001 | Client FTS and DRD documents                                          | Project lead         | —                                                                           | CLOSED                      |
-| OQ-002 | Booking lifecycle differs between FTS and DRD                         | Client               | —                                                                           | CLOSED (M3-D1)              |
-| OQ-003 | Final role list                                                       | Client               | —                                                                           | CLOSED (DRD §2 roles)       |
-| OQ-004 | OTP / SMS provider and OTP policy                                     | Client               | Production OTP (dev adapter not blocked)                                    | OPEN                        |
-| OQ-005 | Hosting provider, region, environments                                | Client               | Deployment, encryption at rest, backups                                     | OPEN                        |
-| OQ-006 | Audit log retention and access                                        | Client / legal       | Audit retention jobs                                                        | OPEN                        |
-| OQ-007 | Privileged access policy and MFA method                               | Client               | Privileged MFA (**go-live blocker**)                                        | OPEN                        |
-| OQ-008 | Storing client documents in the repository                            | Project lead         | —                                                                           | OPEN                        |
-| OQ-009 | Precedence between FTS and DRD                                        | Client               | Every conflict below                                                        | OPEN                        |
-| OQ-010 | Patient booking **web** surface (FTS §15)                             | Client               | Architecture (ADR-001)                                                      | OPEN                        |
-| OQ-011 | MVP vs Phase 2 conflicts                                              | Client               | Scheduled bookings, compliance blocking, zones, partner score, fleet portal | OPEN                        |
-| OQ-012 | Users in more than one organisation                                   | Client               | — (model allows it)                                                         | OPEN                        |
-| OQ-013 | Guest emergency-request flow                                          | Client / legal       | Patient booking                                                             | OPEN                        |
-| OQ-014 | Who may override automated dispatch                                   | Client               | —                                                                           | CLOSED (M3-D2)              |
-| OQ-015 | Management decisions in DRD §15                                       | Client management    | Payments, retention, launch                                                 | OPEN                        |
-| OQ-016 | Login method for web users                                            | Client               | —                                                                           | CLOSED (mobile OTP for all) |
-| OQ-017 | Design mockup observations                                            | Client / design      | UI milestones                                                               | OPEN                        |
-| OQ-018 | Compliance workflow rules (Milestone 2)                               | Client               | Confirmation of engineering defaults                                        | OPEN                        |
-| OQ-019 | Dispatch defaults (Milestone 3)                                       | Client               | Confirmation of engineering defaults                                        | OPEN                        |
-| OQ-020 | Fare formula, tax and money rules (Milestone 4)                       | Client / tax adviser | Go-live of billing                                                          | OPEN                        |
-| OQ-021 | Notification wording, languages and channels (Milestone 5)            | Client               | Go-live of notifications                                                    | OPEN                        |
-| OQ-022 | Incident, complaint and escalation defaults (Milestone 6)             | Client / operations  | Go-live of incident handling                                                | OPEN                        |
-| OQ-023 | Command Centre access and session policy (Milestone 7)                | Client / operations  | Go-live of the Command Centre                                               | OPEN                        |
-| OQ-024 | Live operations definitions: segments, KPIs, freshness (Milestone 7b) | Client / operations  | Go-live of the Command Centre                                               | OPEN                        |
-| TD-001 | Backend framework and database stack                                  | Project lead         | —                                                                           | CLOSED                      |
+| ID     | Topic                                                                                    | Decision owner       | Blocks                                                                      | Status                      |
+| ------ | ---------------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------- | --------------------------- |
+| OQ-001 | Client FTS and DRD documents                                                             | Project lead         | —                                                                           | CLOSED                      |
+| OQ-002 | Booking lifecycle differs between FTS and DRD                                            | Client               | —                                                                           | CLOSED (M3-D1)              |
+| OQ-003 | Final role list                                                                          | Client               | —                                                                           | CLOSED (DRD §2 roles)       |
+| OQ-004 | OTP / SMS provider and OTP policy                                                        | Client               | Production OTP (dev adapter not blocked)                                    | OPEN                        |
+| OQ-005 | Hosting provider, region, environments                                                   | Client               | Deployment, encryption at rest, backups                                     | OPEN                        |
+| OQ-006 | Audit log retention and access                                                           | Client / legal       | Audit retention jobs                                                        | OPEN                        |
+| OQ-007 | Privileged access policy and MFA method                                                  | Client               | Privileged MFA (**go-live blocker**)                                        | OPEN                        |
+| OQ-008 | Storing client documents in the repository                                               | Project lead         | —                                                                           | OPEN                        |
+| OQ-009 | Precedence between FTS and DRD                                                           | Client               | Every conflict below                                                        | OPEN                        |
+| OQ-010 | Patient booking **web** surface (FTS §15)                                                | Client               | Architecture (ADR-001)                                                      | OPEN                        |
+| OQ-011 | MVP vs Phase 2 conflicts                                                                 | Client               | Scheduled bookings, compliance blocking, zones, partner score, fleet portal | OPEN                        |
+| OQ-012 | Users in more than one organisation                                                      | Client               | — (model allows it)                                                         | OPEN                        |
+| OQ-013 | Guest emergency-request flow                                                             | Client / legal       | Patient booking                                                             | OPEN                        |
+| OQ-014 | Who may override automated dispatch                                                      | Client               | —                                                                           | CLOSED (M3-D2)              |
+| OQ-015 | Management decisions in DRD §15                                                          | Client management    | Payments, retention, launch                                                 | OPEN                        |
+| OQ-016 | Login method for web users                                                               | Client               | —                                                                           | CLOSED (mobile OTP for all) |
+| OQ-017 | Design mockup observations                                                               | Client / design      | UI milestones                                                               | OPEN                        |
+| OQ-018 | Compliance workflow rules (Milestone 2)                                                  | Client               | Confirmation of engineering defaults                                        | OPEN                        |
+| OQ-019 | Dispatch defaults (Milestone 3)                                                          | Client               | Confirmation of engineering defaults                                        | OPEN                        |
+| OQ-020 | Fare formula, tax and money rules (Milestone 4)                                          | Client / tax adviser | Go-live of billing                                                          | OPEN                        |
+| OQ-021 | Notification wording, languages and channels (Milestone 5)                               | Client               | Go-live of notifications                                                    | OPEN                        |
+| OQ-022 | Incident, complaint and escalation defaults (Milestone 6)                                | Client / operations  | Go-live of incident handling                                                | OPEN                        |
+| OQ-023 | Command Centre access and session policy (Milestone 7)                                   | Client / operations  | Go-live of the Command Centre                                               | OPEN                        |
+| OQ-024 | Live operations definitions: segments, KPIs, freshness (Milestone 7b)                    | Client / operations  | Go-live of the Command Centre                                               | OPEN                        |
+| OQ-025 | Dispatch console decisions: ranking factors, override, conflicts, retries (Milestone 7c) | Client / operations  | Go-live of the dispatch console                                             | OPEN                        |
+| TD-001 | Backend framework and database stack                                                     | Project lead         | —                                                                           | CLOSED                      |
 
 ---
 
@@ -471,3 +472,34 @@ change. Please confirm or change them with operations:
 8. **Ambulance and partner names.** The booking detail shows only the end of the ambulance's id, because the
    backend's booking detail has no ambulance or partner names yet. They arrive with the dispatch console
    (M7c).
+
+---
+
+## OQ-025: Dispatch console decisions (Milestone 7c)
+
+Engineering defaults in [MILESTONE_7_PLAN.md](../milestones/MILESTONE_7_PLAN.md) §9. Please confirm or
+change them with operations:
+
+1. **How ambulances are ranked.** Today: nearest eligible first (straight-line distance), ties by vehicle
+   id. The "ranking breakdown" therefore shows only distance, how many eligible ambulances are ahead, and
+   how much farther than the best. Does the client want other factors (road distance or ETA, which needs a
+   map provider, partner rating, crew skills, current workload)? Each would be added in the backend.
+2. **Which ambulances are listed.** The console lists ambulances that are **on shift** (available or busy)
+   and explains why each is excluded. Ambulances that are off shift are not listed. Should they be?
+3. **Override.** Supervisors and Super Admins only (OQ-014), one free-text reason, recorded in the audit log.
+   Should there be reason categories, a second approval, or a limit on how often a supervisor may override?
+4. **Two dispatchers at once.** The backend decides by the booking's state: the second person gets a
+   conflict message and a refreshed view. There is no "another dispatcher is looking at this" indicator and
+   no soft lock. Is that enough for the control-room volume, or do you want presence or locking?
+5. **Retrying an action.** Each action carries an Idempotency-Key so a lost answer can be repeated safely.
+   Keys are kept indefinitely today. How long should they be kept (OQ-006), and should keys also be required
+   (today they are optional on the API and always sent by the console)?
+6. **Reassign.** The released ambulance goes **offline** and its crew must go online again on purpose (a
+   Milestone 3 rule, because the vehicle may have a problem). Is that right for every reassignment reason?
+7. **Cancel and "mark failed"** exist in the backend but are not in the console yet. Do dispatchers need them
+   there, and with what reasons?
+8. **GPS freshness.** A location older than 120 seconds counts as out of date (a backend setting), and the
+   console shows each ambulance's GPS age. Is 120 seconds right, and should an ambulance with an old
+   location ever stay rankable?
+9. **Map.** Until a provider is chosen (OQ-015) the map is a clearly labelled schematic stand-in, drawn to
+   scale on a plain grid without streets.

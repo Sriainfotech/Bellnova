@@ -76,4 +76,33 @@ describe('api client', () => {
     expect(onSessionEnded).not.toHaveBeenCalled();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  describe('state changes and the 401 retry', () => {
+    const expired = () => json({ statusCode: 401, error: 'UNAUTHORIZED', message: 'expired' }, 401);
+    const offerPath = '/api/v1/dispatch/bookings/{bookingId}/retry-search' as const;
+    const bookingId = '11111111-1111-4111-8111-111111111111';
+
+    it('repeats a state change after renewing the session ONLY when it carries an Idempotency-Key', async () => {
+      const { api, seen, refreshFetch } = setup([
+        expired(),
+        json({ offered: true, offerId: 'o1' }),
+      ]);
+      const { response } = await api.POST(offerPath, {
+        params: { path: { bookingId }, header: { 'Idempotency-Key': 'key-for-this-intent' } },
+      });
+      expect(response.status).toBe(200);
+      expect(refreshFetch).toHaveBeenCalledTimes(1);
+      expect(seen.map((s) => s.auth)).toEqual(['Bearer first', 'Bearer renewed']);
+    });
+
+    it('never repeats a state change that has NO Idempotency-Key: it renews the session and says so', async () => {
+      const { api, seen, refreshFetch, fetchImpl } = setup([expired()]);
+      const { error, response } = await api.POST(offerPath, { params: { path: { bookingId } } });
+      expect(response.status).toBe(401);
+      expect(error).toMatchObject({ error: 'SESSION_RENEWED' });
+      expect(refreshFetch).toHaveBeenCalledTimes(1); // the next attempt will work
+      expect(fetchImpl).toHaveBeenCalledTimes(1); // but the action was NOT sent a second time
+      expect(seen).toHaveLength(1);
+    });
+  });
 });

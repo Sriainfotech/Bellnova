@@ -20,3 +20,8 @@ export {
   Timeline,
 } from './components/operations';
 export type { ChipOption, LiveState, TimelineItem, Tone } from './components/operations';
+export { Dialog } from './components/Dialog';
+export { SchematicMap, project as projectMarkers } from './components/SchematicMap';
+export type { MapMarkerKind, SchematicMarker } from './components/SchematicMap';
+export { TextArea } from './components/TextArea';
+export type { TextAreaProps } from './components/TextArea';

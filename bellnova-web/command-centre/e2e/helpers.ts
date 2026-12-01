@@ -7,6 +7,8 @@ export const DEMO = {
   quality: '+919999900003',
   /** Desk agent of the Demo Hospital: creates hospital bookings in tests. */
   hospitalDesk: '+919999900004',
+  /** Owner of the Demo Fleet: can list its vehicles through the API. */
+  fleetOwner: '+919999900015',
   /** Has no membership at all: signs in successfully but has no console role. */
   outsider: '+919999900099',
 } as const;

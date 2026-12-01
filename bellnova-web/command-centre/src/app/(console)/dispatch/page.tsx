@@ -2,14 +2,14 @@
 
 import { RequirePermission } from '@/auth/guards';
 import { PERMISSION } from '@/auth/permissions';
+import { DispatchList } from '@/dispatch/dispatch-list';
 
-export default function Page() {
+export default function DispatchPage() {
   return (
     <RequirePermission permission={PERMISSION.dispatchRead} title="Dispatch console">
       <h1>Dispatch console</h1>
-      <div className="card">
-        <p>Planned for slice M7c.</p>
-      </div>
+      <p>Choose a booking to see which ambulances the backend would offer it to, and why.</p>
+      <DispatchList />
     </RequirePermission>
   );
 }

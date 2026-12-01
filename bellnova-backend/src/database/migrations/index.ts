@@ -6,6 +6,8 @@ import { CreateBookingDispatch1796040000000 } from './1796040000000-CreateBookin
 import { CreateBillingLedger1796083200000 } from './1796083200000-CreateBillingLedger';
 import { CreateNotifications1796126400000 } from './1796126400000-CreateNotifications';
 import { CreateIncidentsComplaints1796169600000 } from './1796169600000-CreateIncidentsComplaints';
+import { CreateIdempotentActions1796212800000 } from './1796212800000-CreateIdempotentActions';
+import { IndexDashboardQueries1796256000000 } from './1796256000000-IndexDashboardQueries';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -24,4 +26,6 @@ export const MIGRATIONS: MixedList<Function> = [
   CreateBillingLedger1796083200000,
   CreateNotifications1796126400000,
   CreateIncidentsComplaints1796169600000,
+  CreateIdempotentActions1796212800000,
+  IndexDashboardQueries1796256000000,
 ];

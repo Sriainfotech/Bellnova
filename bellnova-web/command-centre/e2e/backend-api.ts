@@ -8,7 +8,7 @@ import { DEMO, DEV_OTP } from './helpers';
  */
 export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:3000';
 
-async function login(api: APIRequestContext, phone: string): Promise<string> {
+export async function login(api: APIRequestContext, phone: string): Promise<string> {
   const requested = await api.post(`${API_URL}/api/v1/auth/otp/request`, { data: { phone } });
   if (requested.status() !== 202) throw new Error(`OTP request failed: ${requested.status()}`);
   const verified = await api.post(`${API_URL}/api/v1/auth/otp/verify`, {
@@ -27,7 +27,13 @@ const bookingBody = (label: string) => ({
   mobilityNeeds: 'Needs a stretcher',
 });
 
-export type SeededBooking = { id: string; reference: string; cancel: () => Promise<void> };
+export type SeededBooking = {
+  id: string;
+  reference: string;
+  /** Set for hospital bookings: the hospital organisation (its audit log records dispatch actions). */
+  hospitalId?: string;
+  cancel: () => Promise<void>;
+};
 
 export function createSeeder(api: APIRequestContext) {
   const created: SeededBooking[] = [];
@@ -74,6 +80,7 @@ export function createSeeder(api: APIRequestContext) {
     const body = (await res.json()) as { id: string; reference: string };
     const booking: SeededBooking = {
       ...body,
+      hospitalId,
       cancel: async () => {
         await api.post(`${API_URL}/api/v1/organizations/${hospitalId}/bookings/${body.id}/cancel`, {
           headers: { Authorization: `Bearer ${token}` },

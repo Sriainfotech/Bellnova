@@ -33,6 +33,20 @@ function reportServerError(request: Request, response: Response): void {
   });
 }
 
+/** Returned instead of silently repeating a state change that has no Idempotency-Key. */
+export const SESSION_RENEWED = 'SESSION_RENEWED';
+
+function sessionRenewedResponse(): Response {
+  return new Response(
+    JSON.stringify({
+      statusCode: 401,
+      error: SESSION_RENEWED,
+      message: 'Your session was renewed. Please repeat the action.',
+    }),
+    { status: 401, headers: { 'content-type': 'application/json' } },
+  );
+}
+
 export function createApiClient({ baseUrl, tokens, onSessionEnded, fetchImpl }: Options) {
   const baseFetch = fetchImpl ?? ((request: Request) => fetch(request));
 
@@ -50,6 +64,12 @@ export function createApiClient({ baseUrl, tokens, onSessionEnded, fetchImpl }: 
       onSessionEnded();
       return response;
     }
+    // A 401 means the request was not processed, so repeating it is safe IF it is a read or it carries an
+    // Idempotency-Key. A state change WITHOUT a key is never repeated automatically: the session is
+    // renewed, and the caller is told to repeat the action by hand.
+    const safeToRepeat =
+      request.method === 'GET' || request.method === 'HEAD' || retry.headers.has('idempotency-key');
+    if (!safeToRepeat) return sessionRenewedResponse();
     retry.headers.set('authorization', `Bearer ${fresh}`);
     return baseFetch(retry);
   };

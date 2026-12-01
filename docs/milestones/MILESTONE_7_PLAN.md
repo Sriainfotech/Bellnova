@@ -29,7 +29,7 @@ Each slice is one commit and stops for review.
 | ----- | ------------------------------------------------------------------------------------------------------------- | ---------------- |
 | M7a   | Skeleton: sign-in, route and role guard, shell, design tokens, typed API client, CI                           | **Done**: see §5 |
 | M7b   | Live operations: KPIs, queue, booking detail and timeline, live updates with polling fallback                 | **Done**: see §7 |
-| M7c   | Dispatch console: backend candidates and exclusion reasons, offer, reassign, supervisor override with reason  | Not started      |
+| M7c   | Dispatch console: backend candidates and exclusion reasons, offer, reassign, supervisor override with reason  | **Done**: see §9 |
 | M7d   | Escalation board and incident workflow: acknowledge, investigate, resolve, supervisor-only close, live alerts | Not started      |
 | M7e   | Supervisor audit view, accessibility (axe: 0 violations), large-screen layout                                 | Not started      |
 
@@ -286,3 +286,91 @@ No virtualization was needed: paging 100 rows at a time keeps the page light. Lo
 was not measured as a separate case.
 
 **Tests added:** backend e2e +6 (now 201), web unit +11 (now 110), Playwright +5 (volume 4, token lifetime 1).
+
+## 9. M7c: Dispatch console (2026-12-01)
+
+**Status: complete** (awaiting review). Candidates, ranking and exclusion reasons all come from the backend.
+Offer, reassign and supervisor override, with idempotent actions, conflict handling, a labelled stand-in map
+and GPS freshness.
+
+### 9.1 Backend first
+
+| Change                                                                           | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /dispatch/bookings/{id}/candidate-report` (new)                             | Every ambulance on shift, **ranked or excluded**, with rank, ranking breakdown (distance, eligible ahead, metres behind the best), GPS age and stale flag, and **every exclusion reason**: busy, wrong category, no or old location, outside the radius, open offer, already declined or withdrawn, and the compliance check's own reasons. It also returns the ranking rule in words and `availableActions` (what the booking's current state allows). The ranking itself is the same code that dispatches automatically (`rankCandidates`); the new service only explains the ambulances it left out |
+| Idempotency for offer (`retry-search`), `override`, `reassign`, `cancel`, `fail` | `Idempotency-Key` header, scoped to the person: a repeat returns the first result (`Idempotent-Replay: true`) and acts once; the same key with a different request is a 409; a failed action releases its key. New table `idempotent_actions`. Optional on the API (older clients keep working); the console always sends one                                                                                                                                                                                                                                                                          |
+| Response schemas                                                                 | Candidate report, offer, override, reassign, cancel, fail and the live vehicle list, plus a documented 409 (`ErrorResponse`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Nullable values are flat                                                         | OpenAPI 3.0 cannot say "object or null" so validators disagree; the contract test caught it. Locations are `latitude`/`longitude`, and the ranking breakdown is flat fields                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Index migration for the dashboard                                                | The "median time to assign" query read every booking ever made; with a few thousand bookings `/dispatch/overview` took about 500 ms. It now touches only the last 24 hours (two narrow indexes)                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Demo fleet in `seed:demo-staff`                                                  | Demo Fleet with DEMO0001 to DEMO0004 (documented, approved), their drivers and a fleet owner, for browser tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+### 9.2 What was built
+
+- **Dispatch list** (`/dispatch`): active bookings, oldest first, each with "Open console".
+- **Dispatch console** (`/dispatch/{id}`): the actions, the ranking rule, a **map** and the **candidate table**.
+  Each row shows rank, ambulance and partner, distance, ranking breakdown, GPS age (with an "Out of date" badge)
+  and the result (Eligible, or Excluded with every reason as its own list item). The order and every value are
+  the backend's; the web app has no eligibility or ranking logic. Ambulance positions move live
+  (`vehicle.position`) without re-ranking; the GPS age is computed from server timestamps.
+- **Actions:** _Offer to the best available ambulance_, _Reassign…_ (reason required) and, for supervisors,
+  _Override…_ on each eligible ambulance (reason required). A dispatcher sees **no** override control. Controls
+  also follow the booking's state (`availableActions`). The server still enforces everything, and a 403 is shown as
+  "Not permitted".
+- **Safe retries:** every action has its own Idempotency-Key. If the answer is lost the action is **not**
+  repeated by itself; "Try again" repeats the **same request with the same key**, and the reason field is locked
+  meanwhile. The API client also never repeats a state change that has no key after renewing a session.
+- **Two dispatchers:** the second gets a 409; the screen says "Another dispatcher changed this booking first",
+  shows the backend's explanation, refreshes the view, and applies nothing. A conflict does not use up the key.
+- **Map:** behind `MapAdapter` (`src/map`) with a development stand-in: a schematic drawing to scale on a plain
+  grid, labelled "Simulated map" with its limits; shapes as well as colours tell the kinds apart; a table carries
+  the same information. No provider is chosen.
+- **Shared UI** (`@bellnova/ui`, each with stories and tests): Dialog (native `<dialog>`), TextArea,
+  SchematicMap, Notice `success`.
+
+### 9.3 Verification
+
+| Check                                                                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend unit tests                                                                                | **234 passed** (19 suites)                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Backend end-to-end tests                                                                          | **214 passed** (10 suites): +13 console tests (ranking, every exclusion reason, idempotency, supervisor-only override with an audited reason, two-dispatcher conflicts, reassign) and +23 in total since M7b                                                                                                                                                                                                                              |
+| Shared UI: format, lint, types, Storybook build                                                   | Passed; **17 tests**                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Web: format, lint, types, API drift, **response-schema coverage (9 endpoints)**, production build | Passed                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Web component and unit tests (Vitest)                                                             | **132 passed** (20 files), including **20 for the console**                                                                                                                                                                                                                                                                                                                                                                               |
+| Playwright (Chromium, real backend, real limits)                                                  | **54 tests, all passing** (see the note on one run below); **12 new**: ranking and reasons, dispatcher sees no override, offer, lost answer then retry with the same key (applied once), two-dispatcher conflict, dispatcher refused 403 (API and screen), supervisor override with reason and audit entry, list, not found, keyboard (focus, Escape returns focus), axe light and dark on list, console and dialog, axe after a conflict |
+
+**Honest note on the verification run:** during the full run another project's dev server (Aira HRMS, not
+Bellnova) started on port 3000 over IPv6 and answered instead of the Bellnova backend, so 8 later tests failed
+for that reason. Nothing was stopped. The same 8 tests were rerun against `127.0.0.1` and **passed** (the token
+lifetime test, the 3 multi-tab tests and the 4 volume tests).
+
+### 9.4 Measured timings (production build, local backend, 500 active bookings and 100 vehicles)
+
+| Measure                         | Result                                                                                                                                                                                               | Target         |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Live operations usable          | 685 to 820 ms (3 runs)                                                                                                                                                                               | under 1,500 ms |
+| Booking detail usable           | 270 to 350 ms                                                                                                                                                                                        | under 1,500 ms |
+| New booking reflected on screen | 464 to 692 ms                                                                                                                                                                                        | under 2,000 ms |
+| `/dispatch/overview`            | about 50 ms on a small database; 200 to 400 ms on this development database after the index fix (8,600 bookings, 580,000 status changes from repeated load tests); before the index fix about 500 ms |                |
+
+The earlier figure of 364 ms for live operations was taken on a smaller database; the database now holds many
+thousands of test bookings. One run before the index fix exceeded 1.5 s (1.09 to 1.19 s in the others) because
+of this slowdown: that is the regression the index migration fixes.
+
+### 9.5 Problems found and fixed
+
+- **Dashboard slowdown** (above): found by re-measuring, fixed with a rewritten query and indexes.
+- **The OpenAPI contract was ambiguous** for nullable objects (found by the contract validator): flattened.
+- **Accessibility (axe):** a link's accessible name did not contain its visible text ("Open dispatch console
+  for ..." versus "Open console"): fixed.
+- **Test isolation:** repeated sign-in of the same person hits the real one-time-code cooldown; tests clear the
+  local counters before signing the same person in twice.
+- **The demo fleet's expired-insurance ambulance could not go on shift** (the backend correctly refuses), so the
+  browser tests use a far-away ambulance for "outside the radius"; the compliance case is covered by the backend
+  tests.
+
+### 9.6 Not in this slice
+
+Cancel and "mark failed" in the console (the backend supports them), a real map and road distances (OQ-015),
+presence or soft locks between dispatchers, and the escalation board (M7d).
+
+**New open question:** OQ-025.

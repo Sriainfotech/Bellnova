@@ -89,3 +89,19 @@ Every error uses the same shape:
 | ----------------------- | ------------------------------ | --------------------------------------------------------- |
 | `GET /api/health/live`  | Process is running             | —                                                         |
 | `GET /api/health/ready` | PostgreSQL and Redis reachable | `details` lists failed components, e.g. `["redis: down"]` |
+
+## Idempotency keys for dispatch actions
+
+The dispatch actions that change a booking (`retry-search` (offer), `override`, `reassign`, `cancel`, `fail` under
+`/api/v1/dispatch/bookings/{bookingId}/...`) accept an `Idempotency-Key` header (8 to 128 characters: letters, digits,
+dot, underscore, dash), scoped to the signed-in person. Send one key per intention and **reuse it when you retry after a
+lost answer**: a repeat with the same key and the same request returns the first result (header `Idempotent-Replay: true`)
+and acts only once. The same key with a different request is a `409`. A request still being processed is a `409`. A failed
+action releases its key. Clients that may retry (the Command Centre always does) must send a key; it is optional so older
+clients keep working.
+
+## Conflicts
+
+When two people act on the same booking, the second gets `409 CONFLICT` with the booking's current state in the message
+(for example "Search can only be retried while SEARCHING (current: OFFERED)"). Clients refresh the booking and show what
+changed; they must not retry a state change without its Idempotency-Key.

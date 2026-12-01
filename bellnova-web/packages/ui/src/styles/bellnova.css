@@ -624,3 +624,120 @@ a {
   outline-offset: 2px;
   filter: grayscale(1);
 }
+
+/* ---- Dispatch console ---- */
+.notice-success {
+  background: var(--bn-success-bg);
+  color: var(--bn-success);
+  border-color: var(--bn-success);
+}
+
+.field textarea {
+  font: inherit;
+  color: var(--bn-text);
+  background: var(--bn-surface);
+  border: 1px solid var(--bn-border);
+  border-radius: var(--bn-radius);
+  padding: var(--bn-space-2) var(--bn-space-3);
+  min-height: 80px;
+  resize: vertical;
+}
+
+.dialog {
+  color: var(--bn-text);
+  background: var(--bn-surface);
+  border: 1px solid var(--bn-border);
+  border-radius: calc(var(--bn-radius) * 1.5);
+  padding: var(--bn-space-6);
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-3);
+  margin-top: var(--bn-space-4);
+}
+
+.map-figure {
+  margin: 0;
+}
+
+.map-note {
+  margin-bottom: var(--bn-space-2);
+  font-size: 0.875rem;
+}
+
+.map-svg {
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  display: block;
+  border: 1px solid var(--bn-border);
+  border-radius: var(--bn-radius);
+}
+
+.map-bg {
+  fill: var(--bn-surface-2);
+}
+
+.map-grid line {
+  stroke: var(--bn-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 6;
+}
+
+.map-shape {
+  stroke-width: 2.5;
+}
+
+.map-pickup .map-shape {
+  stroke: var(--bn-primary);
+  fill: none;
+  stroke-width: 4;
+}
+
+.map-eligible .map-shape {
+  fill: var(--bn-success-bg);
+  stroke: var(--bn-success);
+}
+
+.map-excluded .map-shape {
+  fill: var(--bn-surface);
+  stroke: var(--bn-text-muted);
+}
+
+.map-stale .map-shape {
+  stroke-dasharray: 3 3;
+  stroke: var(--bn-warning);
+}
+
+.map-label,
+.map-badge {
+  fill: var(--bn-text);
+  font-size: 12px;
+}
+
+.map-badge {
+  font-weight: 700;
+}
+
+.map-legend {
+  margin-top: var(--bn-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-4);
+  color: var(--bn-text-muted);
+  font-size: 0.875rem;
+}
+
+.reason-list {
+  margin: 0;
+  padding-left: var(--bn-space-4);
+}
