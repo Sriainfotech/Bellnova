@@ -32,7 +32,8 @@
     "seed:admin-demo": "node -r ts-node/register/transpile-only src/cli/seed-admin-demo.ts",
     "seed:demo-staff": "node -r ts-node/register/transpile-only src/cli/seed-demo-staff.ts",
     "seed:volume": "node -r ts-node/register/transpile-only src/cli/seed-volume.ts",
-    "test-support:reset-otp": "node scripts/reset-otp-counters.mjs"
+    "test-support:reset-otp": "node scripts/reset-otp-counters.mjs",
+    "test-support:rewind-mfa": "node scripts/rewind-mfa-steps.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1180.0",

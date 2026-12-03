@@ -9,7 +9,7 @@ import { MembershipsService } from '../organizations/memberships.service';
 import { UsersService } from '../users/users.service';
 
 export class UpdateProfileDto {
-  @ApiProperty({ example: 'A. Kumar', nullable: true })
+  @ApiProperty({ type: String, example: 'A. Kumar', nullable: true })
   @IsOptional()
   @IsString()
   @MinLength(1)
