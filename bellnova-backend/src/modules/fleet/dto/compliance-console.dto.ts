@@ -324,3 +324,63 @@ export class PolicyVersionsResponse {
 export class PublishedPolicyResponse {
   @ApiProperty() version!: number;
 }
+
+// --- Review queue (E2.02) --------------------------------------------------------
+
+export class QueueResource {
+  @ApiProperty({ enum: SUBJECTS }) subjectType!: string;
+  @ApiProperty() subjectId!: string;
+  @ApiProperty() organizationId!: string;
+  @ApiProperty() organizationName!: string;
+  @ApiProperty() submittedAt!: string;
+}
+
+export class QueueDocument {
+  @ApiProperty() documentId!: string;
+  @ApiProperty() organizationId!: string;
+  @ApiProperty() organizationName!: string;
+  @ApiProperty({ enum: SUBJECTS }) subjectType!: string;
+  @ApiProperty() subjectId!: string;
+  @ApiProperty() documentType!: string;
+  @ApiProperty() fileCount!: number;
+  @ApiProperty() addedAt!: string;
+}
+
+export class ReviewQueueResponse {
+  @ApiProperty({ type: [QueueResource] }) resources!: QueueResource[];
+  @ApiProperty({ type: [QueueDocument] }) documents!: QueueDocument[];
+}
+
+// --- Catalogue (E2.17) -----------------------------------------------------------
+
+export class CatalogueDocumentType {
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: SUBJECTS }) subjectType!: string;
+  @ApiProperty() isRequired!: boolean;
+  @ApiProperty() requiresExpiry!: boolean;
+  @ApiProperty({ description: 'Numbers of sensitive types are masked until revealed' })
+  isSensitive!: boolean;
+  @ApiProperty() description!: string;
+}
+
+export class CatalogueServiceCategory {
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty() isActive!: boolean;
+  @ApiProperty({ type: [String] }) requiredEquipmentItemIds!: string[];
+}
+
+export class CatalogueEquipmentItem {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: String }) description!: string | null;
+  @ApiProperty() isActive!: boolean;
+}
+
+export class CatalogueResponse {
+  @ApiProperty({ type: [CatalogueServiceCategory] }) serviceCategories!: CatalogueServiceCategory[];
+  @ApiProperty({ type: [CatalogueDocumentType] }) documentTypes!: CatalogueDocumentType[];
+  @ApiProperty({ type: [CatalogueEquipmentItem] }) equipmentItems!: CatalogueEquipmentItem[];
+}

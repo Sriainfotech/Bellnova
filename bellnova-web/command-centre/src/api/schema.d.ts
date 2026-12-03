@@ -2826,6 +2826,35 @@ export interface components {
             /** @description Required for RETURN, REJECT, SUSPEND and REINSTATE */
             reason?: string;
         };
+        CatalogueServiceCategory: {
+            code: string;
+            name: string;
+            description: string;
+            isActive: boolean;
+            requiredEquipmentItemIds: string[];
+        };
+        CatalogueDocumentType: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            isRequired: boolean;
+            requiresExpiry: boolean;
+            /** @description Numbers of sensitive types are masked until revealed */
+            isSensitive: boolean;
+            description: string;
+        };
+        CatalogueEquipmentItem: {
+            id: string;
+            name: string;
+            description: string | null;
+            isActive: boolean;
+        };
+        CatalogueResponse: {
+            serviceCategories: components["schemas"]["CatalogueServiceCategory"][];
+            documentTypes: components["schemas"]["CatalogueDocumentType"][];
+            equipmentItems: components["schemas"]["CatalogueEquipmentItem"][];
+        };
         UpdateDocumentTypeDto: {
             isRequired?: boolean;
             requiresExpiry?: boolean;
@@ -2842,6 +2871,29 @@ export interface components {
         };
         RequiredEquipmentDto: {
             equipmentItemIds: string[];
+        };
+        QueueResource: {
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            organizationId: string;
+            organizationName: string;
+            submittedAt: string;
+        };
+        QueueDocument: {
+            documentId: string;
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            documentType: string;
+            fileCount: number;
+            addedAt: string;
+        };
+        ReviewQueueResponse: {
+            resources: components["schemas"]["QueueResource"][];
+            documents: components["schemas"]["QueueDocument"][];
         };
         AdminSummaryResponse: {
             /** @description Present only with platform.compliance.review */
@@ -4786,7 +4838,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CatalogueResponse"];
+                };
             };
         };
     };
@@ -4893,7 +4947,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ReviewQueueResponse"];
+                };
             };
         };
     };

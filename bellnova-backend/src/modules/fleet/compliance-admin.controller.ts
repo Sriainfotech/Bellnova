@@ -11,7 +11,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   Authenticated,
   CurrentPrincipal,
@@ -19,6 +19,7 @@ import {
 } from '../access-control/access.decorators';
 import type { AuthPrincipal } from '../access-control/access.types';
 import { CatalogueService } from './catalogue.service';
+import { CatalogueResponse, ReviewQueueResponse } from './dto/compliance-console.dto';
 import {
   CreateEquipmentItemDto,
   ExpiringQuery,
@@ -44,7 +45,8 @@ export class ComplianceAdminController {
   @ApiOperation({
     summary: 'Service categories, document types (with requirements) and equipment items',
   })
-  async getCatalogue() {
+  @ApiOkResponse({ type: CatalogueResponse })
+  async getCatalogue(): Promise<CatalogueResponse> {
     const { serviceCategories, documentTypes, equipmentItems } = await this.catalogue.get();
     return {
       serviceCategories: serviceCategories.map(serviceCategoryView),
@@ -54,6 +56,7 @@ export class ComplianceAdminController {
         subjectType: t.subjectType,
         isRequired: t.isRequired,
         requiresExpiry: t.requiresExpiry,
+        isSensitive: t.isSensitive,
         description: t.description,
       })),
       equipmentItems: equipmentItems.map(equipmentItemView),
@@ -113,7 +116,8 @@ export class ComplianceAdminController {
   @Get('review-queue')
   @RequirePlatformPermission('platform.compliance.review')
   @ApiOperation({ summary: 'Resources and documents awaiting review, across all fleet partners' })
-  reviewQueue() {
+  @ApiOkResponse({ type: ReviewQueueResponse })
+  reviewQueue(): Promise<ReviewQueueResponse> {
     return this.expiry.reviewQueue();
   }
 
