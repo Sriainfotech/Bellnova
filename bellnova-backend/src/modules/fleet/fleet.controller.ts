@@ -22,6 +22,7 @@ import {
   ApiConsumes,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -63,6 +64,7 @@ const orgId = (access: AccessContext): string => access.organizationId as string
 
 @ApiTags('Fleet partners')
 @ApiBearerAuth()
+@ApiParam({ name: 'organizationId', format: 'uuid' })
 @Controller('organizations/:organizationId')
 export class FleetController {
   constructor(

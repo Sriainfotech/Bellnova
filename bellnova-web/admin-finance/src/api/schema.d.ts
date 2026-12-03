@@ -4453,7 +4453,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4470,7 +4472,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4491,7 +4495,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4508,7 +4514,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4531,6 +4539,7 @@ export interface operations {
             header?: never;
             path: {
                 vehicleId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4550,6 +4559,7 @@ export interface operations {
             header?: never;
             path: {
                 vehicleId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4573,6 +4583,7 @@ export interface operations {
             header?: never;
             path: {
                 vehicleId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4594,6 +4605,7 @@ export interface operations {
             header?: never;
             path: {
                 vehicleId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4615,7 +4627,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4635,7 +4649,9 @@ export interface operations {
                 subjectId?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4652,7 +4668,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4675,6 +4693,7 @@ export interface operations {
             header?: never;
             path: {
                 documentId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4702,6 +4721,7 @@ export interface operations {
             path: {
                 documentId: string;
                 fileId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4722,6 +4742,7 @@ export interface operations {
             header?: never;
             path: {
                 documentId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4745,6 +4766,7 @@ export interface operations {
             header?: never;
             path: {
                 documentId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -4768,7 +4790,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4789,7 +4813,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4812,7 +4838,9 @@ export interface operations {
                 withinDays?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
