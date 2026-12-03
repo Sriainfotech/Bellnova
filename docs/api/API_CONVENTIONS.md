@@ -48,8 +48,12 @@ Implemented endpoints and the full security model:
   checks the caller's membership and permission for that organisation.
 - IDs are UUIDs.
 - JSON field names use `camelCase`. Timestamps are ISO-8601 in UTC (`2026-11-27T10:15:30.000Z`).
-- Lists are paginated (convention to be fixed with the first list endpoint: `page`/`pageSize`
-  or cursor-based).
+- Lists are paginated with `page` (from 1) and `pageSize` (default 25, at most 100) and return
+  `{ items, page, pageSize, total }`. Fixed in Admin Console Phase 1 (`GET /iam/staff`,
+  `GET /iam/access-requests`); later list endpoints follow it. Cursor paging is used only for the
+  append-only audit and ledger reads, where totals are expensive and rows never move.
+- Privileged actions take a `reason` in the body (3 to 500 characters); the API refuses the call without
+  one and stores it in the audit log. Money endpoints take an `Idempotency-Key` header (ADR-010).
 
 ## Requests
 
