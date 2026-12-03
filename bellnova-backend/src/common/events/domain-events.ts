@@ -24,6 +24,21 @@ export type DomainEvent =
       kind: 'reported' | 'escalated' | 'severity_raised';
     }
   | {
+      /** Contract C-1: published after commit, once per eligibility change. Never describes availability. */
+      type: 'vehicle.eligibility_changed';
+      vehicleId: string;
+      organizationId: string;
+      from: string;
+      to: string;
+      reasons: {
+        code: string;
+        subject: string;
+        documentTypeCode?: string;
+        equipmentItemId?: string;
+      }[];
+      at: string;
+    }
+  | {
       type: 'vehicle.location';
       vehicleId: string;
       organizationId: string;

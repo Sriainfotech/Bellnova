@@ -1,6 +1,13 @@
 import {
   addDays,
   type DocumentFacts,
+  documentFacts,
+  documentProblem,
+  eligibilityStatusOf,
+  type EligibilityFact,
+  reasonText,
+  stageOf,
+  unresolvedSubmittedDocuments,
   missingDocumentTypes,
   missingEquipment,
   nextStatus,
@@ -133,5 +140,148 @@ describe('nextStatus', () => {
 describe('normaliseRegistration', () => {
   it('upper-cases and strips spaces and punctuation', () => {
     expect(normaliseRegistration('ts 09 ab-1234')).toBe('TS09AB1234');
+  });
+});
+
+describe('REJECT (terminal)', () => {
+  it('is only possible from PENDING and leads nowhere afterwards', () => {
+    expect(nextStatus('PENDING', 'REJECT')).toBe('REJECTED');
+    for (const from of ['DRAFT', 'APPROVED', 'SUSPENDED', 'EXPIRED', 'REJECTED'] as const) {
+      expect(nextStatus(from, 'REJECT')).toBeNull();
+    }
+    for (const action of ['SUBMIT', 'APPROVE', 'RETURN', 'SUSPEND', 'REINSTATE'] as const) {
+      expect(nextStatus('REJECTED', action)).toBeNull();
+    }
+  });
+});
+
+describe('documentProblem', () => {
+  const today = '2026-11-30';
+
+  it('names the most useful reason a required type is not covered', () => {
+    expect(documentProblem('VEHICLE_RC', [], today)).toBe('DOCUMENT_MISSING');
+    expect(documentProblem('VEHICLE_RC', [doc('VEHICLE_RC', 'PENDING', '2030-01-01')], today)).toBe(
+      'DOCUMENT_PENDING_REVIEW',
+    );
+    expect(
+      documentProblem('VEHICLE_RC', [doc('VEHICLE_RC', 'REJECTED', '2030-01-01')], today),
+    ).toBe('DOCUMENT_REJECTED');
+    expect(
+      documentProblem('VEHICLE_RC', [doc('VEHICLE_RC', 'VERIFIED', '2026-11-29')], today),
+    ).toBe('DOCUMENT_EXPIRED');
+  });
+
+  it('is satisfied by one verified, unexpired document even beside a rejected one', () => {
+    const docs = [doc('VEHICLE_RC', 'REJECTED', null), doc('VEHICLE_RC', 'VERIFIED', '2030-01-01')];
+    expect(documentProblem('VEHICLE_RC', docs, today)).toBeNull();
+  });
+
+  it('builds one fact per uncovered required type, in the order given', () => {
+    const facts = documentFacts('VEHICLE', ['VEHICLE_RC', 'VEHICLE_PERMIT'], [], today);
+    expect(facts.map((f) => [f.code, f.documentTypeCode])).toEqual([
+      ['DOCUMENT_MISSING', 'VEHICLE_RC'],
+      ['DOCUMENT_MISSING', 'VEHICLE_PERMIT'],
+    ]);
+  });
+});
+
+describe('eligibilityStatusOf', () => {
+  const fact = (
+    code: EligibilityFact['code'],
+    extra: Partial<EligibilityFact> = {},
+  ): EligibilityFact => ({
+    code,
+    subject: 'VEHICLE',
+    ...extra,
+  });
+
+  it('is ELIGIBLE with no reasons and BLOCKED when the vehicle is suspended', () => {
+    expect(eligibilityStatusOf('APPROVED', [])).toBe('ELIGIBLE');
+    expect(
+      eligibilityStatusOf('SUSPENDED', [fact('VEHICLE_BLOCKED', { status: 'SUSPENDED' })]),
+    ).toBe('BLOCKED');
+  });
+
+  it('is PENDING_REVIEW while it waits on a reviewer or first-time set-up', () => {
+    expect(
+      eligibilityStatusOf('PENDING', [fact('VEHICLE_NOT_APPROVED', { status: 'PENDING' })]),
+    ).toBe('PENDING_REVIEW');
+    expect(
+      eligibilityStatusOf('DRAFT', [fact('DOCUMENT_MISSING'), fact('EQUIPMENT_MISSING')]),
+    ).toBe('PENDING_REVIEW');
+    expect(eligibilityStatusOf('PENDING', [fact('DOCUMENT_PENDING_REVIEW')])).toBe(
+      'PENDING_REVIEW',
+    );
+  });
+
+  it('is INELIGIBLE when the partner has to fix something', () => {
+    expect(eligibilityStatusOf('APPROVED', [fact('DOCUMENT_EXPIRED')])).toBe('INELIGIBLE');
+    expect(eligibilityStatusOf('APPROVED', [fact('DOCUMENT_REJECTED')])).toBe('INELIGIBLE');
+    expect(
+      eligibilityStatusOf('APPROVED', [
+        fact('PARTNER_NOT_APPROVED', { subject: 'PARTNER', status: 'SUSPENDED' }),
+      ]),
+    ).toBe('INELIGIBLE');
+    expect(
+      eligibilityStatusOf('APPROVED', [
+        fact('PARTNER_ORGANISATION_SUSPENDED', { subject: 'PARTNER' }),
+      ]),
+    ).toBe('INELIGIBLE');
+    expect(
+      eligibilityStatusOf('REJECTED', [fact('VEHICLE_NOT_APPROVED', { status: 'REJECTED' })]),
+    ).toBe('INELIGIBLE');
+  });
+});
+
+describe('reasonText (dispatch keeps its sentences)', () => {
+  it('reproduces the strings dispatch has always returned', () => {
+    expect(
+      reasonText({ code: 'DOCUMENT_MISSING', subject: 'VEHICLE', documentTypeCode: 'VEHICLE_RC' }),
+    ).toBe('VEHICLE_RC: no verified, unexpired document');
+    expect(
+      reasonText({ code: 'DOCUMENT_EXPIRED', subject: 'PARTNER', documentTypeCode: 'PARTNER_GST' }),
+    ).toBe('Partner PARTNER_GST: no verified, unexpired document');
+    expect(reasonText({ code: 'VEHICLE_NOT_APPROVED', subject: 'VEHICLE', status: 'DRAFT' })).toBe(
+      'Vehicle status is DRAFT',
+    );
+    expect(reasonText({ code: 'PARTNER_NOT_APPROVED', subject: 'PARTNER', status: 'DRAFT' })).toBe(
+      'Partner status is DRAFT',
+    );
+    expect(reasonText({ code: 'CREW_NOT_APPROVED', subject: 'CREW', status: 'PENDING' })).toBe(
+      'Crew status is PENDING',
+    );
+    expect(
+      reasonText({
+        code: 'EQUIPMENT_MISSING',
+        subject: 'VEHICLE',
+        equipmentName: 'Oxygen cylinder',
+      }),
+    ).toBe('Required equipment not recorded as present: Oxygen cylinder');
+  });
+});
+
+describe('unresolvedSubmittedDocuments', () => {
+  const today = '2026-11-30';
+
+  it('lists every submitted type that is not covered by a verified, unexpired document', () => {
+    const docs = [
+      doc('PARTNER_GST', 'PENDING', null),
+      doc('PARTNER_INCORPORATION', 'VERIFIED', null),
+      doc('PARTNER_OWNER_ID', 'REJECTED', null),
+      doc('PARTNER_OWNER_ID', 'VERIFIED', null),
+    ];
+    expect(unresolvedSubmittedDocuments(docs, today)).toEqual(['PARTNER_GST']);
+    expect(unresolvedSubmittedDocuments([], today)).toEqual([]);
+  });
+});
+
+describe('stageOf', () => {
+  it('shows what a reviewer thinks in', () => {
+    expect(stageOf('PENDING', null, null)).toBe('SUBMITTED');
+    expect(stageOf('PENDING', new Date(), null)).toBe('UNDER_REVIEW');
+    expect(stageOf('DRAFT', null, 'Upload a clearer scan')).toBe('CORRECTIONS');
+    expect(stageOf('DRAFT', null, null)).toBe('DRAFT');
+    expect(stageOf('REJECTED', null, 'No')).toBe('REJECTED');
+    expect(stageOf('APPROVED', null, null)).toBe('APPROVED');
   });
 });

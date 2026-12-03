@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
@@ -21,9 +22,11 @@ import { isUnexpired } from './compliance-rules';
 import {
   ComplianceDocument,
   ComplianceDocumentFile,
+  DocumentReveal,
   DocumentType,
   type SubjectType,
 } from './fleet.entities';
+import { documentView } from './fleet.mappers';
 
 export interface NewDocument {
   documentType: string;
@@ -210,6 +213,17 @@ export class DocumentsService {
       .findOne({ where: { id: fileId, documentId, organizationId } });
     if (!file) throw new NotFoundException('File not found');
 
+    if ((await this.sensitiveTypeCodes()).has(document.documentTypeCode)) {
+      const revealed = await this.revealedDocumentIds([documentId], actorUserId);
+      if (!revealed.has(documentId)) {
+        // 423 Locked: a sensitive file needs an audited, unexpired reveal first.
+        throw new HttpException(
+          'Reveal this document (with a reason) before opening its file',
+          423,
+        );
+      }
+    }
+
     await this.audit.record({
       action: 'compliance_document.file_downloaded',
       entityType: 'compliance_document',
@@ -236,53 +250,163 @@ export class DocumentsService {
     }
     await this.compliance.assertNoConflictOfInterest(organizationId, actorUserId);
 
-    return this.dataSource.transaction(async (tx) => {
-      const repo = tx.getRepository(ComplianceDocument);
-      const document = await repo.findOne({
-        where: { id: documentId, organizationId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!document) throw new NotFoundException('Document not found');
-      if (document.verificationStatus !== 'PENDING') {
-        throw new ConflictException(`Document is already ${document.verificationStatus}`);
-      }
-      if (decision === 'VERIFY') {
-        const files = await tx
-          .getRepository(ComplianceDocumentFile)
-          .count({ where: { documentId } });
-        if (files === 0) {
-          throw new BadRequestException('Upload at least one evidence file before verification');
+    // A decision on a vehicle or partner document can change vehicle eligibility: track it.
+    const existing = await this.getDocument(organizationId, documentId);
+    const scope = this.compliance.eligibilityScopeOf({
+      type: existing.subjectType,
+      id: existing.subjectId,
+    });
+    return this.compliance.withEligibilityTracking(
+      organizationId,
+      scope,
+      actorUserId,
+      async (tx) => {
+        const repo = tx.getRepository(ComplianceDocument);
+        const document = await repo.findOne({
+          where: { id: documentId, organizationId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!document) throw new NotFoundException('Document not found');
+        if (document.verificationStatus !== 'PENDING') {
+          throw new ConflictException(`Document is already ${document.verificationStatus}`);
         }
-        if (!isUnexpired(document, this.compliance.today())) {
-          throw new ConflictException('An expired document cannot be verified');
+        if (decision === 'VERIFY') {
+          const files = await tx
+            .getRepository(ComplianceDocumentFile)
+            .count({ where: { documentId } });
+          if (files === 0) {
+            throw new BadRequestException('Upload at least one evidence file before verification');
+          }
+          if (!isUnexpired(document, this.compliance.today())) {
+            throw new ConflictException('An expired document cannot be verified');
+          }
         }
-      }
 
-      document.verificationStatus = decision === 'VERIFY' ? 'VERIFIED' : 'REJECTED';
-      document.verifiedByUserId = actorUserId;
-      document.verifiedAt = new Date();
-      document.rejectionReason = decision === 'REJECT' ? (reason?.trim() ?? null) : null;
-      await repo.save(document);
+        document.verificationStatus = decision === 'VERIFY' ? 'VERIFIED' : 'REJECTED';
+        document.verifiedByUserId = actorUserId;
+        document.verifiedAt = new Date();
+        document.rejectionReason = decision === 'REJECT' ? (reason?.trim() ?? null) : null;
+        await repo.save(document);
 
+        await this.audit.record(
+          {
+            action:
+              decision === 'VERIFY'
+                ? 'compliance_document.verified'
+                : 'compliance_document.rejected',
+            entityType: 'compliance_document',
+            entityId: document.id,
+            organizationId,
+            actorUserId,
+            reason: document.rejectionReason,
+            metadata: {
+              documentType: document.documentTypeCode,
+              subjectType: document.subjectType,
+              subjectId: document.subjectId,
+              actorRoles: await this.compliance.actorRoles(tx, actorUserId),
+              policyVersion: await this.compliance.latestPolicyVersion(tx),
+            },
+          },
+          tx,
+        );
+        return document;
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Masking and reveal (rule 8): sensitive numbers are masked in every response
+  // ---------------------------------------------------------------------------
+
+  /** Response views for documents: sensitive numbers are masked unless the caller holds a valid reveal. */
+  async present(
+    rows: { document: ComplianceDocument; files: ComplianceDocumentFile[] }[],
+    viewerUserId: string,
+  ) {
+    if (rows.length === 0) return [];
+    const sensitiveTypes = await this.sensitiveTypeCodes();
+    const sensitiveIds = rows
+      .filter((r) => sensitiveTypes.has(r.document.documentTypeCode))
+      .map((r) => r.document.id);
+    const revealed = await this.revealedDocumentIds(sensitiveIds, viewerUserId);
+    return rows.map((r) => {
+      const sensitive = sensitiveTypes.has(r.document.documentTypeCode);
+      const unmasked = sensitive && revealed.has(r.document.id);
+      return documentView(r.document, r.files, { sensitive, masked: sensitive && !unmasked });
+    });
+  }
+
+  async presentOne(document: ComplianceDocument, viewerUserId: string) {
+    const files = await this.dataSource
+      .getRepository(ComplianceDocumentFile)
+      .find({ where: { documentId: document.id }, order: { createdAt: 'ASC' } });
+    return (await this.present([{ document, files }], viewerUserId))[0];
+  }
+
+  private async sensitiveTypeCodes(): Promise<Set<string>> {
+    const types = await this.dataSource
+      .getRepository(DocumentType)
+      .find({ where: { isSensitive: true } });
+    return new Set(types.map((t) => t.code));
+  }
+
+  private async revealedDocumentIds(documentIds: string[], userId: string): Promise<Set<string>> {
+    if (documentIds.length === 0) return new Set();
+    const rows = await this.dataSource
+      .getRepository(DocumentReveal)
+      .createQueryBuilder('r')
+      .select('r.document_id', 'documentId')
+      .where('r.document_id IN (:...documentIds)', { documentIds })
+      .andWhere('r.user_id = :userId', { userId })
+      .andWhere('r.expires_at > now()')
+      .getRawMany<{ documentId: string }>();
+    return new Set(rows.map((r) => r.documentId));
+  }
+
+  /** Unmask a sensitive document for a short window. Reason required; audited; platform reviewers only. */
+  async reveal(
+    organizationId: string,
+    documentId: string,
+    reason: string,
+    actorUserId: string,
+  ): Promise<{ documentNumber: string; expiresAt: string }> {
+    if (!reason?.trim()) throw new BadRequestException('A reason is required to reveal a document');
+    await this.compliance.assertNoConflictOfInterest(organizationId, actorUserId);
+    const document = await this.getDocument(organizationId, documentId);
+    if (!(await this.sensitiveTypeCodes()).has(document.documentTypeCode)) {
+      throw new ConflictException('This document type is not sensitive: nothing to reveal');
+    }
+    const minutes = this.config.get('DOCUMENT_REVEAL_MINUTES', { infer: true });
+    const expiresAt = new Date(Date.now() + minutes * 60_000);
+    await this.dataSource.transaction(async (tx) => {
+      await tx.getRepository(DocumentReveal).save(
+        tx.getRepository(DocumentReveal).create({
+          documentId,
+          userId: actorUserId,
+          reason: reason.trim(),
+          expiresAt,
+        }),
+      );
       await this.audit.record(
         {
-          action:
-            decision === 'VERIFY' ? 'compliance_document.verified' : 'compliance_document.rejected',
+          action: 'compliance_document.revealed',
           entityType: 'compliance_document',
-          entityId: document.id,
+          entityId: documentId,
           organizationId,
           actorUserId,
-          reason: document.rejectionReason,
+          platformOverride: true,
+          reason: reason.trim(),
           metadata: {
             documentType: document.documentTypeCode,
             subjectType: document.subjectType,
-            subjectId: document.subjectId,
+            expiresAt: expiresAt.toISOString(),
+            actorRoles: await this.compliance.actorRoles(tx, actorUserId),
           },
         },
         tx,
       );
-      return document;
     });
+    return { documentNumber: document.documentNumber, expiresAt: expiresAt.toISOString() };
   }
 
   private async getDocument(
