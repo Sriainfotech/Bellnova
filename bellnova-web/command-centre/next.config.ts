@@ -29,8 +29,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // The shared design system ships TypeScript source from bellnova-web/packages/ui.
-  transpilePackages: ['@bellnova/ui'],
+  // The shared packages ship TypeScript source from bellnova-web/packages (design system, session transport).
+  transpilePackages: ['@bellnova/ui', '@bellnova/web-session'],
   turbopack: {
     // Lets the bundler read the shared package that sits next to this app.
     root: path.join(__dirname, '..'),

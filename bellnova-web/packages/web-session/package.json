@@ -1,0 +1,27 @@
+{
+  "name": "@bellnova/web-session",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Token transport for Bellnova web apps (ADR-002, ADR-012): the four /session routes as framework-neutral handlers, the in-memory access-token store with cross-tab renewal, and the sign-in state machine. No business logic.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

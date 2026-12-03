@@ -24,21 +24,21 @@ describe('login flow', () => {
     ).toEqual({ step: 'done' });
   });
 
-  it('has a second-factor step ready for OQ-007', () => {
+  it('goes to the second-factor step when the backend asks for one (ADR-004)', () => {
     const state = loginReducer(
       { step: 'code', phone: '+919999900001', resendAvailableAt: 0 },
       {
         type: 'verified',
         phone: '+919999900001',
-        outcome: { status: 'second_factor_required', challengeId: 'c1', methods: ['totp'] },
+        outcome: {
+          status: 'second_factor_required',
+          challengeId: 'c1',
+          enrolmentRequired: false,
+          enrolmentReason: null,
+        },
       },
     );
-    expect(state).toEqual({
-      step: 'second_factor',
-      phone: '+919999900001',
-      challengeId: 'c1',
-      methods: ['totp'],
-    });
+    expect(state).toEqual({ step: 'second_factor', phone: '+919999900001', challengeId: 'c1' });
   });
 
   it('lets the user go back to change the number', () => {

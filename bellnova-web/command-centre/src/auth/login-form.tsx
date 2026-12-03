@@ -38,6 +38,8 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
   const [flow, dispatch] = useReducer(loginReducer, initialLoginState);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
+  const [twoStepCode, setTwoStepCode] = useState('');
+  const [useBackup, setUseBackup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -84,6 +86,37 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
       const outcome = result.body as VerifyOutcome;
       dispatch({ type: 'verified', outcome, phone: flow.phone });
       if (outcome.status === 'authenticated') {
+        await onAuthenticated({
+          accessToken: outcome.accessToken,
+          expiresInSeconds: outcome.expiresInSeconds,
+        });
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Second step: authenticator code or a saved backup code (ADR-004). */
+  async function verifyTwoStep(event: FormEvent) {
+    event.preventDefault();
+    if (flow.step !== 'second_factor') return;
+    setError(null);
+    setBusy(true);
+    try {
+      const value = twoStepCode.trim();
+      const result = await postJson('/session/verify', {
+        step: 'mfa',
+        mfaChallengeId: flow.challengeId,
+        ...(useBackup ? { backupCode: value } : { code: value }),
+      });
+      if (result.status < 200 || result.status >= 300) {
+        throw new ApiError(result.status, result.body as never);
+      }
+      const outcome = result.body as VerifyOutcome;
+      if (outcome.status === 'authenticated') {
+        dispatch({ type: 'verified', outcome, phone: flow.phone });
         await onAuthenticated({
           accessToken: outcome.accessToken,
           expiresInSeconds: outcome.expiresInSeconds,
@@ -150,9 +183,41 @@ export function LoginForm({ onAuthenticated, notice }: Props) {
       ) : null}
 
       {flow.step === 'second_factor' ? (
+        <form onSubmit={verifyTwoStep} noValidate data-screen-id="AU-02">
+          <p>
+            Two-step verification for <strong>{flow.phone}</strong>.{' '}
+            {useBackup
+              ? 'Enter one of your saved backup codes.'
+              : 'Enter the 6-digit code from your authenticator app.'}
+          </p>
+          <TextField
+            label={useBackup ? 'Backup code' : 'Verification code'}
+            inputMode={useBackup ? 'text' : 'numeric'}
+            autoComplete="one-time-code"
+            value={twoStepCode}
+            onChange={(e) => setTwoStepCode(e.target.value)}
+            required
+          />
+          <Button type="submit" disabled={busy || twoStepCode.trim().length === 0}>
+            {busy ? 'Checking…' : 'Verify'}
+          </Button>{' '}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setUseBackup(!useBackup);
+              setTwoStepCode('');
+              setError(null);
+            }}
+          >
+            {useBackup ? 'Use the authenticator app' : 'Use a backup code'}
+          </Button>
+        </form>
+      ) : null}
+
+      {flow.step === 'enrol' ? (
         <Notice kind="info">
-          An extra verification step is required for your role. This step is not available yet (open
-          question OQ-007); please contact your administrator.
+          Your role needs two-step verification, and it is not set up yet. Set it up once in the
+          Admin &amp; Finance console (Set up two-step verification), then sign in here again.
         </Notice>
       ) : null}
     </AuthCard>

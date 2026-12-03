@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@bellnova/ui": "file:../packages/ui",
+    "@bellnova/web-session": "file:../packages/web-session",
     "next": "^16.4.6",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
