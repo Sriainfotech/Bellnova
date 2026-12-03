@@ -15,6 +15,8 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
 import { BillingModule } from './modules/billing/billing.module';
+import { IamModule } from './modules/iam/iam.module';
+import { MetaModule } from './modules/platform-meta/meta.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -61,6 +63,8 @@ import { StorageModule } from './storage/storage.module';
     RealtimeModule,
     NotificationsModule,
     IncidentsModule,
+    IamModule,
+    MetaModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

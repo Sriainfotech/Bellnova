@@ -1,6 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-export type SessionRevocationReason = 'LOGOUT' | 'USER_REVOKED' | 'REFRESH_TOKEN_REUSE';
+export type SessionRevocationReason =
+  'LOGOUT' | 'USER_REVOKED' | 'REFRESH_TOKEN_REUSE' | 'MFA_RESET';
 
 /**
  * A signed-in device. Refresh tokens are opaque random values stored only as

@@ -9,6 +9,8 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthenticationGuard } from './authentication.guard';
+import { MfaController } from './mfa/mfa.controller';
+import { MfaService } from './mfa/mfa.service';
 import { OtpChallenge } from './otp/otp-challenge.entity';
 import { DevelopmentOtpProvider, OTP_PROVIDER, type OtpProvider } from './otp/otp-provider';
 import { OtpService } from './otp/otp.service';
@@ -25,13 +27,14 @@ const DEV_PROVIDER_ENVIRONMENTS = [NodeEnvironment.Development, NodeEnvironment.
     UsersModule,
     AuditModule,
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, MfaController],
   providers: [
     AuthService,
     OtpService,
     SessionsService,
     TokenService,
     AuthenticationGuard,
+    MfaService,
     {
       provide: OTP_PROVIDER,
       inject: [ConfigService],
@@ -49,6 +52,6 @@ const DEV_PROVIDER_ENVIRONMENTS = [NodeEnvironment.Development, NodeEnvironment.
       },
     },
   ],
-  exports: [AuthenticationGuard, SessionsService, TokenService],
+  exports: [AuthenticationGuard, SessionsService, TokenService, MfaService],
 })
 export class AuthModule {}

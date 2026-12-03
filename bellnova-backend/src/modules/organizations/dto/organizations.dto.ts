@@ -68,10 +68,15 @@ export class UpdateMembershipDto {
   @IsIn(['ACTIVE', 'SUSPENDED', 'REVOKED'])
   status?: 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
 
-  @ApiPropertyOptional({ description: 'Required when suspending or revoking' })
-  @ValidateIf((o: UpdateMembershipDto) => o.status === 'SUSPENDED' || o.status === 'REVOKED')
+  @ApiPropertyOptional({ description: 'Required when changing roles, suspending or revoking' })
+  @ValidateIf(
+    (o: UpdateMembershipDto) =>
+      o.roles !== undefined || o.status === 'SUSPENDED' || o.status === 'REVOKED',
+  )
   @IsString()
-  @IsNotEmpty({ message: 'reason is required when suspending or revoking a membership' })
+  @IsNotEmpty({
+    message: 'reason is required when changing roles, suspending or revoking a membership',
+  })
   @MaxLength(500)
   reason?: string;
 }

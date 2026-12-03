@@ -329,7 +329,7 @@ describe('Identity, organisation isolation, RBAC and audit (e2e)', () => {
           `/api/v1/organizations/${hospitalA}/memberships/${me.body.memberships[0].membershipId}`,
         )
         .set(bearer(hospitalAdmin))
-        .send({ roles: ['HOSPITAL_ADMIN', 'HOSPITAL_DESK_AGENT'] })
+        .send({ roles: ['HOSPITAL_ADMIN', 'HOSPITAL_DESK_AGENT'], reason: 'Covering the desk' })
         .expect(403);
     });
 

@@ -39,6 +39,9 @@ const validProductionEnv = (): Record<string, string> => ({
   STORAGE_ACCESS_KEY_ID: 'AKIAEXAMPLEPRODKEY',
   STORAGE_SECRET_ACCESS_KEY: 'Qw7Er4Ty1Ui8Op5As2Df9Gh6Jk3Lz0Xc',
   STORAGE_SERVER_SIDE_ENCRYPTION: 'true',
+  MFA_ENFORCED: 'true',
+  MFA_ENCRYPTION_KEY: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
+  MAKER_CHECKER_ENABLED: 'true',
 });
 
 const problemsOf = (env: Record<string, string>): string[] => {
@@ -160,6 +163,22 @@ describe('validateEnvironment', () => {
           }),
         ).toEqual([]);
       }
+    });
+
+    it('requires MFA and maker-checker in production', () => {
+      const problems = problemsOf({
+        ...validProductionEnv(),
+        MFA_ENFORCED: 'false',
+        MAKER_CHECKER_ENABLED: 'false',
+      });
+      expect(problems).toContain('MFA_ENFORCED');
+      expect(problems).toContain('MAKER_CHECKER_ENABLED');
+    });
+
+    it('requires MFA_ENCRYPTION_KEY when MFA is enforced', () => {
+      const env: Record<string, string> = { ...validProductionEnv() };
+      delete env.MFA_ENCRYPTION_KEY;
+      expect(problemsOf(env)).toContain('MFA_ENCRYPTION_KEY');
     });
 
     it('rejects DEV_OTP_CODE in production', () => {

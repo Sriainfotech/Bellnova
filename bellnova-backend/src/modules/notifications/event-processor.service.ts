@@ -269,6 +269,25 @@ export class EventProcessorService implements OnApplicationBootstrap, OnApplicat
         event = 'PAYMENT_RECEIVED';
         variables.amount = formatRupees(Number(row.metadata.amountPaise ?? 0));
       }
+      if (row.action === 'membership.created' && typeof row.metadata.memberUserId === 'string') {
+        // Staff invite (P1-D6): tell the person they were added; no personal data in the text.
+        const [org] = await tx.query<{ name: string }[]>(
+          'SELECT o.name FROM organization_memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.id = $1',
+          [row.entity_id],
+        );
+        if (org) {
+          created.push(
+            ...(await this.notifications.create(tx, {
+              event: 'STAFF_INVITED',
+              recipientUserIds: [row.metadata.memberUserId],
+              variables: { organizationName: org.name },
+              bookingId: null,
+              sourceKey: `audit:${row.sequence}`,
+            })),
+          );
+        }
+        continue;
+      }
       const staffEvent = this.staffAlert(row);
       if (staffEvent) {
         created.push(

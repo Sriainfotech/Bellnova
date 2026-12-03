@@ -4,6 +4,7 @@ import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Authenticated, CurrentPrincipal } from '../access-control/access.decorators';
 import { AccessControlService } from '../access-control/access-control.service';
 import type { AuthPrincipal } from '../access-control/access.types';
+import { MfaService } from '../auth/mfa/mfa.service';
 import { MembershipsService } from '../organizations/memberships.service';
 import { UsersService } from '../users/users.service';
 
@@ -25,6 +26,15 @@ class MyMembership {
   @ApiProperty({ type: [String] }) roles!: string[];
 }
 
+class MyMfaStatus {
+  @ApiProperty({ description: 'True when my roles need a second factor and MFA is enforced' })
+  required!: boolean;
+  @ApiProperty() enrolled!: boolean;
+  @ApiProperty() backupCodesRemaining!: number;
+  @ApiProperty({ description: 'An administrator reset my two-step; I must enrol again' })
+  resetRequired!: boolean;
+}
+
 export class MeResponse {
   @ApiProperty() id!: string;
   @ApiProperty({ example: '+919876543210' }) phone!: string;
@@ -37,6 +47,7 @@ export class MeResponse {
     example: ['platform.bookings.read'],
   })
   platformPermissions!: string[];
+  @ApiProperty({ type: MyMfaStatus }) mfa!: MyMfaStatus;
 }
 
 @ApiTags('Account')
@@ -47,6 +58,7 @@ export class AccountController {
     private readonly users: UsersService,
     private readonly memberships: MembershipsService,
     private readonly accessControl: AccessControlService,
+    private readonly mfa: MfaService,
   ) {}
 
   @Get()
@@ -70,10 +82,11 @@ export class AccountController {
   }
 
   private async build(userId: string): Promise<MeResponse> {
-    const [user, memberships, platformPermissions] = await Promise.all([
+    const [user, memberships, platformPermissions, mfa] = await Promise.all([
       this.users.findById(userId),
       this.memberships.listForUser(userId),
       this.accessControl.getPlatformPermissions(userId),
+      this.mfa.status(userId),
     ]);
     if (!user) throw new Error('Authenticated user not found');
     return {
@@ -89,6 +102,7 @@ export class AccountController {
         roles: m.roles.map((r) => r.code).sort(),
       })),
       platformPermissions: [...platformPermissions].sort(),
+      mfa,
     };
   }
 }
