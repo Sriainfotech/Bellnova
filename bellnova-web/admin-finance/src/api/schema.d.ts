@@ -383,6 +383,23 @@ export interface paths {
         patch: operations["FleetController_updateVehicle_v1"];
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/vehicles/{vehicleId}/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eligibility API for one of the partner’s vehicles: status and reason codes only */
+        get: operations["FleetController_eligibility_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/vehicles/{vehicleId}/equipment": {
         parameters: {
             query?: never;
@@ -459,7 +476,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download an evidence file (authorised and audited) */
+        /** Download an evidence file (authorised and audited; sensitive types need a reveal) */
         get: operations["FleetController_downloadFile_v1"];
         put?: never;
         post?: never;
@@ -480,6 +497,23 @@ export interface paths {
         put?: never;
         /** Reviewer: verify or reject a document */
         post: operations["FleetController_decideDocument_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/compliance-documents/{documentId}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal a sensitive document (number and file) for a short window. Reason required. */
+        post: operations["FleetController_reveal_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -512,7 +546,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reviewer: approve, return, suspend or reinstate a resource */
+        /** Reviewer: approve, return, reject, suspend or reinstate a resource */
         post: operations["FleetController_review_v1"];
         delete?: never;
         options?: never;
@@ -667,6 +701,177 @@ export interface paths {
         put?: never;
         /** Run the expiry sweep now (it also runs on a schedule) */
         post: operations["ComplianceAdminController_sweep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard queue counts (each count only with its permission) */
+        get: operations["ComplianceConsoleController_summary_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fleet-partner organisations with compliance status */
+        get: operations["ComplianceConsoleController_listPartners_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/partners/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Partner detail: profile, documents, vehicles with eligibility, history */
+        get: operations["ComplianceConsoleController_partnerDetail_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/partners/{organizationId}/review-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark "review started" on a pending partner (a marker, not a status) */
+        post: operations["ComplianceConsoleController_reviewStart_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicles across partners with eligibility and document progress */
+        get: operations["ComplianceConsoleController_listVehicles_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/vehicles/{vehicleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicle detail: documents, equipment, crew, eligibility */
+        get: operations["ComplianceConsoleController_vehicleDetail_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/vehicles/{vehicleId}/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eligibility API: status and reason codes. Never says whether a vehicle is available. */
+        get: operations["ComplianceConsoleController_eligibility_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drivers and EMTs across partners with credential status */
+        get: operations["ComplianceConsoleController_listCrew_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/crew/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Crew member detail with credentials (sensitive numbers masked) */
+        get: operations["ComplianceConsoleController_crewDetail_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/policy/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published policy versions and whether there are unpublished changes */
+        get: operations["ComplianceConsoleController_policyVersions_v1"];
+        put?: never;
+        /** Publish the current requirements as the next version (reason required) */
+        post: operations["ComplianceConsoleController_publishPolicy_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2545,6 +2750,21 @@ export interface components {
             /** @example 2024 */
             manufactureYear?: number;
         };
+        EligibilityReason: {
+            /** @enum {string} */
+            code: "PARTNER_PROFILE_MISSING" | "PARTNER_ORGANISATION_SUSPENDED" | "PARTNER_NOT_APPROVED" | "VEHICLE_NOT_APPROVED" | "VEHICLE_BLOCKED" | "CREW_NOT_APPROVED" | "DOCUMENT_MISSING" | "DOCUMENT_PENDING_REVIEW" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRED" | "EQUIPMENT_MISSING";
+            /** @enum {string} */
+            subject: "PARTNER" | "VEHICLE" | "CREW";
+            documentTypeCode?: string;
+            equipmentItemId?: string;
+        };
+        EligibilityResponse: {
+            vehicleId: string;
+            /** @enum {string} */
+            status: "ELIGIBLE" | "PENDING_REVIEW" | "INELIGIBLE" | "BLOCKED";
+            reasons: components["schemas"]["EligibilityReason"][];
+            computedAt: string;
+        };
         UpdateVehicleDto: {
             registrationNumber?: string;
             serviceCategory?: string;
@@ -2581,6 +2801,15 @@ export interface components {
             /** @description Required when rejecting */
             reason?: string;
         };
+        RevealDocumentDto: {
+            /** @description Why the number is needed. Recorded in the audit log. */
+            reason: string;
+        };
+        RevealedDocumentResponse: {
+            /** @description The unmasked number, valid to display until expiresAt */
+            documentNumber: string;
+            expiresAt: string;
+        };
         SubmitForReviewDto: {
             /** @enum {string} */
             subjectType: "PARTNER" | "VEHICLE" | "CREW";
@@ -2593,8 +2822,8 @@ export interface components {
             /** @description PARTNER: the organisation ID; VEHICLE: vehicle ID; CREW: membership ID */
             subjectId: string;
             /** @enum {string} */
-            decision: "APPROVE" | "RETURN" | "SUSPEND" | "REINSTATE";
-            /** @description Required for RETURN, SUSPEND and REINSTATE */
+            decision: "APPROVE" | "RETURN" | "REJECT" | "SUSPEND" | "REINSTATE";
+            /** @description Required for RETURN, REJECT, SUSPEND and REINSTATE */
             reason?: string;
         };
         UpdateDocumentTypeDto: {
@@ -2613,6 +2842,241 @@ export interface components {
         };
         RequiredEquipmentDto: {
             equipmentItemIds: string[];
+        };
+        AdminSummaryResponse: {
+            /** @description Present only with platform.compliance.review */
+            orgsToReview?: number;
+            /** @description Present only with platform.compliance.review */
+            documentsPending?: number;
+            /** @description Present only with platform.compliance.review */
+            crewPending?: number;
+            /** @description Present only with platform.fleet.read */
+            expiringWithin30?: number;
+            /** @description Present only with platform.fleet.read */
+            ineligibleOrBlocked?: number;
+        };
+        PartnerListItem: {
+            organizationId: string;
+            name: string;
+            operatingCity: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            /**
+             * @description Status plus "review started" (UNDER_REVIEW) and "returned" (CORRECTIONS)
+             * @enum {string}
+             */
+            stage: "DRAFT" | "CORRECTIONS" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED" | "EXPIRED";
+            /** @enum {string} */
+            onboardingSource: "FLEET_PORTAL" | "ADMIN";
+            submittedAt: string | null;
+            vehicleCount: number;
+            crewCount: number;
+            documentsPending: number;
+        };
+        PartnerListPage: {
+            items: components["schemas"]["PartnerListItem"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        PartnerProfileSummary: {
+            legalName: string;
+            registeredAddress: string;
+            operatingCity: string;
+            statusReason: string | null;
+            reviewStartedAt: string | null;
+            reviewStartedByUserId: string | null;
+            /** @enum {string} */
+            onboardingSource: "FLEET_PORTAL" | "ADMIN";
+            updatedAt: string;
+        };
+        ReviewState: {
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            /** @description Decisions the server will accept now. APPROVE is listed only when nothing blocks it. */
+            allowedDecisions: ("APPROVE" | "RETURN" | "REJECT" | "SUSPEND" | "REINSTATE")[];
+            /** @description Why APPROVE is not offered */
+            approvalBlockers: string[];
+            /** @description The caller belongs to this organisation, so cannot review it */
+            conflictOfInterest: boolean;
+        };
+        EvidenceFile: {
+            id: string;
+            contentType: string;
+            sizeBytes: number;
+            sha256: string;
+            uploadedAt: string;
+        };
+        ConsoleDocument: {
+            id: string;
+            organizationId: string;
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            documentType: string;
+            /** @description Masked (••••1234) for sensitive types unless revealed */
+            documentNumber: string;
+            isSensitive: boolean;
+            isMasked: boolean;
+            issuingAuthority: string | null;
+            issueDate: string | null;
+            expiryDate: string | null;
+            /** @enum {string} */
+            verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
+            verifiedByUserId: string | null;
+            verifiedAt: string | null;
+            rejectionReason: string | null;
+            files: components["schemas"]["EvidenceFile"][];
+            createdAt: string;
+        };
+        PartnerVehicleSummary: {
+            vehicleId: string;
+            registrationNumber: string;
+            serviceCategory: string;
+            /** @enum {string} */
+            complianceStatus: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            /** @enum {string} */
+            eligibility: "ELIGIBLE" | "PENDING_REVIEW" | "INELIGIBLE" | "BLOCKED";
+        };
+        HistoryEntry: {
+            at: string;
+            action: string;
+            actorUserId: string | null;
+            reason: string | null;
+            from: string | null;
+            to: string | null;
+        };
+        PartnerDetailResponse: {
+            organizationId: string;
+            name: string;
+            /** @description Organisation status (ACTIVE or SUSPENDED), not compliance */
+            organizationStatus: string;
+            /** @enum {string} */
+            stage: "DRAFT" | "CORRECTIONS" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED" | "EXPIRED";
+            profile: components["schemas"]["PartnerProfileSummary"] | null;
+            review: components["schemas"]["ReviewState"] | null;
+            /** @description A reviewer may mark "review started" now */
+            canStartReview: boolean;
+            documents: components["schemas"]["ConsoleDocument"][];
+            vehicles: components["schemas"]["PartnerVehicleSummary"][];
+            history: components["schemas"]["HistoryEntry"][];
+        };
+        ReviewStartedResponse: {
+            reviewStartedAt: string;
+            reviewStartedByUserId: string;
+        };
+        VehicleListItem: {
+            vehicleId: string;
+            organizationId: string;
+            organizationName: string;
+            registrationNumber: string;
+            serviceCategory: string;
+            /** @enum {string} */
+            complianceStatus: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            /** @enum {string} */
+            eligibility: "ELIGIBLE" | "PENDING_REVIEW" | "INELIGIBLE" | "BLOCKED";
+            /** @description Required document types for vehicles */
+            documentsRequired: number;
+            /** @description Required types covered by a verified, unexpired document */
+            documentsVerified: number;
+            /** @description Documents of this vehicle waiting for a reviewer */
+            documentsPending: number;
+        };
+        VehicleListPage: {
+            items: components["schemas"]["VehicleListItem"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        VehicleSummary: {
+            vehicleId: string;
+            organizationId: string;
+            organizationName: string;
+            registrationNumber: string;
+            serviceCategory: string;
+            make: string | null;
+            model: string | null;
+            manufactureYear: number | null;
+            /** @enum {string} */
+            complianceStatus: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            statusReason: string | null;
+        };
+        EquipmentLine: {
+            equipmentItemId: string;
+            name: string;
+            isPresent: boolean;
+        };
+        CrewSummaryLine: {
+            membershipId: string;
+            displayName: string | null;
+            /** @enum {string} */
+            complianceStatus: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+        };
+        VehicleDetailResponse: {
+            vehicle: components["schemas"]["VehicleSummary"];
+            documents: components["schemas"]["ConsoleDocument"][];
+            /** @description Equipment required for the category */
+            equipment: components["schemas"]["EquipmentLine"][];
+            /** @description Crew of the partner (read-only) */
+            crew: components["schemas"]["CrewSummaryLine"][];
+            eligibility: components["schemas"]["EligibilityResponse"];
+            review: components["schemas"]["ReviewState"];
+            history: components["schemas"]["HistoryEntry"][];
+        };
+        CrewListItem: {
+            membershipId: string;
+            organizationId: string;
+            organizationName: string;
+            displayName: string | null;
+            /** @example +91******0001 */
+            phone: string;
+            /** @enum {string} */
+            complianceStatus: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+            credentialsVerified: number;
+            credentialsPending: number;
+            credentialsRejected: number;
+        };
+        CrewListPage: {
+            items: components["schemas"]["CrewListItem"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        CrewMemberSummary: {
+            membershipId: string;
+            organizationId: string;
+            organizationName: string;
+            displayName: string | null;
+            /** @example +91******0001 */
+            phone: string;
+            membershipStatus: string;
+            statusReason: string | null;
+        };
+        CrewDetailResponse: {
+            member: components["schemas"]["CrewMemberSummary"];
+            /** @description Credentials; sensitive numbers masked */
+            credentials: components["schemas"]["ConsoleDocument"][];
+            review: components["schemas"]["ReviewState"];
+            history: components["schemas"]["HistoryEntry"][];
+        };
+        PolicyVersionSummary: {
+            version: number;
+            publishedAt: string;
+            reason: string;
+            publishedByUserId: string | null;
+        };
+        PolicyVersionsResponse: {
+            current: components["schemas"]["PolicyVersionSummary"] | null;
+            /** @description The live requirements differ from the current version */
+            dirty: boolean;
+            versions: components["schemas"]["PolicyVersionSummary"][];
+        };
+        PublishPolicyDto: {
+            /** @description Why the requirements changed. Recorded with the version. */
+            reason: string;
+        };
+        PublishedPolicyResponse: {
+            version: number;
         };
         PlaceDto: {
             /** @example 17.385 */
@@ -4051,6 +4515,27 @@ export interface operations {
             };
         };
     };
+    FleetController_eligibility_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibilityResponse"];
+                };
+            };
+        };
+    };
     FleetController_recordEquipment_v1: {
         parameters: {
             query?: never;
@@ -4170,7 +4655,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description Sensitive document: reveal it (with a reason) first */
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4198,6 +4684,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FleetController_reveal_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevealDocumentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevealedDocumentResponse"];
+                };
             };
         };
     };
@@ -4419,6 +4930,247 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ComplianceConsoleController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSummaryResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_listPartners_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+                /** @description Organisation, vehicle registration or person name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerListPage"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_partnerDetail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerDetailResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_reviewStart_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStartedResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_listVehicles_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                eligibility?: "ELIGIBLE" | "PENDING_REVIEW" | "INELIGIBLE" | "BLOCKED";
+                /** @description Registration number or organisation name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleListPage"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_vehicleDetail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDetailResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_eligibility_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibilityResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_listCrew_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "DRAFT" | "PENDING" | "APPROVED" | "SUSPENDED" | "EXPIRED" | "REJECTED";
+                /** @description Organisation, vehicle registration or person name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewListPage"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_crewDetail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewDetailResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_policyVersions_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyVersionsResponse"];
+                };
+            };
+        };
+    };
+    ComplianceConsoleController_publishPolicy_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishPolicyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedPolicyResponse"];
+                };
             };
         };
     };
