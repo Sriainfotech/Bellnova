@@ -167,7 +167,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify the code and start a session */
+        /** Verify the code. Starts a session, or returns an MFA challenge for privileged roles when MFA is enforced */
         post: operations["AuthController_verifyOtp_v1"];
         delete?: never;
         options?: never;
@@ -238,6 +238,74 @@ export interface paths {
         post?: never;
         /** Sign out one of my devices */
         delete: operations["AuthController_revokeSession_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete sign-in with an authenticator code or a backup code (AU-02) */
+        post: operations["MfaController_verify_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/enrol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start authenticator set-up; returns the key once (AU-08, AU-05, AU-09) */
+        post: operations["MfaController_enrol_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the first code; returns 8 backup codes once and starts a session */
+        post: operations["MfaController_confirm_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/backup-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate my backup codes (S-01); old codes stop working */
+        post: operations["MfaController_regenerate_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2054,6 +2122,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/iam/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform staff with roles, two-step status and last activity (A-08) */
+        get: operations["IamController_listStaff_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/staff/{userId}/mfa-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset a person's two-step verification (reason required); ends their sessions */
+        post: operations["IamController_resetTwoStep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles and their permission codes (the permission matrix) */
+        get: operations["IamController_roles_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/roles/{roleCode}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace one role's permissions (reason required; SUPER_ADMIN is fixed) */
+        put: operations["IamController_replacePermissions_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Access and account-recovery requests */
+        get: operations["IamController_listAccessRequests_v1"];
+        put?: never;
+        /** Ask for access to a screen (from the 403 page, AU-12) */
+        post: operations["IamController_createAccessRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/access-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a request (reason required). Approving recovery resets two-step */
+        post: operations["IamController_decide_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Can't sign in": ask a Super Admin to reset two-step (AU-03) */
+        post: operations["IamController_recovery_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment tier and which providers are mock adapters */
+        get: operations["MetaController_environment_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2156,7 +2361,7 @@ export interface components {
             roles?: string[];
             /** @enum {string} */
             status?: "ACTIVE" | "SUSPENDED" | "REVOKED";
-            /** @description Required when suspending or revoking */
+            /** @description Required when changing roles, suspending or revoking */
             reason?: string;
         };
         RequestOtpDto: {
@@ -2185,6 +2390,28 @@ export interface components {
              */
             deviceName?: string;
         };
+        VerifyOtpResponse: {
+            accessToken?: string;
+            /** @example 900 */
+            accessTokenExpiresInSeconds?: number;
+            refreshToken?: string;
+            /** @example Bearer */
+            tokenType?: string;
+            /** @description True when a second factor is required before tokens are issued */
+            mfaRequired?: boolean;
+            /** @description Pass to /auth/mfa/verify, /auth/mfa/enrol or /auth/mfa/confirm */
+            mfaChallengeId?: string;
+            /** @description True when the person must set up an authenticator first */
+            enrolmentRequired?: boolean;
+            /**
+             * @description Why enrolment is needed (selects AU-08, AU-09 or AU-05)
+             * @enum {string|null}
+             */
+            enrolmentReason?: "FIRST_TIME" | "ADMIN_RESET" | "RECOVERY" | null;
+        };
+        RefreshTokenDto: {
+            refreshToken: string;
+        };
         TokenResponse: {
             accessToken: string;
             /** @example 900 */
@@ -2192,9 +2419,6 @@ export interface components {
             refreshToken: string;
             /** @example Bearer */
             tokenType: string;
-        };
-        RefreshTokenDto: {
-            refreshToken: string;
         };
         SessionResponse: {
             id: string;
@@ -2205,6 +2429,59 @@ export interface components {
             /** @description True for the session making this request */
             current: boolean;
         };
+        MfaVerifyDto: {
+            /** Format: uuid */
+            mfaChallengeId: string;
+            /**
+             * @description Authenticator code
+             * @example 123456
+             */
+            code?: string;
+            /**
+             * @description One of the saved backup codes
+             * @example K7Q2-M4XP
+             */
+            backupCode?: string;
+        };
+        MfaChallengeDto: {
+            /** Format: uuid */
+            mfaChallengeId: string;
+        };
+        MfaEnrolResponse: {
+            /** @description otpauth:// URI for a QR code; shown once */
+            otpauthUri: string;
+            /**
+             * @description Key for typing by hand
+             * @example JBSW Y3DP EHPK 3PXP
+             */
+            manualKey: string;
+        };
+        MfaConfirmDto: {
+            /** Format: uuid */
+            mfaChallengeId: string;
+            /** @example 123456 */
+            code: string;
+        };
+        MfaConfirmResponse: {
+            accessToken: string;
+            /** @example 900 */
+            accessTokenExpiresInSeconds: number;
+            refreshToken: string;
+            /** @example Bearer */
+            tokenType: string;
+            /** @description Single-use backup codes, shown once */
+            backupCodes: string[];
+        };
+        RegenerateBackupCodesDto: {
+            /**
+             * @description A current authenticator code
+             * @example 123456
+             */
+            code: string;
+        };
+        BackupCodesResponse: {
+            backupCodes: string[];
+        };
         MyMembership: {
             membershipId: string;
             organizationId: string;
@@ -2214,6 +2491,14 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED";
             roles: string[];
+        };
+        MyMfaStatus: {
+            /** @description True when my roles need a second factor and MFA is enforced */
+            required: boolean;
+            enrolled: boolean;
+            backupCodesRemaining: number;
+            /** @description An administrator reset my two-step; I must enrol again */
+            resetRequired: boolean;
         };
         MeResponse: {
             id: string;
@@ -2228,10 +2513,11 @@ export interface components {
              *     ]
              */
             platformPermissions: string[];
+            mfa: components["schemas"]["MyMfaStatus"];
         };
         UpdateProfileDto: {
             /** @example A. Kumar */
-            displayName: Record<string, never> | null;
+            displayName: string | null;
         };
         PartnerProfileDto: {
             /** @example Example Ambulance Services Pvt Ltd */
@@ -2786,6 +3072,7 @@ export interface components {
             expiresAt: string;
         };
         ReasonDto: {
+            /** @example Lost phone; identity confirmed by a call */
             reason: string;
         };
         BookingSummaryResponse: {
@@ -2934,7 +3221,7 @@ export interface components {
         };
         TemplateDto: {
             /** @enum {string} */
-            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT";
+            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
             /** @enum {string} */
             channel: "SMS" | "PUSH" | "IN_APP";
             /** @enum {string} */
@@ -3008,6 +3295,137 @@ export interface components {
         ResolveComplaintDto: {
             /** @description Shown to the complainant */
             resolution: string;
+        };
+        StaffMember: {
+            userId: string;
+            membershipId: string;
+            displayName: string | null;
+            /**
+             * @description Masked mobile number
+             * @example +91******0001
+             */
+            phone: string;
+            roles: string[];
+            /**
+             * @description INVITED = active membership that has never signed in
+             * @enum {string}
+             */
+            status: "INVITED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
+            twoStepEnrolled: boolean;
+            twoStepResetRequired: boolean;
+            lastActiveAt: string | null;
+            addedAt: string;
+        };
+        StaffPage: {
+            items: components["schemas"]["StaffMember"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        RoleInfo: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            scope: "PERSONAL" | "PLATFORM" | "HOSPITAL" | "FLEET_PARTNER";
+            isPrivileged: boolean;
+            /** @description SUPER_ADMIN cannot be edited */
+            editable: boolean;
+            permissions: string[];
+        };
+        PermissionInfo: {
+            code: string;
+            description: string;
+        };
+        RolesMatrix: {
+            roles: components["schemas"]["RoleInfo"][];
+            permissions: components["schemas"]["PermissionInfo"][];
+        };
+        ReplacePermissionsDto: {
+            /**
+             * @example [
+             *       "platform.finance.read"
+             *     ]
+             */
+            permissionCodes: string[];
+            /** @example Finance needs read access to compliance status (client email 03 Dec) */
+            reason: string;
+        };
+        CreateAccessRequestDto: {
+            /** @example F-04 */
+            screenId: string;
+            /** @example I approve refunds for the finance team */
+            reason?: string;
+        };
+        CreatedId: {
+            id: string;
+        };
+        AccessRequestItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "ACCESS" | "RECOVERY";
+            userId: string | null;
+            displayName: string | null;
+            /**
+             * @description Masked mobile number
+             * @example +91******0001
+             */
+            phone: string;
+            screenId: string | null;
+            reason: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            decidedAt: string | null;
+            decisionReason: string | null;
+            createdAt: string;
+        };
+        AccessRequestPage: {
+            items: components["schemas"]["AccessRequestItem"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        AccessRequestDecisionDto: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            /** @example Confirmed with the finance lead */
+            reason: string;
+            /** @description ACCESS only: roles to add to the person's platform membership when approving */
+            roleCodes?: string[];
+        };
+        RecoveryRequestDto: {
+            /** @example +919876543210 */
+            phone: string;
+            /** @example Lost the phone with my authenticator app */
+            reason: string;
+        };
+        AcceptedResponse: {
+            message: string;
+        };
+        AdapterModes: {
+            /** @enum {string} */
+            otp: "mock" | "live" | "not_configured";
+            /** @enum {string} */
+            sms: "mock" | "live" | "not_configured";
+            /** @enum {string} */
+            push: "mock" | "live" | "not_configured";
+            /** @enum {string} */
+            email: "mock" | "live" | "not_configured";
+            /** @enum {string} */
+            paymentGateway: "mock" | "live" | "not_configured";
+            /** @enum {string} */
+            bankPayouts: "mock" | "live" | "not_configured";
+        };
+        EnvironmentInfo: {
+            /**
+             * @description mock = automated tests, local = a developer machine
+             * @enum {string}
+             */
+            tier: "mock" | "local" | "staging" | "production";
+            adapters: components["schemas"]["AdapterModes"];
+            mfaEnforced: boolean;
+            makerCheckerEnabled: boolean;
+            /** @description Admin console idle sign-out (PLACEHOLDER pending OQ-023 #2) */
+            idleTimeoutMinutes: number;
         };
     };
     responses: never;
@@ -3133,7 +3551,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3152,7 +3572,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3171,7 +3593,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: unknown;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -3196,6 +3620,7 @@ export interface operations {
             header?: never;
             path: {
                 membershipId: string;
+                organizationId: unknown;
             };
             cookie?: never;
         };
@@ -3256,7 +3681,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenResponse"];
+                    "application/json": components["schemas"]["VerifyOtpResponse"];
                 };
             };
         };
@@ -3336,6 +3761,133 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    MfaController_verify_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaVerifyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Wrong code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Challenge expired or already used */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Five wrong codes: locked (AU-10) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaController_enrol_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaChallengeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaEnrolResponse"];
+                };
+            };
+            /** @description Challenge expired or already used */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaController_confirm_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaConfirmDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaConfirmResponse"];
+                };
+            };
+            /** @description Wrong code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaController_regenerate_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateBackupCodesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupCodesResponse"];
+                };
             };
         };
     };
@@ -5935,6 +6487,211 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    IamController_listStaff_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "ACTIVE" | "SUSPENDED" | "REVOKED" | "INVITED";
+                role?: string;
+                /** @description Name, or the last digits of the mobile number */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPage"];
+                };
+            };
+        };
+    };
+    IamController_resetTwoStep_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IamController_roles_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolesMatrix"];
+                };
+            };
+        };
+    };
+    IamController_replacePermissions_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roleCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePermissionsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleInfo"];
+                };
+            };
+        };
+    };
+    IamController_listAccessRequests_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                kind?: "ACCESS" | "RECOVERY";
+                status?: "PENDING" | "APPROVED" | "REJECTED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRequestPage"];
+                };
+            };
+        };
+    };
+    IamController_createAccessRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccessRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedId"];
+                };
+            };
+        };
+    };
+    IamController_decide_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessRequestDecisionDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IamController_recovery_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryRequestDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedResponse"];
+                };
+            };
+        };
+    };
+    MetaController_environment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentInfo"];
+                };
             };
         };
     };

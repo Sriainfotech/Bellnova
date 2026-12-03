@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles/bellnova.css"
+    "./styles.css": "./src/styles/bellnova.css",
+    "./admin-theme.css": "./src/styles/admin-theme.css"
   },
   "peerDependencies": {
     "react": "^19.0.0",
