@@ -52,7 +52,10 @@ export class CatalogueService {
       const type = await repo.findOne({ where: { code } });
       if (!type) throw new NotFoundException('Document type not found');
       const previous = { isRequired: type.isRequired, requiresExpiry: type.requiresExpiry };
-      Object.assign(type, change);
+      // Only the fields that were sent: request objects carry unset fields as "undefined", which must not
+      // overwrite the stored value or leak into the audit record.
+      if (change.isRequired !== undefined) type.isRequired = change.isRequired;
+      if (change.requiresExpiry !== undefined) type.requiresExpiry = change.requiresExpiry;
       await repo.save(type);
       await this.audit.record(
         {
@@ -128,7 +131,12 @@ export class CatalogueService {
           entityType: 'equipment_item',
           entityId: id,
           actorUserId,
-          metadata: { changedFields: Object.keys(change).sort() },
+          metadata: {
+            changedFields: Object.entries(change)
+              .filter(([, value]) => value !== undefined)
+              .map(([key]) => key)
+              .sort(),
+          },
         },
         tx,
       );

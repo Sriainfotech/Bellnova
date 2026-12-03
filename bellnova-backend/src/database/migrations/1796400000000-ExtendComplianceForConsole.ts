@@ -10,7 +10,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *  - compliance_policy_versions: immutable snapshots of the requirements.
  *  - document_reveals: audited, time-limited unmasking of sensitive documents.
  *  - Permission platform.documents.reveal for SUPER_ADMIN and COMPLIANCE_QUALITY.
- * No fare, tax, fee or time value is created here.
+ * No fare, tax, fee or time value is created here. down() returns REJECTED records to DRAFT and removes the
+ * documents of the new types, so the whole history can be reverted even with data in place.
  */
 export class ExtendComplianceForConsole1796400000000 implements MigrationInterface {
   name = 'ExtendComplianceForConsole1796400000000';
@@ -80,20 +81,22 @@ export class ExtendComplianceForConsole1796400000000 implements MigrationInterfa
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    // REJECTED cannot exist before this migration: those records go back to DRAFT (their reason stays in
+    // status_reason) so the partner can correct and submit again.
     for (const table of ['partner_profiles', 'vehicles', 'crew_compliance']) {
-      const rows = (await queryRunner.query(
-        `SELECT count(*)::text AS count FROM ${table} WHERE compliance_status = 'REJECTED'`,
-      )) as { count: string }[];
-      const count = rows[0].count;
-      if (Number(count) > 0) {
-        throw new Error(
-          `Cannot revert: ${table} has REJECTED rows. Return them to DRAFT first (they cannot exist before this migration).`,
-        );
-      }
+      await queryRunner.query(
+        `UPDATE ${table} SET compliance_status = 'DRAFT' WHERE compliance_status = 'REJECTED'`,
+      );
     }
     await queryRunner.query(`DELETE FROM permissions WHERE code = 'platform.documents.reveal'`);
     await queryRunner.query('DROP TABLE document_reveals');
     await queryRunner.query('DROP TABLE compliance_policy_versions');
+    // Evidence rows go first (no cascade); the stored objects stay in the bucket.
+    await queryRunner.query(`
+      DELETE FROM compliance_document_files WHERE document_id IN (
+        SELECT id FROM compliance_documents WHERE document_type_code IN (
+          'PARTNER_INCORPORATION','PARTNER_GST','PARTNER_BANK_PROOF','PARTNER_OWNER_ID',
+          'GOVERNMENT_ID','POLICE_VERIFICATION','BASIC_LIFE_SUPPORT'))`);
     await queryRunner.query(`
       DELETE FROM compliance_documents WHERE document_type_code IN (
         'PARTNER_INCORPORATION','PARTNER_GST','PARTNER_BANK_PROOF','PARTNER_OWNER_ID',

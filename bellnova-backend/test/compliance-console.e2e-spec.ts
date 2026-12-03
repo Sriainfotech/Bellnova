@@ -843,6 +843,25 @@ describe('Compliance console (e2e)', () => {
     });
   });
 
+  describe('audit', () => {
+    it('keeps a one-field catalogue change complete in the audit record and the chain intact', async () => {
+      // Only isRequired is sent: the unset field must neither overwrite the stored value nor break the hash chain.
+      await http()
+        .patch('/api/v1/compliance/document-types/VEHICLE_PHOTOGRAPH')
+        .set(auth(officer))
+        .send({ isRequired: photographWasRequired })
+        .expect(200);
+      const [row] = await db.query<{ metadata: Record<string, unknown> }[]>(
+        `SELECT metadata FROM audit_logs
+          WHERE action = 'catalogue.document_type.updated' AND entity_id = 'VEHICLE_PHOTOGRAPH'
+          ORDER BY sequence DESC LIMIT 1`,
+      );
+      expect(row.metadata).toHaveProperty('requiresExpiry');
+      const integrity = await get('/audit-logs/integrity', superAdmin).expect(200);
+      expect(integrity.body.valid).toBe(true);
+    });
+  });
+
   describe('policy versions (A-07)', () => {
     it('requires a reason to publish and refuses a publish with nothing changed', async () => {
       await post('/compliance/policy/versions', officer, {}).expect(400);

@@ -32,6 +32,15 @@ export interface HashableAuditRecord {
   metadata: AuditMetadata;
 }
 
+/**
+ * The metadata exactly as the database will store it (JSON). Hashing anything else, for example a value
+ * that is "undefined" in memory but absent in the stored JSON, would break the chain for good, because the
+ * audit table cannot be corrected afterwards.
+ */
+export function normaliseMetadata(metadata: AuditMetadata): AuditMetadata {
+  return JSON.parse(JSON.stringify(metadata)) as AuditMetadata;
+}
+
 /** SHA-256 over the previous hash and every audited field. */
 export function computeAuditHash(previousHash: string | null, record: HashableAuditRecord): string {
   const payload = stableStringify([

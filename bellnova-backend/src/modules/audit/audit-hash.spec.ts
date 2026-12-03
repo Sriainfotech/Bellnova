@@ -2,6 +2,7 @@ import {
   assertSafeMetadata,
   computeAuditHash,
   type HashableAuditRecord,
+  normaliseMetadata,
   stableStringify,
 } from './audit-hash';
 
@@ -67,5 +68,19 @@ describe('assertSafeMetadata', () => {
     expect(() =>
       assertSafeMetadata({ memberUserId: 'id', roles: ['FLEET_OWNER'], status: 'ACTIVE' }),
     ).not.toThrow();
+  });
+});
+
+describe('normaliseMetadata', () => {
+  it('hashes what the database stores: an undefined value never changes the hash', () => {
+    const inMemory = { status: 'ACTIVE', requiresExpiry: undefined } as unknown as Record<
+      string,
+      string
+    >;
+    const stored = JSON.parse(JSON.stringify(inMemory)) as Record<string, string>;
+    expect(computeAuditHash(null, record({ metadata: normaliseMetadata(inMemory) }))).toBe(
+      computeAuditHash(null, record({ metadata: stored })),
+    );
+    expect(normaliseMetadata(inMemory)).toEqual({ status: 'ACTIVE' });
   });
 });
