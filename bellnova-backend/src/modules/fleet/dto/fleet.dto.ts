@@ -172,15 +172,29 @@ export class DocumentDecisionDto {
 export class SubmitForReviewDto extends SubjectDto {}
 
 export class ReviewDecisionDto extends SubjectDto {
-  @ApiProperty({ enum: ['APPROVE', 'RETURN', 'SUSPEND', 'REINSTATE'] })
-  @IsIn(['APPROVE', 'RETURN', 'SUSPEND', 'REINSTATE'])
-  decision!: 'APPROVE' | 'RETURN' | 'SUSPEND' | 'REINSTATE';
+  @ApiProperty({ enum: ['APPROVE', 'RETURN', 'REJECT', 'SUSPEND', 'REINSTATE'] })
+  @IsIn(['APPROVE', 'RETURN', 'REJECT', 'SUSPEND', 'REINSTATE'])
+  decision!: 'APPROVE' | 'RETURN' | 'REJECT' | 'SUSPEND' | 'REINSTATE';
 
-  @ApiPropertyOptional({ description: 'Required for RETURN, SUSPEND and REINSTATE' })
+  @ApiPropertyOptional({ description: 'Required for RETURN, REJECT, SUSPEND and REINSTATE' })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+export class RevealDocumentDto {
+  @ApiProperty({ description: 'Why the number is needed. Recorded in the audit log.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class RevealedDocumentResponse {
+  @ApiProperty({ description: 'The unmasked number, valid to display until expiresAt' })
+  documentNumber!: string;
+  @ApiProperty() expiresAt!: string;
 }
 
 export class ExpiringQuery {
