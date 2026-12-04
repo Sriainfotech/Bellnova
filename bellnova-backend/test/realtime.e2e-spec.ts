@@ -8,8 +8,10 @@ import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { addDays, todayIn } from '../src/modules/fleet/compliance-rules';
 import { MembershipsService } from '../src/modules/organizations/memberships.service';
+import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { Organization } from '../src/modules/organizations/organization.entity';
 import { createTestApp } from './create-test-app';
+import { createContractValidator } from './support/openapi-contract';
 
 const DEV_CODE = process.env.DEV_OTP_CODE as string;
 const newPhone = (): string => `+9195${randomInt(10_000_000, 99_999_999)}`;
@@ -634,6 +636,242 @@ describe('Notifications and real-time (e2e)', () => {
       expect(reminders[0].body).toMatch(
         /Insurance for vehicle TS\d{2}RT\d{4} expires on .* \(7 days\)/,
       );
+    });
+
+    it('reminds at every configured lead time, and only at those', async () => {
+      const setExpiry = (days: number) =>
+        db.query(
+          `UPDATE compliance_documents SET expiry_date = $2 WHERE subject_id = $1 AND document_type_code = 'VEHICLE_INSURANCE'`,
+          [vehicleId, addDays(today(), days)],
+        );
+      const insuranceReminders = async () =>
+        (await inbox(fleetOwner)).items.filter(
+          (n) => n.event === 'DOCUMENT_EXPIRING' && /^Insurance for vehicle/.test(n.body),
+        );
+      const run = () =>
+        http()
+          .post('/api/v1/admin/notifications/process')
+          .set(auth(superAdmin))
+          .send({ includeReminders: true })
+          .expect(200);
+
+      const before = (await insuranceReminders()).length; // the 7-day reminder from the test above
+      await setExpiry(15); // not a lead time (the lead times are 30, 7 and 1)
+      await run();
+      expect(await insuranceReminders()).toHaveLength(before);
+
+      await setExpiry(30);
+      await run();
+      await run();
+      let now = await insuranceReminders();
+      expect(now).toHaveLength(before + 1);
+      expect(now[0].body).toMatch(/\(30 days\)/);
+
+      await setExpiry(1);
+      await run();
+      await run();
+      now = await insuranceReminders();
+      expect(now).toHaveLength(before + 2);
+      expect(now[0].body).toMatch(/\(1 days\)/);
+    });
+
+    describe('template editor: email and test-send (E3.26 to E3.30)', () => {
+      const path = '/api/v1/admin/notification-templates';
+      interface Template {
+        id: string;
+        channel: string;
+        version: number;
+        status: string;
+      }
+      interface TestSend {
+        notificationId: string;
+        channel: string;
+        rendered: { title: string | null; body: string };
+        status: string;
+        adapterMode: 'mock' | 'live' | 'not_configured';
+        note: string | null;
+      }
+      const create = async (body: Record<string, unknown>) =>
+        (await http().post(path).set(auth(superAdmin)).send(body).expect(201)).body as Template;
+      const testSend = (id: string, who: Tokens = superAdmin) =>
+        http().post(`${path}/${id}/test`).set(auth(who));
+      const contract = () => createContractValidator(app);
+
+      it('creates and activates an EMAIL template, which needs a subject', async () => {
+        const draft = {
+          event: 'DOCUMENT_EXPIRING',
+          channel: 'EMAIL',
+          language: 'en',
+          title: 'Document expiring: {{documentType}}',
+          body: '{{documentType}} for {{subjectLabel}} expires on {{expiryDate}}.',
+        };
+        await http()
+          .post(path)
+          .set(auth(superAdmin))
+          .send({ ...draft, title: undefined })
+          .expect(400);
+        const created = await http().post(path).set(auth(superAdmin)).send(draft).expect(201);
+        contract().assertResponse('post', path, 201, created.body);
+        expect(created.body).toMatchObject({ channel: 'EMAIL', status: 'DRAFT' });
+        const activated = await http()
+          .post(`${path}/${(created.body as Template).id}/activate`)
+          .set(auth(superAdmin))
+          .expect(200);
+        expect(activated.body.status).toBe('ACTIVE');
+        const list = await http().get(path).set(auth(superAdmin)).expect(200);
+        contract().assertResponse('get', path, 200, list.body);
+        expect(
+          (list.body as Template[]).filter((t) => t.channel === 'EMAIL' && t.status === 'ACTIVE'),
+        ).toHaveLength(1);
+      });
+
+      it('test-sends through each channel adapter, labelled as a mock, and records it as a test', async () => {
+        const drafts = [
+          {
+            channel: 'IN_APP',
+            title: 'Test {{reference}}',
+            body: 'In-app test for {{reference}}.',
+          },
+          { channel: 'PUSH', title: 'Test {{reference}}', body: 'Push test for {{reference}}.' },
+          { channel: 'SMS', body: 'SMS test for {{reference}}.' },
+          { channel: 'EMAIL', title: 'Test {{reference}}', body: 'Email test for {{reference}}.' },
+        ];
+        for (const draft of drafts) {
+          const template = await create({
+            event: 'BOOKING_CONFIRMED',
+            language: 'en',
+            ...draft,
+          });
+          const res = await testSend(template.id).expect(200);
+          contract().assertResponse('post', `${path}/{id}/test`, 200, res.body);
+          const result = res.body as TestSend;
+          // The template is filled in with sample data, never with a real person's details.
+          expect(result.rendered.body).toContain('BN-SAMPLE-0001');
+          expect(result.rendered.body).not.toContain('{{');
+          expect(result.channel).toBe(draft.channel);
+
+          const [row] = (
+            await http()
+              .get(`/api/v1/admin/notifications?channel=${draft.channel}&limit=20`)
+              .set(auth(superAdmin))
+              .expect(200)
+          ).body.filter((n: { id: string }) => n.id === result.notificationId) as {
+            isTest: boolean;
+            channel: string;
+            status: string;
+            provider: string | null;
+          }[];
+          expect(row).toMatchObject({
+            isTest: true,
+            channel: draft.channel,
+            status: result.status,
+          });
+          if (draft.channel === 'IN_APP') {
+            expect(result).toMatchObject({ adapterMode: 'live', status: 'SENT' });
+          } else if (draft.channel === 'PUSH') {
+            // The development push adapter needs a registered device; the super admin has none.
+            expect(result.adapterMode).toBe('mock');
+            expect(result.status).toBe('SKIPPED');
+            expect(result.note).toMatch(/device/i);
+          } else {
+            expect(result).toMatchObject({ adapterMode: 'mock', status: 'SENT', note: null });
+            expect(row.provider).toBe('dev-outbox');
+          }
+        }
+        // Test messages are marked, ordinary ones are not.
+        const all = (
+          await http()
+            .get('/api/v1/admin/notifications?limit=500')
+            .set(auth(superAdmin))
+            .expect(200)
+        ).body as { isTest: boolean; bookingId: string | null }[];
+        contract().assertResponse('get', '/api/v1/admin/notifications', 200, all);
+        expect(all.some((n) => n.isTest)).toBe(true);
+        expect(all.some((n) => !n.isTest)).toBe(true);
+        expect(all.filter((n) => n.isTest).every((n) => n.bookingId === null)).toBe(true);
+      });
+
+      it('sends a test to the caller only, and writes an audit row without the message text', async () => {
+        const template = await create({
+          event: 'BOOKING_CONFIRMED',
+          channel: 'IN_APP',
+          language: 'en',
+          title: 'Mine only',
+          body: 'Only the caller sees {{reference}}.',
+        });
+        const other = await inbox(fleetOwner);
+        const mine = await inbox(superAdmin);
+        const result = (await testSend(template.id).expect(200)).body as TestSend;
+        expect((await inbox(superAdmin)).items.map((n) => n.id)).toContain(result.notificationId);
+        expect((await inbox(fleetOwner)).items).toHaveLength(other.items.length);
+        expect((await inbox(superAdmin)).items.length).toBe(mine.items.length + 1);
+        const [audit] = await db.query<{ reason: string; metadata: Record<string, unknown> }[]>(
+          `SELECT reason, metadata FROM audit_logs
+            WHERE action = 'notification_template.test_sent' AND entity_id = $1
+            ORDER BY sequence DESC LIMIT 1`,
+          [template.id],
+        );
+        expect(audit.reason).toEqual(expect.any(String));
+        expect(audit.metadata).toMatchObject({ channel: 'IN_APP', event: 'BOOKING_CONFIRMED' });
+        expect(JSON.stringify(audit.metadata)).not.toContain('Only the caller');
+      });
+
+      it('says there is no provider when a channel has none configured', async () => {
+        const template = await create({
+          event: 'BOOKING_CONFIRMED',
+          channel: 'SMS',
+          language: 'en',
+          body: 'No provider for {{reference}}.',
+        });
+        const notifications = app.get<NotificationsService, { sms: unknown }>(NotificationsService);
+        const previous = notifications.sms;
+        notifications.sms = undefined;
+        try {
+          const res = await testSend(template.id).expect(200);
+          expect(res.body).toMatchObject({
+            adapterMode: 'not_configured',
+            status: 'SKIPPED',
+            note: expect.stringMatching(/No SMS provider/),
+          });
+          contract().assertResponse('post', `${path}/{id}/test`, 200, res.body);
+        } finally {
+          notifications.sms = previous;
+        }
+      });
+
+      it('answers 404 for an unknown template and 400 for a malformed id', async () => {
+        await testSend(randomUUID()).expect(404);
+        await testSend('not-a-uuid').expect(400);
+      });
+
+      it('is for people with the notifications permission only (E3.26 to E3.30)', async () => {
+        const template = await create({
+          event: 'BOOKING_CONFIRMED',
+          channel: 'IN_APP',
+          language: 'en',
+          title: 'Matrix',
+          body: 'Matrix {{reference}}.',
+        });
+        const draft = {
+          event: 'BOOKING_CONFIRMED',
+          channel: 'IN_APP',
+          language: 'en',
+          title: 'x',
+          body: 'x {{reference}}',
+        };
+        for (const who of [patient, dispatcher, fleetOwner]) {
+          await http().get(path).set(auth(who)).expect(403);
+          await http().post(path).set(auth(who)).send(draft).expect(403);
+          await http().post(`${path}/${template.id}/activate`).set(auth(who)).expect(403);
+          await testSend(template.id, who).expect(403);
+          await http().get('/api/v1/admin/notifications').set(auth(who)).expect(403);
+        }
+        await http().get(path).expect(401);
+        await http().post(path).send(draft).expect(401);
+        await http().post(`${path}/${template.id}/activate`).expect(401);
+        await http().post(`${path}/${template.id}/test`).expect(401);
+        await http().get('/api/v1/admin/notifications').expect(401);
+      });
     });
 
     it('keeps the audit hash chain intact', async () => {
