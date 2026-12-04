@@ -11,6 +11,7 @@ import { EXPIRY_SWEEP_JOB } from '../src/modules/fleet/expiry.service';
 import { MembershipsService } from '../src/modules/organizations/memberships.service';
 import { Organization } from '../src/modules/organizations/organization.entity';
 import { createTestApp } from './create-test-app';
+import { createContractValidator } from './support/openapi-contract';
 
 const DEV_CODE = process.env.DEV_OTP_CODE as string;
 const newPhone = (): string => `+9198${randomInt(10_000_000, 99_999_999)}`;
@@ -792,6 +793,68 @@ describe('Fleet partners, vehicles, crew and compliance (e2e)', () => {
       expect(failed).toEqual({ outcome: 'FAILED', summary: { error: 'disk full' } });
       const next = await sweepNow().expect(200);
       expect(next.body).toMatchObject({ skipped: false, run: { outcome: 'COMPLETED' } });
+    });
+
+    it('lists a renewal submitted while the current document is still valid, until it is decided (E3.04)', async () => {
+      interface Renewal {
+        documentId: string;
+        organizationId: string;
+        organizationName: string;
+        subjectType: string;
+        subjectId: string;
+        documentType: string;
+        currentExpiry: string;
+        renewalExpiry: string | null;
+        submittedAt: string;
+      }
+      const renewals = (who: Tokens = officer) =>
+        http().get('/api/v1/compliance/renewals').set(auth(who));
+
+      const [current] = await dataSource.query<{ expiry: string }[]>(
+        `SELECT to_char(max(expiry_date), 'YYYY-MM-DD') AS expiry FROM compliance_documents
+          WHERE subject_id = $1 AND document_type_code = 'VEHICLE_INSURANCE'
+            AND verification_status = 'VERIFIED' AND expiry_date >= current_date`,
+        [vehicleId],
+      );
+      expect(current.expiry).toBeTruthy();
+
+      const renewalExpiry = addDays(today(), 400);
+      const submitted = (
+        await addDocument(ownerA, fleetA, {
+          subjectType: 'VEHICLE',
+          subjectId: vehicleId,
+          documentType: 'VEHICLE_INSURANCE',
+          documentNumber: 'VEHICLE-INSURANCE-E2E-RENEWAL',
+          expiryDate: renewalExpiry,
+        })
+      ).body.id as string;
+
+      const res = await renewals().expect(200);
+      createContractValidator(app).assertResponse(
+        'get',
+        '/api/v1/compliance/renewals',
+        200,
+        res.body,
+      );
+      const mine = (res.body as Renewal[]).find((r) => r.documentId === submitted);
+      expect(mine).toMatchObject({
+        organizationId: fleetA,
+        subjectType: 'VEHICLE',
+        subjectId: vehicleId,
+        documentType: 'VEHICLE_INSURANCE',
+        currentExpiry: current.expiry,
+        renewalExpiry,
+      });
+      expect(mine?.organizationName).toEqual(expect.any(String));
+      // The renewal's number is not part of the list (sensitive values stay behind the reveal).
+      expect(JSON.stringify(res.body)).not.toContain('E2E-RENEWAL');
+
+      await http().get('/api/v1/compliance/renewals').set(auth(ownerA)).expect(403);
+      await http().get('/api/v1/compliance/renewals').expect(401);
+
+      await decideDoc(submitted, 'REJECT', 'E2E: not the right policy').expect(200);
+      const after = (await renewals().expect(200)).body as Renewal[];
+      expect(after.some((r) => r.documentId === submitted)).toBe(false);
     });
 
     it('restores the vehicle for the tests that follow', async () => {
