@@ -30,6 +30,7 @@ import {
   splitRevenue,
   type TariffComponents,
 } from './fare-calculator';
+import { cancellationTaxable, type CancellationRule } from './finance-rules';
 import { TariffsService } from './tariffs.service';
 
 interface BookingFacts {
@@ -368,6 +369,113 @@ export class BillingService implements OnModuleInit {
     });
   }
 
+  /**
+   * Cancellation charge (P4-D9, E4.19): a signed-off rule, applied to a cancelled booking that has no
+   * invoice yet. Makes a one-line MANUAL quote and invoices it in the same transaction. The caller has
+   * already read the rule; with no rule there is no charge and this is never reached.
+   */
+  async chargeCancellation(
+    bookingId: string,
+    rule: CancellationRule,
+    reason: string,
+    actorUserId: string,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (tx) => {
+      const booking = await this.facts(tx, bookingId);
+      if (booking.status !== 'CANCELLED') {
+        throw new ConflictException('Only a cancelled booking can carry a cancellation charge');
+      }
+      const financials = await this.lockFinancials(tx, bookingId);
+      if (financials.billingStatus === 'INVOICED') {
+        throw new ConflictException('This booking already has an invoice');
+      }
+      if (financials.billingStatus === 'AWAITING_INVOICE') {
+        throw new ConflictException('This booking already has a quote waiting to be invoiced');
+      }
+      const [estimate] = await tx.query<{ total_paise: string }[]>(
+        `SELECT total_paise::text FROM fare_quotes
+          WHERE booking_id = $1 AND kind = 'ESTIMATE' ORDER BY version DESC LIMIT 1`,
+        [bookingId],
+      );
+      if (rule.percentOfEstimateBp > 0 && !estimate) {
+        throw new ConflictException(
+          'The cancellation rule uses the estimate, and this booking has none',
+        );
+      }
+      const taxable = cancellationTaxable(rule, estimate ? Number(estimate.total_paise) : 0);
+      if (taxable <= 0) {
+        throw new ConflictException('The cancellation rule gives no charge for this booking');
+      }
+      const fare = calculateFare(
+        { ...ZERO_TARIFF, baseFarePaise: taxable, taxPercent: rule.taxPercent },
+        {
+          distanceKm: 0,
+          waitingMinutes: 0,
+          tripStart: new Date(),
+          timeZone: this.timeZone,
+          adjustments: [],
+        },
+      );
+      fare.lines[0] = { ...fare.lines[0], description: 'Cancellation charge' };
+      await this.insertQuote(
+        tx,
+        bookingId,
+        'MANUAL',
+        null,
+        fare,
+        { taxPercent: rule.taxPercent, cancellationRule: { ...rule } },
+        actorUserId,
+        reason,
+      );
+      financials.billingStatus = 'AWAITING_INVOICE';
+      financials.needsReview = false;
+      financials.reviewReason = null;
+      await tx.getRepository(BookingFinancials).save(financials);
+      await this.issueInvoiceIn(tx, bookingId, actorUserId);
+      await this.audit.record(
+        {
+          action: 'billing.cancellation_charge',
+          entityType: 'booking',
+          entityId: bookingId,
+          organizationId: booking.hospital_organization_id,
+          actorUserId,
+          reason,
+          metadata: { totalPaise: fare.totalPaise, taxPaise: fare.taxPaise },
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * What a plan would charge for a distance and waiting time (E4.10). Works for a draft, so finance can
+   * check numbers before sign-off. Same calculator as real quotes: no second set of rules.
+   */
+  async previewTariff(
+    planId: string,
+    input: { distanceKm: number; waitingMinutes: number; night: boolean },
+  ): Promise<FareResult> {
+    const plan = await this.tariffs.get(planId);
+    const components = toComponents(plan);
+    // Pick a trip start that falls inside, or outside, the plan's night window (UTC clock, so the hour is literal).
+    const candidates = input.night
+      ? [plan.nightStart ?? '23:00']
+      : ['12:00', '06:00', '18:00', '03:00', '09:00', '15:00'];
+    let fare: FareResult | null = null;
+    for (const hhmm of candidates) {
+      const attempt = calculateFare(components, {
+        distanceKm: input.distanceKm,
+        waitingMinutes: input.waitingMinutes,
+        tripStart: new Date(`2027-01-01T${hhmm}:00Z`),
+        timeZone: 'UTC',
+        adjustments: [],
+      });
+      fare = attempt;
+      if (attempt.isNight === input.night) break;
+    }
+    return fare as FareResult;
+  }
+
   // ---------------------------------------------------------------------------
   // Adjustments
   // ---------------------------------------------------------------------------
@@ -531,97 +639,124 @@ export class BillingService implements OnModuleInit {
    * `actorUserId` null = automatic issue at completion.
    */
   async issueInvoice(bookingId: string, actorUserId: string | null): Promise<Invoice> {
-    return this.dataSource.transaction(async (tx) => {
-      const financials = await this.lockFinancials(tx, bookingId);
-      if (financials.billingStatus !== 'AWAITING_INVOICE') {
-        throw new ConflictException(
-          `Cannot invoice while billing status is ${financials.billingStatus}`,
-        );
-      }
-      const pending = await tx
-        .getRepository(FareAdjustment)
-        .count({ where: { bookingId, status: 'PROPOSED' } });
-      if (pending > 0)
-        throw new ConflictException('An additional charge is awaiting requester approval');
-      const quote = await tx.getRepository(FareQuote).findOneOrFail({
-        where: { bookingId, kind: In(['FINAL', 'MANUAL']) },
-        order: { version: 'DESC' },
-      });
-      const booking = await this.facts(tx, bookingId);
-      if (!booking.assigned_organization_id) throw new ConflictException('No partner assigned');
-      const agreement = await this.tariffs.activeAgreement(tx, booking.assigned_organization_id);
-      if (!agreement) throw new ConflictException('The partner has no active agreement');
+    return this.dataSource.transaction((tx) => this.issueInvoiceIn(tx, bookingId, actorUserId));
+  }
 
-      const number = await this.nextInvoiceNumber(tx, new Date());
-      const repo = tx.getRepository(Invoice);
-      const invoice = await repo.save(
-        repo.create({
-          number,
-          bookingId,
-          quoteId: quote.id,
-          payerType: booking.channel,
-          hospitalOrganizationId: booking.hospital_organization_id,
-          partnerOrganizationId: booking.assigned_organization_id,
-          taxablePaise: quote.taxablePaise,
-          taxPaise: quote.taxPaise,
-          passThroughPaise: quote.passThroughPaise,
-          totalPaise: quote.totalPaise,
-          issuedByUserId: actorUserId,
-        }),
+  /** Same as issueInvoice, inside the caller's transaction (capture and cancellation charge use it). */
+  async issueInvoiceIn(
+    tx: EntityManager,
+    bookingId: string,
+    actorUserId: string | null,
+  ): Promise<Invoice> {
+    const financials = await this.lockFinancials(tx, bookingId);
+    if (financials.billingStatus !== 'AWAITING_INVOICE') {
+      throw new ConflictException(
+        `Cannot invoice while billing status is ${financials.billingStatus}`,
       );
-
-      const split = splitRevenue(quote, agreement);
-      if (
-        split.platformRevenuePaise + split.partnerPayablePaise + split.taxPayablePaise !==
-        quote.totalPaise
-      ) {
-        throw new Error('Ledger posting does not balance'); // invariant; never expected
-      }
-      const post = (
-        account: LedgerEntry['account'],
-        amountPaise: number,
-        organizationId: string | null,
-      ) => ({
-        bookingId,
-        invoiceId: invoice.id,
-        organizationId,
-        account,
-        amountPaise,
-        entryType: 'INVOICE',
-      });
-      await tx
-        .getRepository(LedgerEntry)
-        .insert([
-          post('CUSTOMER_RECEIVABLE', quote.totalPaise, booking.hospital_organization_id),
-          post('TAX_PAYABLE', split.taxPayablePaise, null),
-          post('PLATFORM_REVENUE', split.platformRevenuePaise, null),
-          post('PARTNER_PAYABLE', split.partnerPayablePaise, booking.assigned_organization_id),
-        ]);
-
-      financials.billingStatus = 'INVOICED';
-      financials.paymentStatus = booking.channel === 'HOSPITAL' ? 'ON_CREDIT' : 'UNPAID';
-      financials.needsReview = false;
-      financials.reviewReason = null;
-      await tx.getRepository(BookingFinancials).save(financials);
-      await this.audit.record(
-        {
-          action: 'invoice.issued',
-          entityType: 'invoice',
-          entityId: invoice.id,
-          organizationId: booking.hospital_organization_id,
-          actorUserId,
-          metadata: {
-            invoiceNumber: number,
-            bookingId,
-            totalPaise: quote.totalPaise,
-            platformFeePaise: split.platformFeePaise,
-            partnerPayablePaise: split.partnerPayablePaise,
-          },
-        },
-        tx,
-      );
-      return invoice;
+    }
+    const pending = await tx
+      .getRepository(FareAdjustment)
+      .count({ where: { bookingId, status: 'PROPOSED' } });
+    if (pending > 0)
+      throw new ConflictException('An additional charge is awaiting requester approval');
+    const quote = await tx.getRepository(FareQuote).findOneOrFail({
+      where: { bookingId, kind: In(['FINAL', 'MANUAL']) },
+      order: { version: 'DESC' },
     });
+    const booking = await this.facts(tx, bookingId);
+    // A cancellation charge before any ambulance was assigned has no partner: all of it is platform revenue (P4-D9).
+    const platformOnly =
+      !booking.assigned_organization_id &&
+      quote.kind === 'MANUAL' &&
+      booking.status === 'CANCELLED';
+    if (!booking.assigned_organization_id && !platformOnly) {
+      throw new ConflictException('No partner assigned');
+    }
+    const agreement = booking.assigned_organization_id
+      ? await this.tariffs.activeAgreement(tx, booking.assigned_organization_id)
+      : null;
+    if (booking.assigned_organization_id && !agreement) {
+      throw new ConflictException('The partner has no active agreement');
+    }
+
+    const number = await this.nextInvoiceNumber(tx, new Date());
+    const repo = tx.getRepository(Invoice);
+    const invoice = await repo.save(
+      repo.create({
+        number,
+        bookingId,
+        quoteId: quote.id,
+        payerType: booking.channel,
+        hospitalOrganizationId: booking.hospital_organization_id,
+        partnerOrganizationId: booking.assigned_organization_id,
+        taxablePaise: quote.taxablePaise,
+        taxPaise: quote.taxPaise,
+        passThroughPaise: quote.passThroughPaise,
+        totalPaise: quote.totalPaise,
+        issuedByUserId: actorUserId,
+      }),
+    );
+
+    const split = agreement
+      ? splitRevenue(quote, agreement)
+      : {
+          platformFeePaise: quote.taxablePaise,
+          partnerPayablePaise: 0,
+          taxPayablePaise: quote.taxPaise,
+          platformRevenuePaise: quote.taxablePaise + quote.roundingPaise,
+        };
+    if (
+      split.platformRevenuePaise + split.partnerPayablePaise + split.taxPayablePaise !==
+      quote.totalPaise
+    ) {
+      throw new Error('Ledger posting does not balance'); // invariant; never expected
+    }
+    const post = (
+      account: LedgerEntry['account'],
+      amountPaise: number,
+      organizationId: string | null,
+    ) => ({
+      bookingId,
+      invoiceId: invoice.id,
+      organizationId,
+      account,
+      amountPaise,
+      entryType: 'INVOICE',
+    });
+    await tx
+      .getRepository(LedgerEntry)
+      .insert([
+        post('CUSTOMER_RECEIVABLE', quote.totalPaise, booking.hospital_organization_id),
+        post('TAX_PAYABLE', split.taxPayablePaise, null),
+        post('PLATFORM_REVENUE', split.platformRevenuePaise, null),
+        ...(booking.assigned_organization_id
+          ? [post('PARTNER_PAYABLE', split.partnerPayablePaise, booking.assigned_organization_id)]
+          : []),
+      ]);
+
+    financials.billingStatus = 'INVOICED';
+    financials.paymentStatus = booking.channel === 'HOSPITAL' ? 'ON_CREDIT' : 'UNPAID';
+    financials.needsReview = false;
+    financials.reviewReason = null;
+    await tx.getRepository(BookingFinancials).save(financials);
+    await this.audit.record(
+      {
+        action: 'invoice.issued',
+        entityType: 'invoice',
+        entityId: invoice.id,
+        organizationId: booking.hospital_organization_id,
+        actorUserId,
+        metadata: {
+          invoiceNumber: number,
+          bookingId,
+          totalPaise: quote.totalPaise,
+          platformFeePaise: split.platformFeePaise,
+          partnerPayablePaise: split.partnerPayablePaise,
+        },
+      },
+      tx,
+    );
+    return invoice;
   }
 
   /** Auto-issue at completion; anything finance must decide goes to the review queue. */

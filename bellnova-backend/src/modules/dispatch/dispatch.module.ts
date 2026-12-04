@@ -37,6 +37,6 @@ import { QueueService } from './queue.service';
     DriverService,
     QueueService,
   ],
-  exports: [BookingsService, DriverService],
+  exports: [ActionIdempotencyService, BookingsService, DriverService],
 })
 export class DispatchModule {}

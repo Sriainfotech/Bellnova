@@ -30,7 +30,7 @@ const decimal = (precision: number, scale: number) => ({
   },
 });
 
-export type TariffStatus = 'DRAFT' | 'ACTIVE' | 'RETIRED';
+export type TariffStatus = 'DRAFT' | 'PENDING_SIGNOFF' | 'APPROVED' | 'ACTIVE' | 'RETIRED';
 
 @Entity({ name: 'tariff_plans' })
 export class TariffPlan {
@@ -62,6 +62,17 @@ export class TariffPlan {
   activatedByUserId!: string | null;
   @Column({ name: 'activated_at', type: 'timestamptz', nullable: true }) activatedAt!: Date | null;
   @Column({ name: 'retired_at', type: 'timestamptz', nullable: true }) retiredAt!: Date | null;
+  /** Plans that share a label are one version of the rate card (D-16). */
+  @Column({ name: 'version_label', type: 'varchar', length: 60, nullable: true })
+  versionLabel!: string | null;
+  @Column({ name: 'signoff_reference', type: 'varchar', length: 200, nullable: true })
+  signoffReference!: string | null;
+  @Column({ name: 'signed_off_by_user_id', type: 'uuid', nullable: true })
+  signedOffByUserId!: string | null;
+  @Column({ name: 'signed_off_at', type: 'timestamptz', nullable: true }) signedOffAt!: Date | null;
+  @Column({ name: 'effective_from', type: 'date', nullable: true }) effectiveFrom!: string | null;
+  /** True only for values the local demo seed made up; the screens say so. */
+  @Column({ name: 'is_placeholder', type: 'boolean', default: false }) isPlaceholder!: boolean;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
@@ -82,6 +93,7 @@ export class PartnerAgreement {
   @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true }) createdByUserId!:
     string | null;
   @Column({ name: 'retired_at', type: 'timestamptz', nullable: true }) retiredAt!: Date | null;
+  @Column({ name: 'is_placeholder', type: 'boolean', default: false }) isPlaceholder!: boolean;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
@@ -165,6 +177,8 @@ export class Invoice {
 }
 
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'GATEWAY';
+/** AUTHORISED = the gateway holds the money and staff may capture it (D-18). */
+export type PaymentRecordStatus = 'AUTHORISED' | 'SUCCEEDED' | 'FAILED';
 
 @Entity({ name: 'payments' })
 export class Payment {
@@ -179,9 +193,14 @@ export class Payment {
   providerReference!: string | null;
   @Column({ name: 'amount_paise', ...paise }) amountPaise!: number;
   @Column({ name: 'refunded_paise', ...paise, default: 0 }) refundedPaise!: number;
-  @Column({ type: 'varchar', length: 16 }) status!: 'SUCCEEDED' | 'FAILED';
+  @Column({ type: 'varchar', length: 16 }) status!: PaymentRecordStatus;
   @Column({ name: 'recorded_by_user_id', type: 'uuid', nullable: true }) recordedByUserId!:
     string | null;
+  @Column({ name: 'captured_at', type: 'timestamptz', nullable: true }) capturedAt!: Date | null;
+  @Column({ name: 'failure_reason', type: 'varchar', length: 200, nullable: true })
+  failureReason!: string | null;
+  @Column({ name: 'retry_link_sent_at', type: 'timestamptz', nullable: true })
+  retryLinkSentAt!: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
@@ -207,6 +226,7 @@ export class LedgerEntry {
   @Column({ name: 'payment_id', type: 'uuid', nullable: true }) paymentId!: string | null;
   @Column({ name: 'refund_id', type: 'uuid', nullable: true }) refundId!: string | null;
   @Column({ name: 'organization_id', type: 'uuid', nullable: true }) organizationId!: string | null;
+  @Column({ name: 'adjustment_id', type: 'uuid', nullable: true }) adjustmentId!: string | null;
   @Column({ type: 'varchar', length: 30 }) account!: LedgerAccount;
   @Column({ name: 'amount_paise', ...paise }) amountPaise!: number;
   @Column({ name: 'entry_type', type: 'varchar', length: 30 }) entryType!: string;
@@ -235,6 +255,74 @@ export class SettlementBatch {
   @Column({ name: 'paid_at', type: 'timestamptz', nullable: true }) paidAt!: Date | null;
 }
 
+@Entity({ name: 'credit_notes' })
+export class CreditNote {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ type: 'varchar', length: 24 }) number!: string;
+  @Column({ name: 'booking_id', type: 'uuid' }) bookingId!: string;
+  @Column({ name: 'invoice_id', type: 'uuid' }) invoiceId!: string;
+  @Column({ name: 'refund_id', type: 'uuid', nullable: true }) refundId!: string | null;
+  @Column({ name: 'amount_paise', ...paise }) amountPaise!: number;
+  @Column({ type: 'varchar', length: 300 }) reason!: string;
+  @Column({ name: 'issued_by_user_id', type: 'uuid', nullable: true }) issuedByUserId!:
+    string | null;
+  @CreateDateColumn({ name: 'issued_at', type: 'timestamptz' }) issuedAt!: Date;
+}
+
+export type HospitalInvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID';
+
+@Entity({ name: 'hospital_invoices' })
+export class HospitalInvoice {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ type: 'varchar', length: 24, nullable: true }) number!: string | null;
+  @Column({ name: 'hospital_organization_id', type: 'uuid' }) hospitalOrganizationId!: string;
+  @Column({ name: 'period_start', type: 'date' }) periodStart!: string;
+  @Column({ name: 'period_end', type: 'date' }) periodEnd!: string;
+  @Column({ type: 'varchar', length: 10, default: 'DRAFT' }) status!: HospitalInvoiceStatus;
+  @Column({ name: 'total_paise', ...paise }) totalPaise!: number;
+  @Column({ name: 'paid_reference', type: 'varchar', length: 100, nullable: true })
+  paidReference!: string | null;
+  @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true }) createdByUserId!:
+    string | null;
+  @Column({ name: 'issued_by_user_id', type: 'uuid', nullable: true }) issuedByUserId!:
+    string | null;
+  @Column({ name: 'issued_at', type: 'timestamptz', nullable: true }) issuedAt!: Date | null;
+  @Column({ name: 'paid_by_user_id', type: 'uuid', nullable: true }) paidByUserId!: string | null;
+  @Column({ name: 'paid_at', type: 'timestamptz', nullable: true }) paidAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'hospital_invoice_lines' })
+export class HospitalInvoiceLine {
+  @PrimaryColumn({ name: 'hospital_invoice_id', type: 'uuid' }) hospitalInvoiceId!: string;
+  @PrimaryColumn({ name: 'booking_id', type: 'uuid' }) bookingId!: string;
+  @Column({ name: 'invoice_id', type: 'uuid' }) invoiceId!: string;
+  @Column({ name: 'amount_paise', ...paise }) amountPaise!: number;
+}
+
+export type LedgerAdjustmentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LedgerAdjustmentLine {
+  account: LedgerAccount;
+  amountPaise: number;
+  organizationId: string | null;
+}
+
+@Entity({ name: 'ledger_adjustments' })
+export class LedgerAdjustment {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'booking_id', type: 'uuid', nullable: true }) bookingId!: string | null;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ type: 'jsonb' }) lines!: LedgerAdjustmentLine[];
+  @Column({ type: 'varchar', length: 10, default: 'PENDING' }) status!: LedgerAdjustmentStatus;
+  @Column({ name: 'created_by', type: 'uuid' }) createdBy!: string;
+  @Column({ name: 'approved_by', type: 'uuid', nullable: true }) approvedBy!: string | null;
+  @Column({ name: 'decided_at', type: 'timestamptz', nullable: true }) decidedAt!: Date | null;
+  @Column({ name: 'decision_reason', type: 'varchar', length: 500, nullable: true })
+  decisionReason!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 export const BILLING_ENTITIES = [
   TariffPlan,
   PartnerAgreement,
@@ -246,4 +334,8 @@ export const BILLING_ENTITIES = [
   Refund,
   LedgerEntry,
   SettlementBatch,
+  CreditNote,
+  HospitalInvoice,
+  HospitalInvoiceLine,
+  LedgerAdjustment,
 ];

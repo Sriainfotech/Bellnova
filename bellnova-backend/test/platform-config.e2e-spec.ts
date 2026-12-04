@@ -123,7 +123,7 @@ describe('Platform configuration (e2e)', () => {
   });
 
   describe('reading', () => {
-    it('lists the two known settings; a setting without a value is a placeholder, and nothing reads them yet', async () => {
+    it('lists the dispatch settings (finance settings are on F-03); a setting without a value is a placeholder, and nothing reads them yet', async () => {
       const res = await get('/config/settings', maker).expect(200);
       contract.assertResponse('get', '/api/v1/config/settings', 200, res.body);
       const items = res.body as { key: string; value?: unknown; isPlaceholder: boolean }[];

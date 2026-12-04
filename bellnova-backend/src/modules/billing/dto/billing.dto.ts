@@ -40,6 +40,18 @@ export class TariffDto {
   @IsNotEmpty()
   @MaxLength(120)
   name!: string;
+
+  @ApiPropertyOptional({
+    example: 'FY2027-v1',
+    description: 'Plans that share a label are one version of the rate card',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  versionLabel?: string;
+
   @ApiProperty({ example: 'BLS' }) @Matches(/^[A-Z_]{2,40}$/) serviceCategory!: string;
 
   @ApiPropertyOptional({ enum: ['PATIENT', 'HOSPITAL'], description: 'Omit for all channels' })
@@ -155,7 +167,12 @@ export class CrewCashDto {
 
 export class RefundDto {
   @ApiProperty() @IsInt() @Min(1) @Max(MAX_PAISE) amountPaise!: number;
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(300) reason!: string;
+  @ApiProperty({ description: 'Why. Required; recorded in the audit log and on the credit note.' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  reason!: string;
 }
 
 export class SettlementDto {

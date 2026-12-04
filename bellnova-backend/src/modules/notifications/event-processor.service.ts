@@ -264,7 +264,7 @@ export class EventProcessorService implements OnApplicationBootstrap, OnApplicat
         variables.invoiceNumber =
           typeof row.metadata.invoiceNumber === 'string' ? row.metadata.invoiceNumber : '';
         variables.amount = formatRupees(Number(row.metadata.totalPaise ?? 0));
-      } else if (row.action === 'payment.recorded') {
+      } else if (row.action === 'payment.recorded' || row.action === 'payment.captured') {
         bookingId = row.entity_id;
         event = 'PAYMENT_RECEIVED';
         variables.amount = formatRupees(Number(row.metadata.amountPaise ?? 0));

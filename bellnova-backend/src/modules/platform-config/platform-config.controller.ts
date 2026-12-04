@@ -7,7 +7,11 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentPrincipal, RequirePlatformPermission } from '../access-control/access.decorators';
+import {
+  Authenticated,
+  CurrentPrincipal,
+  RequirePlatformPermission,
+} from '../access-control/access.decorators';
 import type { AuthPrincipal } from '../access-control/access.types';
 import {
   ChangeRequestListQuery,
@@ -56,9 +60,11 @@ export class PlatformConfigController {
   }
 
   @Post('change-requests')
-  @RequirePlatformPermission('platform.config.propose')
+  // The permission depends on what is being changed (config or finance), so the service checks it (P4-D4).
+  @Authenticated()
   @ApiOperation({
-    summary: 'Propose a configuration change; reason and sign-off reference required (E3.14)',
+    summary:
+      'Propose a configuration change; reason and sign-off reference required. Needs platform.config.propose, or platform.finance.manage for a finance setting (E3.14)',
   })
   @ApiCreatedResponse({ type: ChangeRequestResponse })
   propose(
@@ -71,10 +77,10 @@ export class PlatformConfigController {
   @Post('change-requests/:id/decision')
   @HttpCode(200)
   @ApiParam({ name: 'id', format: 'uuid' })
-  @RequirePlatformPermission('platform.config.approve')
+  @Authenticated()
   @ApiOperation({
     summary:
-      'Approve (applies the change atomically) or reject, with a reason. With maker-checker on, not the proposer (E3.15)',
+      'Approve (applies the change atomically) or reject, with a reason. With maker-checker on, not the proposer. Needs platform.config.approve, or platform.finance.approve for a finance setting (E3.15)',
   })
   @ApiOkResponse({ type: ChangeRequestResponse })
   decide(

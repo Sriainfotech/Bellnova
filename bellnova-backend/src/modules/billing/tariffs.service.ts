@@ -1,16 +1,24 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
+import type { AppConfigService } from '../../config/config.helpers';
 import { AuditService } from '../audit/audit.service';
+import { todayIn } from '../fleet/compliance-rules';
 import { PartnerAgreement, type SettlementCycle, TariffPlan } from './billing.entities';
+import { NEXT_STATUS, publishVerdict, refusal, signOffProblem } from './tariff-rules';
 
 export interface TariffInput {
   name: string;
+  /** Plans that share a label are one version of the rate card (D-16). */
+  versionLabel?: string;
   serviceCategory: string;
   channel?: 'PATIENT' | 'HOSPITAL';
   hospitalOrganizationId?: string;
@@ -45,6 +53,7 @@ export interface AgreementInput {
 export class TariffsService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(ConfigService) private readonly config: AppConfigService,
     private readonly audit: AuditService,
   ) {}
 
@@ -86,11 +95,8 @@ export class TariffsService {
     await this.validate(input);
     return this.dataSource.transaction(async (tx) => {
       const plan = await this.lockPlan(tx, id);
-      if (plan.status !== 'DRAFT') {
-        throw new ConflictException(
-          'Only DRAFT plans can be edited; publish a new version instead',
-        );
-      }
+      const refused = refusal('EDIT', plan.status);
+      if (refused) throw new ConflictException(refused);
       Object.assign(plan, this.toColumns(input));
       await tx.getRepository(TariffPlan).save(plan);
       await this.audit.record(
@@ -101,11 +107,87 @@ export class TariffsService {
     });
   }
 
-  /** Activates a draft; the previously active plan of the same scope is retired. */
+  /** DRAFT -> PENDING_SIGNOFF. Locks the values so the client signs off what they saw. */
+  async submit(id: string, actorUserId: string, reason: string | null): Promise<TariffPlan> {
+    return this.dataSource.transaction(async (tx) => {
+      const plan = await this.lockPlan(tx, id);
+      const refused = refusal('SUBMIT', plan.status);
+      if (refused) throw new ConflictException(refused);
+      plan.status = NEXT_STATUS.SUBMIT;
+      await tx.getRepository(TariffPlan).save(plan);
+      await this.audit.record(
+        {
+          action: 'tariff.submitted',
+          entityType: 'tariff_plan',
+          entityId: id,
+          organizationId: plan.hospitalOrganizationId,
+          actorUserId,
+          reason,
+          metadata: { versionLabel: plan.versionLabel },
+        },
+        tx,
+      );
+      return plan;
+    });
+  }
+
+  /**
+   * PENDING_SIGNOFF -> APPROVED: records the client's written sign-off (a reference to
+   * where it lives, and the date the rates take effect). Staff do not invent the
+   * approval; they record it (P4-D2, P4-D3).
+   */
+  async signOff(
+    id: string,
+    input: { reference: string; effectiveFrom: string },
+    actorUserId: string,
+  ): Promise<TariffPlan> {
+    const problem = signOffProblem(input);
+    if (problem) throw new BadRequestException(problem);
+    return this.dataSource.transaction(async (tx) => {
+      const plan = await this.lockPlan(tx, id);
+      const refused = refusal('SIGN_OFF', plan.status);
+      if (refused) throw new ConflictException(refused);
+      plan.status = NEXT_STATUS.SIGN_OFF;
+      plan.signoffReference = input.reference.trim();
+      plan.effectiveFrom = input.effectiveFrom;
+      plan.signedOffByUserId = actorUserId;
+      plan.signedOffAt = new Date();
+      await tx.getRepository(TariffPlan).save(plan);
+      await this.audit.record(
+        {
+          action: 'tariff.signed_off',
+          entityType: 'tariff_plan',
+          entityId: id,
+          organizationId: plan.hospitalOrganizationId,
+          actorUserId,
+          reason: plan.signoffReference,
+          metadata: { versionLabel: plan.versionLabel, effectiveFrom: input.effectiveFrom },
+        },
+        tx,
+      );
+      return plan;
+    });
+  }
+
+  /**
+   * Publishes an APPROVED plan on or after its effective date; the previously active
+   * plan of the same scope is retired. With maker-checker on, the publisher is not the
+   * person who made the plan (P4-D3); with it off the audit row says it was self-decided.
+   */
   async activate(id: string, actorUserId: string): Promise<TariffPlan> {
     return this.dataSource.transaction(async (tx) => {
       const plan = await this.lockPlan(tx, id);
-      if (plan.status !== 'DRAFT') throw new ConflictException(`Plan is already ${plan.status}`);
+      const verdict = publishVerdict({
+        status: plan.status,
+        effectiveFrom: plan.effectiveFrom,
+        signoffReference: plan.signoffReference,
+        createdByUserId: plan.createdByUserId,
+        publisherUserId: actorUserId,
+        today: todayIn(this.config.get('COMPLIANCE_TIMEZONE', { infer: true })),
+        makerCheckerEnabled: this.config.get('MAKER_CHECKER_ENABLED', { infer: true }),
+      });
+      if (verdict.problem?.status === 403) throw new ForbiddenException(verdict.problem.message);
+      if (verdict.problem) throw new ConflictException(verdict.problem.message);
       const repo = tx.getRepository(TariffPlan);
       const previous = await repo.findOne({
         where: {
@@ -121,7 +203,7 @@ export class TariffsService {
         previous.retiredAt = new Date();
         await repo.save(previous);
       }
-      plan.status = 'ACTIVE';
+      plan.status = NEXT_STATUS.PUBLISH;
       plan.activatedAt = new Date();
       plan.activatedByUserId = actorUserId;
       await repo.save(plan);
@@ -132,7 +214,13 @@ export class TariffsService {
           entityId: id,
           organizationId: plan.hospitalOrganizationId,
           actorUserId,
-          metadata: { replacedPlanId: previous?.id ?? null },
+          reason: plan.signoffReference,
+          metadata: {
+            replacedPlanId: previous?.id ?? null,
+            versionLabel: plan.versionLabel,
+            effectiveFrom: plan.effectiveFrom,
+            selfDecided: verdict.selfDecided,
+          },
         },
         tx,
       );
@@ -140,19 +228,32 @@ export class TariffsService {
     });
   }
 
-  async retire(id: string, actorUserId: string): Promise<TariffPlan> {
+  async retire(id: string, actorUserId: string, reason: string | null): Promise<TariffPlan> {
     return this.dataSource.transaction(async (tx) => {
       const plan = await this.lockPlan(tx, id);
-      if (plan.status === 'RETIRED') throw new ConflictException('Plan is already retired');
-      plan.status = 'RETIRED';
+      const refused = refusal('RETIRE', plan.status);
+      if (refused) throw new ConflictException(refused);
+      plan.status = NEXT_STATUS.RETIRE;
       plan.retiredAt = new Date();
       await tx.getRepository(TariffPlan).save(plan);
       await this.audit.record(
-        { action: 'tariff.retired', entityType: 'tariff_plan', entityId: id, actorUserId },
+        {
+          action: 'tariff.retired',
+          entityType: 'tariff_plan',
+          entityId: id,
+          actorUserId,
+          reason,
+        },
         tx,
       );
       return plan;
     });
+  }
+
+  async get(id: string): Promise<TariffPlan> {
+    const plan = await this.dataSource.getRepository(TariffPlan).findOne({ where: { id } });
+    if (!plan) throw new NotFoundException('Tariff plan not found');
+    return plan;
   }
 
   /**
@@ -228,6 +329,7 @@ export class TariffsService {
   private toColumns(input: TariffInput): Partial<TariffPlan> {
     return {
       name: input.name.trim(),
+      versionLabel: input.versionLabel?.trim() || null,
       serviceCategoryCode: input.serviceCategory,
       channel: input.channel ?? null,
       hospitalOrganizationId: input.hospitalOrganizationId ?? null,

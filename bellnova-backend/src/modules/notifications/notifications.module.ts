@@ -63,6 +63,6 @@ function devOnly<T>(config: AppConfigService, factory: () => T): T {
           : null,
     },
   ],
-  exports: [EventProcessorService],
+  exports: [EventProcessorService, NotificationsService],
 })
 export class NotificationsModule {}

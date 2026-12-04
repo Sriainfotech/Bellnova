@@ -13,6 +13,7 @@ export const EVENT_VARIABLES = {
   BOOKING_NOT_FULFILLED: ['reference', 'emergencyNumbers'],
   INVOICE_ISSUED: ['reference', 'invoiceNumber', 'amount'],
   PAYMENT_RECEIVED: ['reference', 'amount'],
+  PAYMENT_RETRY_LINK: ['reference', 'amount'],
   DOCUMENT_EXPIRING: ['documentType', 'subjectLabel', 'expiryDate', 'daysRemaining'],
   INCIDENT_ALERT: ['reference', 'severity', 'category'],
   INCIDENT_ESCALATED: ['reference', 'severity', 'level'],

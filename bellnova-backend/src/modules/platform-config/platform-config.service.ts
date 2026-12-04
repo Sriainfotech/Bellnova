@@ -10,9 +10,12 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import type { AppConfigService } from '../../config/config.helpers';
+import { AccessControlService } from '../access-control/access-control.service';
 import { AuditService } from '../audit/audit.service';
 import {
   checkDecision,
+  FINANCE_SETTINGS,
+  isFinanceSetting,
   subjectOf,
   validateProposal,
   type Proposal,
@@ -53,8 +56,9 @@ const REQUEST_SELECT = `
     LEFT JOIN users du ON du.id = r.decided_by`;
 
 /**
- * Nothing reads these settings yet: dispatch still uses its own fixed values until the business signs them off
- * (OQ-020). The screen says so, driven by this flag.
+ * Nothing reads the dispatch settings yet: dispatch still uses its own fixed values until the business signs them
+ * off (OQ-020). The screen says so, driven by this flag. Finance settings are read by billing as soon as they hold
+ * a signed-off value, so they are in effect then.
  */
 const SETTINGS_IN_EFFECT = false;
 
@@ -68,7 +72,23 @@ export class PlatformConfigService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(ConfigService) private readonly config: AppConfigService,
     private readonly audit: AuditService,
+    private readonly access: AccessControlService,
   ) {}
+
+  /**
+   * Finance owns its settings: they need the finance permissions, everything else the config ones (P4-D4).
+   * Checked here, not by a route decorator, because the permission depends on what the change is about.
+   */
+  private async requirePermission(
+    userId: string,
+    permission: string,
+    what: 'propose' | 'decide',
+  ): Promise<void> {
+    const held = await this.access.getPlatformPermissions(userId);
+    if (!held.has(permission)) {
+      throw new ForbiddenException(`You do not have permission to ${what} this kind of change`);
+    }
+  }
 
   /** With this on, nobody decides their own proposal (D-14). Off only on a developer machine. */
   makerCheckerEnabled(): boolean {
@@ -91,14 +111,17 @@ export class PlatformConfigService {
         updated_at: Date;
       }[]
     >(
-      `SELECT key, value, is_placeholder, open_question, updated_at FROM platform_settings ORDER BY key`,
+      // Finance settings are read and changed on the finance screens (F-03), not here (A-09).
+      `SELECT key, value, is_placeholder, open_question, updated_at FROM platform_settings
+        WHERE key <> ALL($1::text[]) ORDER BY key`,
+      [[...FINANCE_SETTINGS]],
     );
     return rows.map((r) => ({
       key: r.key,
       value: r.value ?? undefined,
       isPlaceholder: r.is_placeholder,
       openQuestion: r.open_question,
-      inEffect: SETTINGS_IN_EFFECT,
+      inEffect: SETTINGS_IN_EFFECT || (isFinanceSetting(r.key) && r.value !== null),
       updatedAt: new Date(r.updated_at).toISOString(),
     }));
   }
@@ -141,6 +164,13 @@ export class PlatformConfigService {
     if (!reason || !signOffReference) {
       throw new BadRequestException('reason and signOffReference are required');
     }
+    const finance =
+      checked.proposal.target === 'SETTING' && isFinanceSetting(checked.proposal.payload.key);
+    await this.requirePermission(
+      actorUserId,
+      finance ? 'platform.finance.manage' : 'platform.config.propose',
+      'propose',
+    );
 
     return this.dataSource.transaction(async (tx) => {
       const problem = await this.findProblem(tx, checked.proposal);
@@ -203,6 +233,14 @@ export class PlatformConfigService {
       );
       const request = locked[0];
       if (!request) throw new NotFoundException('Change request not found');
+      const finance =
+        request.target === 'SETTING' &&
+        isFinanceSetting((request.payload as { key?: unknown }).key);
+      await this.requirePermission(
+        actorUserId,
+        finance ? 'platform.finance.approve' : 'platform.config.approve',
+        'decide',
+      );
 
       const problem = checkDecision({
         status: request.status as 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED',

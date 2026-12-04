@@ -1,4 +1,10 @@
-import { checkDecision, subjectOf, validateProposal } from './config-rules';
+import {
+  checkDecision,
+  FINANCE_SETTINGS,
+  isFinanceSetting,
+  subjectOf,
+  validateProposal,
+} from './config-rules';
 
 const ZONE_ID = '3b241101-e2bb-4255-8caf-4136c566a962';
 
@@ -93,10 +99,52 @@ describe('validateProposal: settings', () => {
 
   it('refuses unknown keys and creating settings', () => {
     expect(problemsOf('SETTING', 'UPDATE', { key: 'FARE_PER_KM', value: 1 })).toEqual([
-      'key must be one of OFFER_RESPONSE_TIMEOUT_SECONDS, DISPATCH_RANKING_WEIGHTS',
+      'key must be one of OFFER_RESPONSE_TIMEOUT_SECONDS, DISPATCH_RANKING_WEIGHTS, CANCELLATION_FEE_RULE',
     ]);
     expect(problemsOf('SETTING', 'CREATE', { key: 'X', value: 1 })).toEqual([
       'settings are a fixed list: they can be changed, not created',
+    ]);
+  });
+
+  it('tells Finance settings from the rest', () => {
+    expect(FINANCE_SETTINGS).toEqual(['CANCELLATION_FEE_RULE']);
+    expect(isFinanceSetting('CANCELLATION_FEE_RULE')).toBe(true);
+    expect(isFinanceSetting('OFFER_RESPONSE_TIMEOUT_SECONDS')).toBe(false);
+    expect(isFinanceSetting(undefined)).toBe(false);
+  });
+
+  it('accepts a cancellation rule and fills the parts it leaves out with zero', () => {
+    expect(
+      validateProposal('SETTING', 'UPDATE', {
+        key: 'CANCELLATION_FEE_RULE',
+        value: { percentOfEstimateBp: 2500 },
+      }),
+    ).toEqual({
+      ok: true,
+      proposal: {
+        target: 'SETTING',
+        action: 'UPDATE',
+        payload: {
+          key: 'CANCELLATION_FEE_RULE',
+          value: { percentOfEstimateBp: 2500, fixedPaise: 0, taxPercent: 0 },
+        },
+      },
+    });
+  });
+
+  it('refuses a cancellation rule that charges nothing, is out of range or has stray parts', () => {
+    const key = 'CANCELLATION_FEE_RULE';
+    expect(problemsOf('SETTING', 'UPDATE', { key, value: {} })).toEqual([
+      expect.stringContaining('charges nothing'),
+    ]);
+    expect(problemsOf('SETTING', 'UPDATE', { key, value: { fixedPaise: -1 } })).toEqual([
+      expect.stringContaining('out of range'),
+    ]);
+    expect(problemsOf('SETTING', 'UPDATE', { key, value: { fixedPaise: 100, perKm: 5 } })).toEqual([
+      expect.stringContaining('perKm is not part of the cancellation rule'),
+    ]);
+    expect(problemsOf('SETTING', 'UPDATE', { key, value: 5 })).toEqual([
+      expect.stringContaining('not in the expected shape'),
     ]);
   });
 

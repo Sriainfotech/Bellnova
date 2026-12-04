@@ -13,10 +13,19 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiExcludeEndpoint,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
 import {
   Authenticated,
@@ -45,6 +54,17 @@ import {
   SettlementDto,
   TariffDto,
 } from './dto/billing.dto';
+import {
+  FareLineResponse,
+  FinanceBillResponse,
+  OptionalReasonDto,
+  RefundResponse,
+  SignOffDto,
+  TariffPlanResponse,
+  TariffPreviewDto,
+  TariffPreviewResponse,
+} from './dto/finance-console.dto';
+import { FinanceConsoleService, toTariffResponse } from './finance-console.service';
 import { PaymentsService, TEST_SIGNATURE_HEADER } from './payments.service';
 import { SettlementsService } from './settlements.service';
 import { TariffsService } from './tariffs.service';
@@ -230,52 +250,133 @@ export class FinanceController {
     private readonly billing: BillingService,
     private readonly payments: PaymentsService,
     private readonly settlements: SettlementsService,
+    private readonly console: FinanceConsoleService,
   ) {}
 
   // --- Tariffs and agreements -------------------------------------------------------
 
   @Get('tariffs')
   @RequirePlatformPermission('platform.finance.read')
-  listTariffs() {
-    return this.tariffs.list();
+  @ApiOperation({
+    summary:
+      'Tariff plans with version label, sign-off reference, effective date and the new states (E4.03)',
+  })
+  @ApiOkResponse({ type: [TariffPlanResponse] })
+  listTariffs(): Promise<TariffPlanResponse[]> {
+    return this.console.listTariffs();
   }
 
   @Post('tariffs')
   @RequirePlatformPermission('platform.finance.manage')
   @ApiOperation({ summary: 'Create a DRAFT tariff plan (all values entered by finance)' })
-  createTariff(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: TariffDto) {
-    return this.tariffs.createDraft(body, principal.userId);
+  @ApiCreatedResponse({ type: TariffPlanResponse })
+  async createTariff(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Body() body: TariffDto,
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.createDraft(body, principal.userId));
   }
 
   @Put('tariffs/:id')
   @RequirePlatformPermission('platform.finance.manage')
-  updateTariff(
+  @ApiOperation({ summary: 'Edit a DRAFT plan' })
+  @ApiOkResponse({ type: TariffPlanResponse })
+  async updateTariff(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: TariffDto,
-  ) {
-    return this.tariffs.updateDraft(id, body, principal.userId);
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.updateDraft(id, body, principal.userId));
+  }
+
+  @Post('tariffs/:id/submit')
+  @RequirePlatformPermission('platform.finance.manage')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send a draft for the client sign-off: DRAFT to PENDING_SIGNOFF (E4.06)',
+  })
+  @ApiOkResponse({ type: TariffPlanResponse })
+  async submitTariff(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: OptionalReasonDto,
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.submit(id, principal.userId, body.reason ?? null));
+  }
+
+  @Post('tariffs/:id/signoff')
+  @RequirePlatformPermission('platform.finance.approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Record the client's written sign-off (reference and effective date): PENDING_SIGNOFF to APPROVED (E4.07)",
+  })
+  @ApiOkResponse({ type: TariffPlanResponse })
+  async signOffTariff(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: SignOffDto,
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.signOff(id, body, principal.userId));
   }
 
   @Post('tariffs/:id/activate')
-  @RequirePlatformPermission('platform.finance.manage')
+  @RequirePlatformPermission('platform.finance.approve')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Activate a draft (retires the active plan of the same scope)' })
-  activateTariff(
+  @ApiOperation({
+    summary:
+      'Publish an APPROVED plan on or after its effective date; with maker-checker on, not its creator (E4.08)',
+  })
+  @ApiOkResponse({ type: TariffPlanResponse })
+  async activateTariff(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    return this.tariffs.activate(id, principal.userId);
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.activate(id, principal.userId));
   }
 
   @Post('tariffs/:id/retire')
   @RequirePlatformPermission('platform.finance.manage')
   @HttpCode(HttpStatus.OK)
-  retireTariff(
+  @ApiOperation({ summary: 'Retire a plan' })
+  @ApiOkResponse({ type: TariffPlanResponse })
+  async retireTariff(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    return this.tariffs.retire(id, principal.userId);
+    @Body() body: OptionalReasonDto,
+  ): Promise<TariffPlanResponse> {
+    return toTariffResponse(await this.tariffs.retire(id, principal.userId, body.reason ?? null));
+  }
+
+  @Post('tariffs/:id/preview')
+  @RequirePlatformPermission('platform.finance.read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'What a plan, draft or active, would charge for a distance and waiting time (E4.10)',
+  })
+  @ApiOkResponse({ type: TariffPreviewResponse })
+  async previewTariff(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: TariffPreviewDto,
+  ): Promise<TariffPreviewResponse> {
+    const fare = await this.billing.previewTariff(id, {
+      distanceKm: body.distanceKm,
+      waitingMinutes: body.waitingMinutes,
+      night: body.night ?? false,
+    });
+    return {
+      lines: fare.lines.map((l): FareLineResponse => ({
+        code: l.code,
+        description: l.description,
+        amountPaise: l.amountPaise,
+      })),
+      taxablePaise: fare.taxablePaise,
+      taxPaise: fare.taxPaise,
+      passThroughPaise: fare.passThroughPaise,
+      roundingPaise: fare.roundingPaise,
+      totalPaise: fare.totalPaise,
+      isNight: fare.isNight,
+    };
   }
 
   @Get('partners/:organizationId/agreements')
@@ -331,63 +432,74 @@ export class FinanceController {
 
   @Get('bookings/:bookingId/bill')
   @RequirePlatformPermission('platform.finance.read')
-  bill(@Param('bookingId', new ParseUUIDPipe()) bookingId: string) {
-    return this.billing.bill(bookingId);
+  @ApiOperation({
+    summary:
+      'Bill for one booking: quotes, adjustments, invoice, payments, refunds, credit notes and ledger entries (F-04.2)',
+  })
+  @ApiOkResponse({ type: FinanceBillResponse })
+  bill(@Param('bookingId', new ParseUUIDPipe()) bookingId: string): Promise<FinanceBillResponse> {
+    return this.console.financeBill(bookingId);
   }
 
   @Post('bookings/:bookingId/adjustments')
   @RequirePlatformPermission('platform.finance.manage')
   @ApiOperation({ summary: 'Authorised discount, correction, toll or parking (reason required)' })
-  adjust(
+  @ApiCreatedResponse({ type: FinanceBillResponse })
+  async adjust(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
     @Body() body: FinanceAdjustmentDto,
-  ) {
-    return this.billing.financeAdjustment(
+  ): Promise<FinanceBillResponse> {
+    await this.billing.financeAdjustment(
       bookingId,
       body.kind,
       body.amountPaise,
       body.reason,
       principal.userId,
     );
+    return this.console.financeBill(bookingId);
   }
 
   @Post('bookings/:bookingId/manual-quote')
   @RequirePlatformPermission('platform.finance.manage')
   @ApiOperation({ summary: 'Approved manual quotation (FTS §6)' })
-  manualQuote(
+  @ApiCreatedResponse({ type: FinanceBillResponse })
+  async manualQuote(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
     @Body() body: ManualQuoteDto,
-  ) {
-    return this.billing.manualQuote(
+  ): Promise<FinanceBillResponse> {
+    await this.billing.manualQuote(
       bookingId,
       body.taxablePaise,
       body.taxPercent,
       body.reason,
       principal.userId,
     );
+    return this.console.financeBill(bookingId);
   }
 
   @Post('bookings/:bookingId/invoice')
   @RequirePlatformPermission('platform.finance.manage')
   @ApiOperation({ summary: 'Issue the invoice for the latest final quote' })
+  @ApiCreatedResponse({ type: FinanceBillResponse })
   async invoice(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
-  ) {
+  ): Promise<FinanceBillResponse> {
     await this.billing.issueInvoice(bookingId, principal.userId);
-    return this.billing.bill(bookingId);
+    return this.console.financeBill(bookingId);
   }
 
   @Post('bookings/:bookingId/payments')
   @RequirePlatformPermission('platform.finance.manage')
   @ApiOperation({ summary: 'Record cash or a bank transfer (e.g. hospital credit settlement)' })
+  @ApiCreatedResponse({ type: FinanceBillResponse })
   async recordPayment(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
     @Body() body: RecordPaymentDto,
-  ) {
+  ): Promise<FinanceBillResponse> {
     if (body.method === 'CASH') {
       if (!body.collectedBy) throw new BadRequestException('collectedBy is required for CASH');
       await this.payments.recordCash(
@@ -405,24 +517,39 @@ export class FinanceController {
         principal.userId,
       );
     }
-    return this.billing.bill(bookingId);
+    return this.console.financeBill(bookingId);
   }
 
   @Post('payments/:paymentId/refunds')
   @RequirePlatformPermission('platform.finance.manage')
-  @ApiOperation({ summary: 'Authorised manual refund (reason required)' })
+  @ApiOperation({
+    summary:
+      'Authorised refund: reason and Idempotency-Key required, up to the refundable amount; issues a credit note and reversing entries (E4.20)',
+  })
+  @ApiCreatedResponse({ type: RefundResponse })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description:
+      'Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never refunds twice.',
+  })
   async refund(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('paymentId', new ParseUUIDPipe()) paymentId: string,
     @Body() body: RefundDto,
-  ) {
-    const refund = await this.payments.refund(
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RefundResponse> {
+    if (!key) throw new BadRequestException('The Idempotency-Key header is required');
+    const { value, replayed } = await this.payments.refund(
       paymentId,
       body.amountPaise,
       body.reason,
       principal.userId,
+      key,
     );
-    return { refundId: refund.id, amountPaise: refund.amountPaise };
+    if (replayed) res.setHeader('Idempotent-Replay', 'true');
+    return value;
   }
 
   // --- Settlements and reconciliation -----------------------------------------------------

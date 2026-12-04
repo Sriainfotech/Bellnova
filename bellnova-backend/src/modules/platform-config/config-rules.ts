@@ -1,3 +1,5 @@
+import { parseCancellationRule } from '../billing/finance-rules';
+
 /**
  * Rules for platform configuration change requests (Phase 3, D-13, D-14). Pure functions: no database here.
  *
@@ -20,8 +22,18 @@ export type ZoneStatus = (typeof ZONE_STATUSES)[number];
 export const KNOWN_SETTINGS = [
   'OFFER_RESPONSE_TIMEOUT_SECONDS',
   'DISPATCH_RANKING_WEIGHTS',
+  'CANCELLATION_FEE_RULE',
 ] as const;
 export type SettingKey = (typeof KNOWN_SETTINGS)[number];
+
+/**
+ * Settings Finance owns (Phase 4, P4-D4): proposing one needs platform.finance.manage and deciding it
+ * platform.finance.approve, instead of the platform.config permissions that cover everything else.
+ */
+export const FINANCE_SETTINGS: readonly SettingKey[] = ['CANCELLATION_FEE_RULE'];
+
+export const isFinanceSetting = (key: unknown): boolean =>
+  typeof key === 'string' && (FINANCE_SETTINGS as readonly string[]).includes(key);
 
 export type SettingValue = number | Record<string, number>;
 
@@ -109,6 +121,25 @@ function settingValue(
       return undefined;
     }
     return value;
+  }
+  if (key === 'CANCELLATION_FEE_RULE') {
+    // The rule's own checker says what is wrong, in words (percentOfEstimateBp, fixedPaise, taxPercent).
+    const allowed = ['percentOfEstimateBp', 'fixedPaise', 'taxPercent'];
+    if (isRecord(value)) {
+      const extra = Object.keys(value).filter((name) => !allowed.includes(name));
+      if (extra.length > 0) {
+        problems.push(
+          `${extra[0].slice(0, 40)} is not part of the cancellation rule (${allowed.join(', ')})`,
+        );
+        return undefined;
+      }
+    }
+    const rule = parseCancellationRule(value);
+    if ('error' in rule) {
+      problems.push(rule.error);
+      return undefined;
+    }
+    return rule as unknown as Record<string, number>;
   }
   if (!isRecord(value) || Object.keys(value).length === 0) {
     problems.push('value must be a set of named weights, for example {"proximity": 1}');

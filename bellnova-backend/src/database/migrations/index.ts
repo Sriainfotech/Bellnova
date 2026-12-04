@@ -11,6 +11,7 @@ import { IndexDashboardQueries1796256000000 } from './1796256000000-IndexDashboa
 import { CreateMfaAndAccessRequests1796300000000 } from './1796300000000-CreateMfaAndAccessRequests';
 import { ExtendComplianceForConsole1796400000000 } from './1796400000000-ExtendComplianceForConsole';
 import { CreatePlatformConfigAndHospitals1796500000000 } from './1796500000000-CreatePlatformConfigAndHospitals';
+import { ExtendFinanceConsole1796600000000 } from './1796600000000-ExtendFinanceConsole';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -34,4 +35,5 @@ export const MIGRATIONS: MixedList<Function> = [
   CreateMfaAndAccessRequests1796300000000,
   ExtendComplianceForConsole1796400000000,
   CreatePlatformConfigAndHospitals1796500000000,
+  ExtendFinanceConsole1796600000000,
 ];

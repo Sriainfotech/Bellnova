@@ -80,6 +80,20 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
   const financeBill = async (bookingId: string) =>
     (await http().get(`/api/v1/finance/bookings/${bookingId}/bill`).set(auth(finance)).expect(200))
       .body;
+  /** DRAFT -> PENDING_SIGNOFF -> APPROVED -> ACTIVE (maker-checker is off in this suite, so one person may do all steps). */
+  const publish = async (planId: string) => {
+    await http()
+      .post(`/api/v1/finance/tariffs/${planId}/submit`)
+      .set(auth(finance))
+      .send({})
+      .expect(200);
+    await http()
+      .post(`/api/v1/finance/tariffs/${planId}/signoff`)
+      .set(auth(finance))
+      .send({ reference: 'E2E-SIGNOFF-1', effectiveFrom: today() })
+      .expect(200);
+    await http().post(`/api/v1/finance/tariffs/${planId}/activate`).set(auth(finance)).expect(200);
+  };
   const sum = (lines: Line[]) => lines.reduce((s, l) => s + l.amountPaise, 0);
   const line = (lines: Line[], code: string) =>
     lines.find((l) => l.code === code)?.amountPaise ?? 0;
@@ -287,10 +301,12 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
           .status,
       ).toBe('QUOTE_REQUIRED');
 
+      // A draft cannot be published: it must be submitted and signed off first.
       await http()
         .post(`/api/v1/finance/tariffs/${plan.id}/activate`)
         .set(auth(finance))
-        .expect(200);
+        .expect(409);
+      await publish(plan.id as string);
       await http()
         .put(`/api/v1/finance/tariffs/${plan.id}`)
         .set(auth(finance))
@@ -325,10 +341,7 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
           .expect(201)
       ).body;
       planIds.push(contract.id as string);
-      await http()
-        .post(`/api/v1/finance/tariffs/${contract.id}/activate`)
-        .set(auth(finance))
-        .expect(200);
+      await publish(contract.id as string);
 
       const hospitalEstimate = await http()
         .post(`/api/v1/organizations/${hospital}/fares/estimate`)
@@ -343,6 +356,126 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
       expect(hospitalEstimate.body.tariffPlanId).toBe(contract.id);
       expect(patientEstimate.body.tariffPlanId).not.toBe(contract.id);
       expect(hospitalEstimate.body.totalPaise).toBeLessThan(patientEstimate.body.totalPaise);
+    });
+  });
+
+  describe('tariff lifecycle (Phase 4)', () => {
+    it('walks a plan through submit, sign-off and publish, refusing every skipped step', async () => {
+      const draft = (
+        await http()
+          .post('/api/v1/finance/tariffs')
+          .set(auth(finance))
+          .send({
+            ...STANDARD_TARIFF,
+            name: 'E2E ALS lifecycle',
+            serviceCategory: 'ALS',
+            versionLabel: 'E2E-V1',
+          })
+          .expect(201)
+      ).body;
+      const id = draft.id as string;
+      expect(draft).toMatchObject({
+        status: 'DRAFT',
+        versionLabel: 'E2E-V1',
+        isPlaceholder: false,
+      });
+      const signoff = (body: Record<string, unknown>, token = finance) =>
+        http().post(`/api/v1/finance/tariffs/${id}/signoff`).set(auth(token)).send(body);
+
+      // Nothing can be signed off or published straight from a draft.
+      await signoff({ reference: 'R-1', effectiveFrom: today() }).expect(409);
+      const submitted = await http()
+        .post(`/api/v1/finance/tariffs/${id}/submit`)
+        .set(auth(finance))
+        .send({})
+        .expect(200);
+      expect(submitted.body.status).toBe('PENDING_SIGNOFF');
+      await http()
+        .post(`/api/v1/finance/tariffs/${id}/submit`)
+        .set(auth(finance))
+        .send({})
+        .expect(409);
+      // Values are frozen once submitted.
+      await http()
+        .put(`/api/v1/finance/tariffs/${id}`)
+        .set(auth(finance))
+        .send(STANDARD_TARIFF)
+        .expect(409);
+
+      // The sign-off needs a reference and a real date, and finance approval rights.
+      await signoff({ reference: '  ', effectiveFrom: today() }).expect(400);
+      await signoff({ reference: 'R-1', effectiveFrom: '01/04/2027' }).expect(400);
+      await signoff({ reference: 'R-1', effectiveFrom: today() }, fleetOwner).expect(403);
+      await signoff({ reference: 'R-1', effectiveFrom: today() }, patient).expect(403);
+
+      const future = addDays(today(), 30);
+      const approved = await signoff({ reference: 'E2E-FUTURE', effectiveFrom: future }).expect(
+        200,
+      );
+      expect(approved.body).toMatchObject({
+        status: 'APPROVED',
+        signoffReference: 'E2E-FUTURE',
+        effectiveFrom: future,
+      });
+
+      // Before its effective date it cannot be published, and the answer says when it can.
+      const early = await http()
+        .post(`/api/v1/finance/tariffs/${id}/activate`)
+        .set(auth(finance))
+        .expect(409);
+      expect(JSON.stringify(early.body)).toContain(future);
+      // Only people who may approve can publish.
+      await http().post(`/api/v1/finance/tariffs/${id}/activate`).set(auth(fleetOwner)).expect(403);
+
+      // A preview works for a plan that is not published, with the same calculator as real quotes.
+      const preview = await http()
+        .post(`/api/v1/finance/tariffs/${id}/preview`)
+        .set(auth(finance))
+        .send({ distanceKm: 10, waitingMinutes: 0 })
+        .expect(200);
+      expect(preview.body).toMatchObject({
+        taxablePaise: 66_000,
+        taxPaise: 3_300,
+        totalPaise: 69_300,
+        isNight: false,
+      });
+      expect(sum(preview.body.lines as Line[])).toBe(69_300);
+      await http()
+        .post(`/api/v1/finance/tariffs/${id}/preview`)
+        .set(auth(finance))
+        .send({ distanceKm: -1, waitingMinutes: 0 })
+        .expect(400);
+
+      // Retire is allowed from any state but RETIRED; the second try is refused.
+      await http()
+        .post(`/api/v1/finance/tariffs/${id}/retire`)
+        .set(auth(finance))
+        .send({})
+        .expect(200);
+      await http()
+        .post(`/api/v1/finance/tariffs/${id}/retire`)
+        .set(auth(finance))
+        .send({})
+        .expect(409);
+
+      const actions = await db.query<{ action: string; reason: string | null }[]>(
+        `SELECT action, reason FROM audit_logs WHERE entity_id = $1 AND entity_type = 'tariff_plan' ORDER BY sequence`,
+        [id],
+      );
+      expect(actions.map((a) => a.action)).toEqual([
+        'tariff.created',
+        'tariff.submitted',
+        'tariff.signed_off',
+        'tariff.retired',
+      ]);
+      expect(actions[2].reason).toBe('E2E-FUTURE');
+    });
+
+    it('lists plans with their version label, sign-off and state', async () => {
+      const plans = (await http().get('/api/v1/finance/tariffs').set(auth(finance)).expect(200))
+        .body as { versionLabel: string | null; status: string; serviceCategory: string }[];
+      expect(plans.some((p) => p.versionLabel === 'E2E-V1' && p.status === 'RETIRED')).toBe(true);
+      await http().get('/api/v1/finance/tariffs').set(auth(patient)).expect(403);
     });
   });
 
@@ -494,6 +627,7 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
       );
       await http()
         .post(`/api/v1/finance/payments/${cash.id}/refunds`)
+        .set('Idempotency-Key', `e2e-${randomUUID()}`)
         .set(auth(finance))
         .send({ amountPaise: 100, reason: 'test' })
         .expect(409);
@@ -543,28 +677,104 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
       expect((await financeBill(bookingId)).paymentStatus).toBe('PAID');
     });
 
-    it('refunds only what was paid, with a reason', async () => {
+    it('refunds only what was paid: reason and key required, credit note, reversing entries, once per key', async () => {
       const [payment] = await db.query<{ id: string; amount_paise: string }[]>(
         'SELECT id, amount_paise FROM payments WHERE booking_id = $1',
         [bookingId],
       );
       const path = `/api/v1/finance/payments/${payment.id}/refunds`;
+      const key = `e2e-refund-${randomUUID()}`;
       await http()
         .post(path)
         .set(auth(patient))
+        .set('Idempotency-Key', key)
         .send({ amountPaise: 100, reason: 'x' })
         .expect(403);
+      // No key, no reason, a blank reason: all refused before anything happens.
       await http()
         .post(path)
         .set(auth(finance))
+        .send({ amountPaise: 100, reason: 'No key' })
+        .expect(400);
+      await http()
+        .post(path)
+        .set(auth(finance))
+        .set('Idempotency-Key', key)
+        .send({ amountPaise: 100 })
+        .expect(400);
+      await http()
+        .post(path)
+        .set(auth(finance))
+        .set('Idempotency-Key', key)
+        .send({ amountPaise: 100, reason: '   ' })
+        .expect(400);
+      // More than was paid: 409, and the 409 names the amount that can still be refunded.
+      const tooMuch = await http()
+        .post(path)
+        .set(auth(finance))
+        .set('Idempotency-Key', `e2e-refund-${randomUUID()}`)
         .send({ amountPaise: Number(payment.amount_paise) + 1, reason: 'Too much' })
         .expect(409);
+      expect(JSON.stringify(tooMuch.body)).toContain(`${payment.amount_paise} paise`);
+
+      const first = await http()
+        .post(path)
+        .set(auth(finance))
+        .set('Idempotency-Key', key)
+        .send({ amountPaise: 10_000, reason: 'Goodwill (authorised)' })
+        .expect(201);
+      expect(first.body).toMatchObject({ amountPaise: 10_000, gatewayMode: 'mock' });
+      expect(first.body.creditNoteNumber).toMatch(/^CN\/\d{4}-\d{2}\/\d{6}$/);
+      expect(first.headers['idempotent-replay']).toBeUndefined();
+
+      // Same key, same request: the stored answer comes back and nothing is refunded twice.
+      const replay = await http()
+        .post(path)
+        .set(auth(finance))
+        .set('Idempotency-Key', key)
+        .send({ amountPaise: 10_000, reason: 'Goodwill (authorised)' })
+        .expect(201);
+      expect(replay.headers['idempotent-replay']).toBe('true');
+      expect(replay.body.refundId).toBe(first.body.refundId);
+      // Same key, different request: refused.
       await http()
         .post(path)
         .set(auth(finance))
-        .send({ amountPaise: 10_000, reason: 'Goodwill (authorised)' })
-        .expect(201);
+        .set('Idempotency-Key', key)
+        .send({ amountPaise: 20_000, reason: 'Goodwill (authorised)' })
+        .expect(409);
+
       expect((await financeBill(bookingId)).paymentStatus).toBe('PART_PAID');
+      const [{ refunded, notes }] = await db.query<{ refunded: string; notes: string }[]>(
+        `SELECT (SELECT refunded_paise::text FROM payments WHERE id = $1) AS refunded,
+                (SELECT count(*)::text FROM credit_notes WHERE refund_id = $2) AS notes`,
+        [payment.id, first.body.refundId],
+      );
+      expect(refunded).toBe('10000');
+      expect(notes).toBe('1');
+
+      // The refund posts reversing entries that sum to zero, and its audit row carries the reason.
+      const entries = await db.query<{ account: string; amount_paise: string }[]>(
+        `SELECT account, amount_paise::text FROM ledger_entries WHERE refund_id = $1 ORDER BY id`,
+        [first.body.refundId],
+      );
+      expect(entries.map((e) => [e.account, Number(e.amount_paise)])).toEqual([
+        ['CASH_AND_BANK', -10_000],
+        ['CUSTOMER_RECEIVABLE', 10_000],
+      ]);
+      const [audit] = await db.query<{ reason: string }[]>(
+        `SELECT reason FROM audit_logs WHERE action = 'payment.refunded' AND entity_id = $1 ORDER BY sequence DESC LIMIT 1`,
+        [bookingId],
+      );
+      expect(audit.reason).toBe('Goodwill (authorised)');
+    });
+
+    it('numbers credit notes one after another within the financial year', async () => {
+      const notes = await db.query<{ number: string }[]>(
+        `SELECT number FROM credit_notes ORDER BY number`,
+      );
+      const numbers = notes.map((n) => Number(n.number.split('/')[2]));
+      expect(new Set(numbers).size).toBe(numbers.length);
     });
 
     it('puts hospital bookings on credit until the hospital pays', async () => {
