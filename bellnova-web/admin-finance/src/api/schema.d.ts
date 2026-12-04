@@ -2140,6 +2140,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Incidents, open and most severe first */
         get: operations["CommandIncidentsController_list_v1"];
         put?: never;
         /** Report an incident on behalf of a crew or for a booking or vehicle */
@@ -2390,6 +2391,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Complaints, oldest first (the text is only in the audited detail) */
         get: operations["StaffComplaintsController_list_v1"];
         put?: never;
         post?: never;
@@ -4164,6 +4166,30 @@ export interface components {
             bookingId?: string;
             location?: components["schemas"]["LocationDto"];
         };
+        IncidentListItemResponse: {
+            id: string;
+            reference: string;
+            /**
+             * @description Who reported it
+             * @example CREW
+             */
+            source: string;
+            organizationId: string | null;
+            organizationName: string | null;
+            bookingId: string | null;
+            bookingReference: string | null;
+            vehicleId: string | null;
+            vehicleRegistration: string | null;
+            category: string;
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @enum {string} */
+            status: "OPEN" | "ACKNOWLEDGED" | "INVESTIGATING" | "RESOLVED" | "CLOSED";
+            escalationLevel: number;
+            createdAt: string;
+            acknowledgedAt: string | null;
+            resolvedAt: string | null;
+        };
         CommandReportIncidentDto: {
             /**
              * @description See GET /incident-categories
@@ -4203,6 +4229,17 @@ export interface components {
         FeedbackDto: {
             rating: number;
             comment?: string;
+        };
+        ComplaintListItemResponse: {
+            id: string;
+            reference: string;
+            bookingId: string;
+            bookingReference: string | null;
+            category: string;
+            /** @enum {string} */
+            status: "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED";
+            assignedToUserId: string | null;
+            createdAt: string;
         };
         ResolveComplaintDto: {
             /** @description Shown to the complainant */
@@ -4367,7 +4404,9 @@ export interface components {
             /** @enum {string} */
             action: "CREATE" | "UPDATE";
             /** @description ZONE create {name}; update {id, name?, status?}. CATEGORY create {key, name, description?, sortOrder?}; update {key, name?, description?, isActive?, sortOrder?}. SETTING update {key, value}. */
-            payload: Record<string, never>;
+            payload: {
+                [key: string]: unknown;
+            };
             /** @description Why the change is needed */
             reason: string;
             /** @description Where the sign-off for this change is recorded (a ticket, a minute, a document) */
@@ -7537,7 +7576,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IncidentListItemResponse"][];
+                };
             };
         };
     };
@@ -7933,7 +7974,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ComplaintListItemResponse"][];
+                };
             };
         };
     };

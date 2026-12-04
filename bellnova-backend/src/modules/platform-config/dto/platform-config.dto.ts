@@ -46,7 +46,8 @@ export class ProposeChangeDto {
   action!: (typeof CONFIG_ACTIONS)[number];
 
   @ApiProperty({
-    type: Object,
+    type: 'object',
+    additionalProperties: true,
     description:
       'ZONE create {name}; update {id, name?, status?}. CATEGORY create {key, name, description?, sortOrder?}; update {key, name?, description?, isActive?, sortOrder?}. SETTING update {key, value}.',
   })
