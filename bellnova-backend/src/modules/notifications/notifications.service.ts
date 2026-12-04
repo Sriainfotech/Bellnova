@@ -7,20 +7,43 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, In, IsNull, LessThan } from 'typeorm';
 import type { AppConfigService } from '../../config/config.helpers';
 import { AuditService } from '../audit/audit.service';
 import { RealtimeService } from '../realtime/realtime.service';
-import { DeviceToken, Notification, NotificationTemplate } from './notifications.entities';
-import { PUSH_PROVIDER, type PushProvider, SMS_PROVIDER, type SmsProvider } from './providers';
+import {
+  DeviceToken,
+  Notification,
+  type NotificationStatus,
+  NotificationTemplate,
+} from './notifications.entities';
+import {
+  EMAIL_PROVIDER,
+  type EmailProvider,
+  PUSH_PROVIDER,
+  type PushProvider,
+  SMS_PROVIDER,
+  type SmsProvider,
+} from './providers';
 import {
   type Channel,
   type Language,
   LANGUAGES,
   type NotificationEvent,
   render,
+  SAMPLE_VARIABLES,
   validateTemplate,
 } from './templates';
+
+export interface TestSendResult {
+  notificationId: string;
+  channel: Channel;
+  rendered: { title: string | null; body: string };
+  status: NotificationStatus;
+  adapterMode: 'mock' | 'live' | 'not_configured';
+  note: string | null;
+}
 
 export interface NotifyRequest {
   event: NotificationEvent;
@@ -43,6 +66,7 @@ export class NotificationsService {
     @Inject(ConfigService) private readonly config: AppConfigService,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider | null,
     @Inject(PUSH_PROVIDER) private readonly push: PushProvider | null,
+    @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider | null,
     private readonly realtime: RealtimeService,
     private readonly audit: AuditService,
   ) {}
@@ -145,6 +169,15 @@ export class NotificationsService {
           [n.recipientUserId],
         );
         const result = await this.sms.send(user.phone_e164, n.body);
+        return void (await done('SENT', result.provider, result.providerMessageId, null));
+      }
+      if (n.channel === 'EMAIL') {
+        if (!this.email)
+          return void (await done('SKIPPED', null, null, 'No email provider configured'));
+        const result = await this.email.send(n.recipientUserId, {
+          subject: n.title ?? '',
+          text: n.body,
+        });
         return void (await done('SENT', result.provider, result.providerMessageId, null));
       }
       if (!this.push)
@@ -320,6 +353,76 @@ export class NotificationsService {
       );
       return template;
     });
+  }
+
+  /**
+   * Renders a template (any status) with sample data and sends it to the caller through the channel's adapter
+   * (E3.29). It goes through the normal outbox, so it is recorded like any message and is marked as a test there
+   * (dedupe key "test:..."). With no adapter configured the outbox row is SKIPPED and says why.
+   */
+  async sendTest(id: string, actorUserId: string): Promise<TestSendResult> {
+    const template = await this.dataSource
+      .getRepository(NotificationTemplate)
+      .findOne({ where: { id } });
+    if (!template) throw new NotFoundException('Template not found');
+
+    const rendered = {
+      title: template.title ? render(template.title, SAMPLE_VARIABLES) : null,
+      body: render(template.body, SAMPLE_VARIABLES),
+    };
+    const notificationId = await this.dataSource.transaction(async (tx) => {
+      const [row] = await tx.query<{ id: string }[]>(
+        `INSERT INTO notifications (event_code, recipient_user_id, channel, language, template_id,
+           title, body, dedupe_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [
+          template.eventCode,
+          actorUserId,
+          template.channel,
+          template.language,
+          template.id,
+          rendered.title,
+          rendered.body,
+          `test:${randomUUID()}`,
+        ],
+      );
+      await this.audit.record(
+        {
+          action: 'notification_template.test_sent',
+          entityType: 'notification_template',
+          entityId: template.id,
+          actorUserId,
+          reason: 'Test message to the caller from the template editor',
+          metadata: {
+            event: template.eventCode,
+            channel: template.channel,
+            version: template.version,
+          },
+        },
+        tx,
+      );
+      return row.id;
+    });
+    await this.deliver([notificationId]);
+    const [sent] = await this.dataSource.query<
+      { status: NotificationStatus; provider: string | null; last_error: string | null }[]
+    >('SELECT status, provider, last_error FROM notifications WHERE id = $1', [notificationId]);
+    return {
+      notificationId,
+      channel: template.channel,
+      rendered,
+      status: sent.status,
+      adapterMode: this.adapterMode(template.channel),
+      note: sent.last_error,
+    };
+  }
+
+  /** mock = a development adapter that only records; live = a real provider; not_configured = none. */
+  private adapterMode(channel: Channel): 'mock' | 'live' | 'not_configured' {
+    if (channel === 'IN_APP') return 'live';
+    const adapter = { SMS: this.sms, PUSH: this.push, EMAIL: this.email }[channel];
+    if (!adapter) return 'not_configured';
+    return adapter.name === 'dev-outbox' ? 'mock' : 'live';
   }
 
   async activateTemplate(id: string, actorUserId: string): Promise<NotificationTemplate> {

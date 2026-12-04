@@ -30,6 +30,8 @@ process.env.COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES = '0';
 process.env.DISPATCH_TIMEOUT_CHECK_INTERVAL_SECONDS = '0';
 // Notification processing is triggered explicitly by the tests.
 process.env.NOTIFICATIONS_PROCESS_INTERVAL_MS = '0';
+// The email adapter is development-only; `||=` so a local .env without the new key still works.
+process.env.NOTIFICATIONS_EMAIL_PROVIDER ||= 'development';
 // Incident escalation is triggered explicitly; any assigned trip counts as late on the board.
 process.env.INCIDENT_ESCALATION_CHECK_SECONDS = '0';
 process.env.ESCALATION_LATE_ARRIVAL_MINUTES = '0';

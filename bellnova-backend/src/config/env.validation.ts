@@ -346,6 +346,10 @@ export class EnvironmentVariables {
   @IsIn(NOTIFICATION_PROVIDERS)
   NOTIFICATIONS_PUSH_PROVIDER: NotificationProviderName = 'none';
 
+  /** Email adapter (D-15). `development` records messages in the outbox only (refused in staging/production). */
+  @IsIn(NOTIFICATION_PROVIDERS)
+  NOTIFICATIONS_EMAIL_PROVIDER: NotificationProviderName = 'none';
+
   /** How often new events are turned into notifications. 0 disables the timer. */
   @Transform(toInt)
   @IsInt()
@@ -483,7 +487,11 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
         'OTP_PROVIDER: the development OTP adapter is not allowed in staging/production (OQ-004)',
       );
     }
-    for (const key of ['NOTIFICATIONS_SMS_PROVIDER', 'NOTIFICATIONS_PUSH_PROVIDER'] as const) {
+    for (const key of [
+      'NOTIFICATIONS_SMS_PROVIDER',
+      'NOTIFICATIONS_PUSH_PROVIDER',
+      'NOTIFICATIONS_EMAIL_PROVIDER',
+    ] as const) {
       if (config[key] === 'development') {
         problems.push(
           `${key}: the development adapter is not allowed in staging/production (OQ-004)`,

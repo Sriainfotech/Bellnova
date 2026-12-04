@@ -1,4 +1,10 @@
-import { EVENT_VARIABLES, formatRupees, render, validateTemplate } from './templates';
+import {
+  EVENT_VARIABLES,
+  formatRupees,
+  render,
+  SAMPLE_VARIABLES,
+  validateTemplate,
+} from './templates';
 
 describe('validateTemplate', () => {
   it('accepts the variables allowed for the event', () => {
@@ -56,5 +62,30 @@ describe('formatRupees', () => {
   it('uses Indian grouping and two decimals', () => {
     expect(formatRupees(123456789)).toBe('₹12,34,567.89');
     expect(formatRupees(50000)).toBe('₹500.00');
+  });
+});
+
+describe('SAMPLE_VARIABLES (template editor preview and test-send)', () => {
+  it('has an example for every variable of every event', () => {
+    for (const [event, variables] of Object.entries(EVENT_VARIABLES)) {
+      for (const name of variables) {
+        expect([event, name, SAMPLE_VARIABLES[name]]).toEqual([event, name, expect.any(String)]);
+      }
+    }
+  });
+
+  it('renders an email template with sample data and nothing left over', () => {
+    expect(
+      validateTemplate('DOCUMENT_EXPIRING', 'EMAIL', 'Renew {{documentType}}', 'Expiry'),
+    ).toEqual([]);
+    expect(render('Renew {{documentType}} by {{expiryDate}}', SAMPLE_VARIABLES)).toBe(
+      'Renew Vehicle insurance by 2026-12-31',
+    );
+  });
+
+  it('needs a subject (title) for an email template', () => {
+    expect(validateTemplate('DOCUMENT_EXPIRING', 'EMAIL', 'Renew {{documentType}}', null)).toEqual([
+      'EMAIL templates need a title',
+    ]);
   });
 });

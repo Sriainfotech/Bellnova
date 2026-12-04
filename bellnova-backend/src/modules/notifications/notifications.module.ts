@@ -10,8 +10,11 @@ import { NotificationsAdminController, NotificationsController } from './notific
 import { NOTIFICATION_ENTITIES } from './notifications.entities';
 import { NotificationsService } from './notifications.service';
 import {
+  DevelopmentEmailProvider,
   DevelopmentPushProvider,
   DevelopmentSmsProvider,
+  EMAIL_PROVIDER,
+  type EmailProvider,
   PUSH_PROVIDER,
   type PushProvider,
   SMS_PROVIDER,
@@ -49,6 +52,14 @@ function devOnly<T>(config: AppConfigService, factory: () => T): T {
       useFactory: (config: AppConfigService): PushProvider | null =>
         config.get('NOTIFICATIONS_PUSH_PROVIDER', { infer: true }) === 'development'
           ? devOnly(config, () => new DevelopmentPushProvider())
+          : null,
+    },
+    {
+      provide: EMAIL_PROVIDER,
+      inject: [ConfigService],
+      useFactory: (config: AppConfigService): EmailProvider | null =>
+        config.get('NOTIFICATIONS_EMAIL_PROVIDER', { infer: true }) === 'development'
+          ? devOnly(config, () => new DevelopmentEmailProvider())
           : null,
     },
   ],

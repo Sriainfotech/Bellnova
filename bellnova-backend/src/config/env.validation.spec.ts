@@ -140,6 +140,18 @@ describe('validateEnvironment', () => {
       }
     });
 
+    it.each([
+      'NOTIFICATIONS_SMS_PROVIDER',
+      'NOTIFICATIONS_PUSH_PROVIDER',
+      'NOTIFICATIONS_EMAIL_PROVIDER',
+    ])('refuses the development adapter %s in production and staging (D-15)', (key) => {
+      for (const env of ['production', 'staging']) {
+        expect(
+          problemsOf({ ...validProductionEnv(), NODE_ENV: env, [key]: 'development' }),
+        ).toContain(key);
+      }
+    });
+
     it('accepts the strict sign-in limits in production', () => {
       expect(
         problemsOf({

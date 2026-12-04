@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiProperty,
   ApiPropertyOptional,
@@ -42,6 +44,7 @@ import {
 } from '../access-control/access.decorators';
 import type { AuthPrincipal } from '../access-control/access.types';
 import { EventProcessorService } from './event-processor.service';
+import { OutboxItemResponse, TemplateResponse, TestSendResponse } from './notifications.dto';
 import { NotificationsService } from './notifications.service';
 import {
   type Channel,
@@ -105,6 +108,7 @@ class OutboxQuery {
   @IsOptional()
   @IsIn(['QUEUED', 'SENT', 'FAILED', 'SKIPPED'])
   status?: string;
+  @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) channel?: Channel;
   @ApiPropertyOptional({ default: 100 })
   @IsOptional()
   @Type(() => Number)
@@ -186,13 +190,18 @@ export class NotificationsAdminController {
 
   @Get('notification-templates')
   @RequirePlatformPermission('platform.notifications.manage')
-  templates() {
-    return this.notifications.listTemplates();
+  @ApiOperation({ summary: 'Templates by event, channel and language, with versions (E3.26)' })
+  @ApiOkResponse({ type: [TemplateResponse] })
+  templates(): Promise<TemplateResponse[]> {
+    return this.notifications.listTemplates() as unknown as Promise<TemplateResponse[]>;
   }
 
   @Post('notification-templates')
   @RequirePlatformPermission('platform.notifications.manage')
-  @ApiOperation({ summary: 'Create a DRAFT template version (variables are validated per event)' })
+  @ApiOperation({
+    summary: 'Create a DRAFT template version for SMS, push, in-app or email (E3.27)',
+  })
+  @ApiCreatedResponse({ type: TemplateResponse })
   createTemplate(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: TemplateDto) {
     return this.notifications.createTemplate(
       { ...body, title: body.title ?? null },
@@ -203,6 +212,8 @@ export class NotificationsAdminController {
   @Post('notification-templates/:id/activate')
   @RequirePlatformPermission('platform.notifications.manage')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Make a template version the active one (E3.28)' })
+  @ApiOkResponse({ type: TemplateResponse })
   activate(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -210,10 +221,26 @@ export class NotificationsAdminController {
     return this.notifications.activateTemplate(id, principal.userId);
   }
 
+  @Post('notification-templates/:id/test')
+  @RequirePlatformPermission('platform.notifications.manage')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Render a template with sample data and send it to the caller through the channel adapter (E3.29)',
+  })
+  @ApiOkResponse({ type: TestSendResponse })
+  testSend(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<TestSendResponse> {
+    return this.notifications.sendTest(id, principal.userId);
+  }
+
   @Get('notifications')
   @RequirePlatformPermission('platform.notifications.manage')
-  @ApiOperation({ summary: 'Communication log / outbox (development messages are inspected here)' })
-  async outbox(@Query() query: OutboxQuery) {
+  @ApiOperation({ summary: 'Communication log / outbox (E3.30)' })
+  @ApiOkResponse({ type: [OutboxItemResponse] })
+  async outbox(@Query() query: OutboxQuery): Promise<OutboxItemResponse[]> {
     const params: unknown[] = [];
     const where: string[] = [];
     if (query.bookingId) {
@@ -224,10 +251,15 @@ export class NotificationsAdminController {
       params.push(query.status);
       where.push(`status = $${params.length}`);
     }
+    if (query.channel) {
+      params.push(query.channel);
+      where.push(`channel = $${params.length}`);
+    }
     params.push(query.limit);
-    return this.dataSource.query<Record<string, unknown>[]>(
+    return this.dataSource.query<OutboxItemResponse[]>(
       `SELECT id, event_code AS "event", recipient_user_id AS "recipientUserId", channel, language, title, body,
               status, attempts, last_error AS "lastError", provider, booking_id AS "bookingId",
+              dedupe_key LIKE 'test:%' AS "isTest",
               created_at AS "createdAt", sent_at AS "sentAt"
          FROM notifications ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
         ORDER BY created_at DESC LIMIT $${params.length}`,

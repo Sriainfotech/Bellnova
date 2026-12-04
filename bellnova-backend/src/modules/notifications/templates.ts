@@ -24,11 +24,32 @@ export const EVENT_VARIABLES = {
 export type NotificationEvent = keyof typeof EVENT_VARIABLES;
 export const NOTIFICATION_EVENTS = Object.keys(EVENT_VARIABLES) as NotificationEvent[];
 
-export const CHANNELS = ['SMS', 'PUSH', 'IN_APP'] as const;
+export const CHANNELS = ['SMS', 'PUSH', 'IN_APP', 'EMAIL'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const LANGUAGES = ['en', 'te', 'hi'] as const;
 export type Language = (typeof LANGUAGES)[number];
+
+/** Example values for the template editor's preview and test-send. Fictional: no real person or booking. */
+export const SAMPLE_VARIABLES: Record<string, string> = {
+  reference: 'BN-SAMPLE-0001',
+  emergencyNumbers: '108, 112',
+  serviceCategory: 'BLS',
+  timeoutSeconds: '30',
+  vehicleRegistration: 'TS09 AB 1234',
+  invoiceNumber: 'INV-SAMPLE-0001',
+  amount: '₹1,000.00',
+  documentType: 'Vehicle insurance',
+  subjectLabel: 'TS09 AB 1234',
+  expiryDate: '2026-12-31',
+  daysRemaining: '7',
+  severity: 'HIGH',
+  category: 'Vehicle breakdown',
+  level: '1',
+  bookingReference: 'BN-SAMPLE-0001',
+  rating: '2',
+  organizationName: 'Sample Hospital',
+};
 
 /** Maximum SMS body length we accept for a single template (multi-part SMS allowed). */
 export const SMS_MAX_LENGTH = 480;

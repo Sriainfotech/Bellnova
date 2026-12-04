@@ -55,7 +55,10 @@ export class MetaController {
         otp: mode(this.config.get('OTP_PROVIDER', { infer: true }), 'development'),
         sms: mode(this.config.get('NOTIFICATIONS_SMS_PROVIDER', { infer: true }), 'development'),
         push: mode(this.config.get('NOTIFICATIONS_PUSH_PROVIDER', { infer: true }), 'development'),
-        email: 'not_configured',
+        email: mode(
+          this.config.get('NOTIFICATIONS_EMAIL_PROVIDER', { infer: true }),
+          'development',
+        ),
         paymentGateway: mode(this.config.get('PAYMENT_PROVIDER', { infer: true }), 'test'),
         bankPayouts: 'not_configured',
       },
