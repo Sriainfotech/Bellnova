@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+// No trailing slash: a doubled slash in the path to docs/api/openapi.json is not resolved on Linux (CI).
+const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]+$/, '');
 const committed = readFileSync(`${root}/src/api/schema.d.ts`, 'utf8');
 
 execFileSync(
@@ -17,7 +18,7 @@ execFileSync(
     '-o',
     `${root}/.tmp-schema.d.ts`,
   ],
-  { stdio: 'ignore' },
+  { stdio: ['ignore', 'ignore', 'inherit'] },
 );
 const fresh = readFileSync(`${root}/.tmp-schema.d.ts`, 'utf8');
 rmSync(`${root}/.tmp-schema.d.ts`);
