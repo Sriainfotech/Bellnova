@@ -20,11 +20,14 @@ async function verifyEveryWaitingDocument(page: Page, table: string): Promise<vo
   await expect(documents).toBeVisible();
   // Verify them one at a time: the list reloads after each decision.
   for (let guard = 0; guard < 12; guard += 1) {
-    const next = documents.getByRole('button', { name: /^Verify / }).first();
-    if ((await next.count()) === 0) break;
-    await next.click();
+    const waiting = documents.getByRole('button', { name: /^Verify / });
+    const before = await waiting.count();
+    if (before === 0) break;
+    await waiting.first().click();
     await expect(page.getByText(/verified\.$/).first()).toBeVisible();
-    await page.waitForTimeout(150);
+    // Wait for the reload to take that document off the list before looking for the next one;
+    // otherwise the next click can land on the row that is about to disappear.
+    await expect(waiting).toHaveCount(before - 1);
   }
   await expect(documents.getByRole('button', { name: /^Verify / })).toHaveCount(0);
 }

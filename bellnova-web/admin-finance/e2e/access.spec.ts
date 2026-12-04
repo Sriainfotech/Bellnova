@@ -66,7 +66,8 @@ test.describe('Users & access, Profile & security, Screen map (real backend)', (
       await expect(page.getByRole('main').getByRole('heading', { name })).toBeVisible();
     }
     await expect(page.getByRole('row', { name: /A-08/ })).toContainText('Available');
-    await expect(page.getByRole('row', { name: /F-0\d.*Phase 4/ }).first()).toBeVisible();
+    await expect(page.getByRole('row', { name: /F-04 / })).toContainText('Available');
+    await expect(page.getByRole('row', { name: /F-07/ })).toContainText('Phase 5');
   });
 
   test('the environment badge tells staging from production from local (S-02 note)', async ({

@@ -236,7 +236,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-02',
@@ -245,7 +245,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/tariffs',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-03',
@@ -254,7 +254,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/tax-and-fees',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-04',
@@ -263,7 +263,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/payments',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-04.2',
@@ -272,7 +272,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/payments/[bookingId]',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-05',
@@ -281,7 +281,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/invoices',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-06',
@@ -290,7 +290,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/ledger',
     permissions: [p.financeRead],
     phase: 4,
-    built: false,
+    built: true,
   },
   {
     id: 'F-07',

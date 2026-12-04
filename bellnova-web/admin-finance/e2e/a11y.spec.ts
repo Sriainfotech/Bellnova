@@ -103,6 +103,60 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectNoViolations(page, `A-11 template editor (${scheme})`);
     });
 
+    test('finance screens have no violations (Phase 4)', async ({ page }) => {
+      test.setTimeout(240_000); // seven screens, tabs and dialogs, each scanned by axe
+      await signIn(page, STAFF.financeA);
+      for (const [path, name] of [
+        ['/finance', 'F-01 Finance dashboard'],
+        ['/finance/tariffs', 'F-02 Tariffs'],
+        ['/finance/tax-and-fees', 'F-03 Tax and fees'],
+        ['/finance/payments', 'F-04 Payments'],
+        ['/finance/invoices', 'F-05 Invoices'],
+        ['/finance/ledger', 'F-06 Ledger'],
+      ] as const) {
+        await page.goto(path);
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        await expectNoViolations(page, `${name} (${scheme})`);
+      }
+
+      // The other tabs of the invoices screen.
+      await page.goto('/finance/invoices');
+      for (const tab of ['Credit notes', 'Hospital invoices']) {
+        await page.getByRole('tab', { name: tab }).click();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        await expectNoViolations(page, `F-05 ${tab} (${scheme})`);
+      }
+
+      // The tariff draft dialog.
+      await page.goto('/finance/tariffs');
+      await page.getByRole('button', { name: 'Start new draft' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page, `F-02 draft dialog (${scheme})`);
+
+      // The cancellation-rule dialog.
+      await page.goto('/finance/tax-and-fees');
+      await page.getByRole('button', { name: 'Propose change' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page, `F-03 proposal dialog (${scheme})`);
+
+      // A payment's detail screen and its capture dialog, reached through the list.
+      await page.goto('/finance/payments');
+      await page
+        .getByRole('table', { name: 'Payments by booking' })
+        .getByRole('row')
+        .filter({ hasText: 'Awaiting capture' })
+        .first()
+        .getByRole('link')
+        .click();
+      await expect(page.locator('[data-screen-id="F-04.2"]')).toBeVisible();
+      await expect(page.getByText(/^Loading/)).toHaveCount(0);
+      await expectNoViolations(page, `F-04.2 Payment detail (${scheme})`);
+      await page.getByRole('button', { name: 'Capture payment' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page, `F-04.2 capture dialog (${scheme})`);
+    });
+
     test('compliance screens have no violations (Phase 2)', async ({ page }) => {
       test.setTimeout(180_000); // nine screens and a dialog, each scanned by axe
       await signIn(page, STAFF.superAdmin);
