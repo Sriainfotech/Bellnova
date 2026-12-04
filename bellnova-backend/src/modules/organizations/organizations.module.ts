@@ -3,6 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
 import { RolesModule } from '../roles/roles.module';
 import { UsersModule } from '../users/users.module';
+import { HospitalsController } from './hospitals.controller';
+import { HospitalsService } from './hospitals.service';
 import { MembershipsService } from './memberships.service';
 import { Membership, Organization } from './organization.entity';
 import { OrganizationsController } from './organizations.controller';
@@ -16,8 +18,8 @@ import { OrganizationsService } from './organizations.service';
     RolesModule,
     AuditModule,
   ],
-  controllers: [OrganizationsController],
-  providers: [OrganizationsService, MembershipsService],
-  exports: [OrganizationsService, MembershipsService],
+  controllers: [OrganizationsController, HospitalsController],
+  providers: [OrganizationsService, MembershipsService, HospitalsService],
+  exports: [OrganizationsService, MembershipsService, HospitalsService],
 })
 export class OrganizationsModule {}

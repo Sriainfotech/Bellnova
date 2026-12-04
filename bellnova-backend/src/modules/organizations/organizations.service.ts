@@ -15,10 +15,11 @@ export class OrganizationsService {
     name: string,
     type: 'HOSPITAL' | 'FLEET_PARTNER',
     actorUserId: string,
+    status: 'ACTIVE' | 'SETUP_PENDING' = 'ACTIVE',
   ): Promise<Organization> {
     return this.dataSource.transaction(async (tx) => {
       const repo = tx.getRepository(Organization);
-      const organization = await repo.save(repo.create({ name: name.trim(), type }));
+      const organization = await repo.save(repo.create({ name: name.trim(), type, status }));
       await this.audit.record(
         {
           action: 'organization.created',
@@ -26,7 +27,7 @@ export class OrganizationsService {
           entityId: organization.id,
           organizationId: organization.id,
           actorUserId,
-          metadata: { organizationType: type },
+          metadata: { organizationType: type, status },
         },
         tx,
       );

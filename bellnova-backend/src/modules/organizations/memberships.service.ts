@@ -210,6 +210,7 @@ export class MembershipsService {
     });
   }
 
+  /** Refuses a suspended organisation. A SETUP_PENDING hospital can still receive its first admins. */
   private async loadActiveOrganization(
     tx: EntityManager,
     organizationId: string,
@@ -218,7 +219,7 @@ export class MembershipsService {
       .getRepository(Organization)
       .findOne({ where: { id: organizationId } });
     if (!organization) throw new NotFoundException('Organization not found');
-    if (organization.status !== 'ACTIVE') {
+    if (organization.status === 'SUSPENDED') {
       throw new ConflictException('Organization is suspended');
     }
     return organization;

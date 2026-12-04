@@ -14,7 +14,8 @@ import { User } from '../users/user.entity';
 
 /** PLATFORM = Bellnova operations (exactly one); HOSPITAL; FLEET_PARTNER (ambulance owner). */
 export type OrganizationType = 'PLATFORM' | 'HOSPITAL' | 'FLEET_PARTNER';
-export type OrganizationStatus = 'ACTIVE' | 'SUSPENDED';
+/** SETUP_PENDING: a console-created hospital that is not live yet. Members can be added; nobody can sign in. */
+export type OrganizationStatus = 'ACTIVE' | 'SUSPENDED' | 'SETUP_PENDING';
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
 
 @Entity({ name: 'organizations' })

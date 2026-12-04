@@ -26,13 +26,23 @@ export class CreateOrganizationDto {
   @ApiProperty({ enum: ['HOSPITAL', 'FLEET_PARTNER'] })
   @IsIn(['HOSPITAL', 'FLEET_PARTNER'])
   type!: 'HOSPITAL' | 'FLEET_PARTNER';
+
+  @ApiPropertyOptional({
+    enum: ['ACTIVE', 'SETUP_PENDING'],
+    default: 'ACTIVE',
+    description:
+      'SETUP_PENDING creates an organisation that cannot sign in until it is activated (a hospital needs a hospital admin first)',
+  })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'SETUP_PENDING'])
+  status?: 'ACTIVE' | 'SETUP_PENDING';
 }
 
 export class OrganizationResponse {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ enum: ['PLATFORM', 'HOSPITAL', 'FLEET_PARTNER'] }) type!: string;
-  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED', 'SETUP_PENDING'] }) status!: string;
   @ApiProperty() createdAt!: string;
 }
 
