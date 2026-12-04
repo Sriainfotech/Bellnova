@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -205,6 +205,15 @@ export class ExpiringQuery {
   @Min(0)
   @Max(365)
   withinDays: number = 30;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Also list documents whose date has passed (negative daysRemaining)',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
+  @IsBoolean()
+  includeExpired: boolean = false;
 }
 
 // --- Catalogue -------------------------------------------------------------------

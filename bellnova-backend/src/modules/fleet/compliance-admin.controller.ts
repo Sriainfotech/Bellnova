@@ -21,6 +21,12 @@ import type { AuthPrincipal } from '../access-control/access.types';
 import { CatalogueService } from './catalogue.service';
 import { CatalogueResponse, ReviewQueueResponse } from './dto/compliance-console.dto';
 import {
+  ExpiringDocumentResponse,
+  JobRunResponse,
+  RenewalResponse,
+  SweepResponse,
+} from './dto/expiry.dto';
+import {
   CreateEquipmentItemDto,
   ExpiringQuery,
   RequiredEquipmentDto,
@@ -123,16 +129,42 @@ export class ComplianceAdminController {
 
   @Get('expiring')
   @RequirePlatformPermission('platform.fleet.read')
-  @ApiOperation({ summary: 'Verified documents expiring within N days, across all partners' })
-  expiring(@Query() query: ExpiringQuery) {
-    return this.expiry.expiringDocuments(query.withinDays);
+  @ApiOperation({
+    summary:
+      'Verified documents expiring within N days, and with includeExpired the ones already expired (E3.01)',
+  })
+  @ApiOkResponse({ type: [ExpiringDocumentResponse] })
+  expiring(@Query() query: ExpiringQuery): Promise<ExpiringDocumentResponse[]> {
+    return this.expiry.expiringDocuments(query.withinDays, {
+      includeExpired: query.includeExpired,
+    });
+  }
+
+  @Get('expiry-sweep/runs')
+  @RequirePlatformPermission('platform.fleet.read')
+  @ApiOperation({ summary: 'The latest runs of the expiry sweep, scheduled and manual (E3.03)' })
+  @ApiOkResponse({ type: [JobRunResponse] })
+  sweepRuns(): Promise<JobRunResponse[]> {
+    return this.expiry.sweepRuns(10);
   }
 
   @Post('expiry-sweep')
   @RequirePlatformPermission('platform.compliance.review')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Run the expiry sweep now (it also runs on a schedule)' })
-  sweep(@CurrentPrincipal() principal: AuthPrincipal) {
+  @ApiOperation({ summary: 'Run the expiry sweep now (it also runs on a schedule) (E3.02)' })
+  @ApiOkResponse({ type: SweepResponse })
+  sweep(@CurrentPrincipal() principal: AuthPrincipal): Promise<SweepResponse> {
     return this.expiry.sweep(principal.userId);
+  }
+
+  @Get('renewals')
+  @RequirePlatformPermission('platform.compliance.review')
+  @ApiOperation({
+    summary:
+      'Renewals submitted while the current document is still valid, awaiting review (E3.04)',
+  })
+  @ApiOkResponse({ type: [RenewalResponse] })
+  renewals(): Promise<RenewalResponse[]> {
+    return this.expiry.renewals();
   }
 }

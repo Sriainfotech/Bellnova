@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { DomainEventsModule } from './common/events/domain-events';
+import { JobsModule } from './common/jobs/jobs.module';
 import { RequestLoggingMiddleware } from './common/logging/request-logging.middleware';
 import { CorrelationIdMiddleware } from './common/request-context/correlation-id.middleware';
 import { validateEnvironment } from './config/env.validation';
@@ -47,6 +48,7 @@ import { StorageModule } from './storage/storage.module';
     }),
     DatabaseModule,
     DomainEventsModule,
+    JobsModule,
     RedisModule,
     StorageModule,
     HealthModule,

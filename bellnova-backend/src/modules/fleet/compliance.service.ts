@@ -460,10 +460,12 @@ export class ComplianceService {
     manager: EntityManager,
     organizationId: string,
     vehicles: Vehicle[],
+    /** Evaluate as of this day (YYYY-MM-DD) instead of today. Used by the expiry sweep. */
+    asOf?: string,
   ): Promise<Map<string, EligibilityDetail>> {
     const result = new Map<string, EligibilityDetail>();
     if (vehicles.length === 0) return result;
-    const today = this.today();
+    const today = asOf ?? this.today();
     const partner = await this.partnerFacts(manager, organizationId, today);
     const required = await this.requiredDocumentTypes(manager, 'VEHICLE');
     const docs = await manager.getRepository(ComplianceDocument).find({
@@ -682,51 +684,72 @@ export class ComplianceService {
     actorUserId: string | null,
     work: (tx: EntityManager) => Promise<T>,
   ): Promise<T> {
-    const events: Extract<DomainEvent, { type: 'vehicle.eligibility_changed' }>[] = [];
+    let events: EligibilityChangedEvent[] = [];
     const result = await this.dataSource.transaction(async (tx) => {
       const before = await this.snapshotEligibility(tx, organizationId, scope);
       const outcome = await work(tx);
       const after = await this.snapshotEligibility(tx, organizationId, scope);
-      for (const [vehicleId, now] of after) {
-        const was = before.get(vehicleId);
-        if (!was || was.status === now.status) continue;
-        const reasons = now.facts.map(publicReason);
-        const at = new Date();
-        await this.audit.record(
-          {
-            action: 'compliance.eligibility_changed',
-            entityType: 'vehicle',
-            entityId: vehicleId,
-            organizationId,
-            actorUserId,
-            metadata: {
-              from: was.status,
-              to: now.status,
-              reasons: now.facts.map((f) => f.code),
-            },
-          },
-          tx,
-        );
-        events.push({
-          type: 'vehicle.eligibility_changed',
-          vehicleId,
-          organizationId,
-          from: was.status,
-          to: now.status,
-          reasons,
-          at: at.toISOString(),
-        });
-      }
+      events = await this.recordEligibilityChanges(tx, organizationId, before, after, actorUserId);
       return outcome;
     });
-    for (const event of events) await this.events.publish(event);
+    await this.publishEligibilityChanges(events);
     return result;
   }
 
-  private async snapshotEligibility(
+  /**
+   * For every vehicle whose status differs between `before` and `after`: the audit row
+   * `compliance.eligibility_changed` (inside the caller's transaction) and the event to publish
+   * after the commit.
+   */
+  async recordEligibilityChanges(
+    tx: EntityManager,
+    organizationId: string,
+    before: Map<string, EligibilityDetail>,
+    after: Map<string, EligibilityDetail>,
+    actorUserId: string | null,
+  ): Promise<EligibilityChangedEvent[]> {
+    const events: EligibilityChangedEvent[] = [];
+    for (const [vehicleId, now] of after) {
+      const was = before.get(vehicleId);
+      if (!was || was.status === now.status) continue;
+      await this.audit.record(
+        {
+          action: 'compliance.eligibility_changed',
+          entityType: 'vehicle',
+          entityId: vehicleId,
+          organizationId,
+          actorUserId,
+          metadata: {
+            from: was.status,
+            to: now.status,
+            reasons: now.facts.map((f) => f.code),
+          },
+        },
+        tx,
+      );
+      events.push({
+        type: 'vehicle.eligibility_changed',
+        vehicleId,
+        organizationId,
+        from: was.status,
+        to: now.status,
+        reasons: now.facts.map(publicReason),
+        at: new Date().toISOString(),
+      });
+    }
+    return events;
+  }
+
+  /** Publish after the transaction committed: a rolled-back change publishes nothing. */
+  async publishEligibilityChanges(events: EligibilityChangedEvent[]): Promise<void> {
+    for (const event of events) await this.events.publish(event);
+  }
+
+  async snapshotEligibility(
     manager: EntityManager,
     organizationId: string,
     scope: { vehicleIds: string[] } | 'ALL',
+    asOf?: string,
   ): Promise<Map<string, EligibilityDetail>> {
     const repo = manager.getRepository(Vehicle);
     const vehicles =
@@ -735,7 +758,7 @@ export class ComplianceService {
         : scope.vehicleIds.length === 0
           ? []
           : await repo.find({ where: { organizationId, id: In(scope.vehicleIds) } });
-    return this.vehicleEligibilityDetails(manager, organizationId, vehicles);
+    return this.vehicleEligibilityDetails(manager, organizationId, vehicles, asOf);
   }
 
   /** Which vehicles a decision on this subject can change the eligibility of. */
@@ -774,6 +797,8 @@ const toLegacy = (facts: readonly EligibilityFact[]): Eligibility => ({
   eligible: facts.length === 0,
   blockingReasons: facts.map(reasonText),
 });
+
+export type EligibilityChangedEvent = Extract<DomainEvent, { type: 'vehicle.eligibility_changed' }>;
 
 export interface EligibilityDetail {
   vehicleId: string;

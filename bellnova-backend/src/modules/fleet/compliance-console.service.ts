@@ -9,6 +9,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { maskPhone } from '../users/phone';
 import { addDays, stageOf } from './compliance-rules';
+import { NOT_SUPERSEDED_SQL } from './expiry.service';
 import {
   ComplianceService,
   type EligibilityDetail,
@@ -96,8 +97,9 @@ export class ComplianceConsoleService {
     if (permissions.has('platform.fleet.read')) {
       const today = this.compliance.today();
       summary.expiringWithin30 = await count(
-        `SELECT count(*)::int AS n FROM compliance_documents
-          WHERE verification_status = 'VERIFIED' AND expiry_date BETWEEN $1::date AND $2::date`,
+        `SELECT count(*)::int AS n FROM compliance_documents d
+          WHERE d.verification_status = 'VERIFIED' AND d.expiry_date BETWEEN $1::date AND $2::date
+            AND ${NOT_SUPERSEDED_SQL}`,
         [today, addDays(today, 30)],
       );
       const vehicles = await this.dataSource.getRepository(Vehicle).find({ take: MAX_COMPUTED });

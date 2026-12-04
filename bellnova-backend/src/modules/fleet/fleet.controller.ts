@@ -356,6 +356,6 @@ export class FleetController {
   @ApiOperation({ summary: 'Verified documents expiring within N days (expiry dashboard)' })
   async expiring(@CurrentAccess() access: AccessContext, @Query() query: ExpiringQuery) {
     await this.compliance.assertFleetPartner(orgId(access));
-    return this.expiry.expiringDocuments(query.withinDays, orgId(access));
+    return this.expiry.expiringDocuments(query.withinDays, { organizationId: orgId(access) });
   }
 }
