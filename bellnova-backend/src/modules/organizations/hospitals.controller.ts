@@ -18,6 +18,7 @@ import {
   DepartmentResponse,
   HospitalListQuery,
   HospitalPageResponse,
+  HospitalResponse,
   OrganizationStatusDto,
 } from './dto/hospitals.dto';
 import { OrganizationResponse } from './dto/organizations.dto';
@@ -36,6 +37,17 @@ export class HospitalsController {
   @ApiOkResponse({ type: HospitalPageResponse })
   list(@Query() query: HospitalListQuery): Promise<HospitalPageResponse> {
     return this.hospitals.list(query);
+  }
+
+  @Get('admin/hospitals/:organizationId')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
+  @RequirePlatformPermission('platform.organizations.read')
+  @ApiOperation({ summary: 'One hospital with departments, portal admins and status (A-03.2)' })
+  @ApiOkResponse({ type: HospitalResponse })
+  get(
+    @Param('organizationId', new ParseUUIDPipe()) organizationId: string,
+  ): Promise<HospitalResponse> {
+    return this.hospitals.get(organizationId);
   }
 
   @Post('organizations/:organizationId/status')

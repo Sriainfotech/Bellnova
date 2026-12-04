@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
@@ -219,6 +219,18 @@ describe('Hospitals (e2e)', () => {
       expect(JSON.stringify(res.body)).not.toContain(adminPhone);
     });
 
+    it('returns one hospital with its admin masked, 404 for anything that is not a hospital', async () => {
+      const res = await get(`/admin/hospitals/${hospitalId}`, superAdmin).expect(200);
+      contract.assertResponse('get', '/api/v1/admin/hospitals/{organizationId}', 200, res.body);
+      expect(res.body).toMatchObject({ id: hospitalId, name: hospitalName });
+      expect(res.body.admins).toHaveLength(1);
+      expect(res.body.admins[0].phone).toMatch(/^\+91\*+\d{4}$/);
+      expect(JSON.stringify(res.body)).not.toContain(adminPhone);
+      await get(`/admin/hospitals/${randomUUID()}`, superAdmin).expect(404);
+      await get('/admin/hospitals/not-a-uuid', superAdmin).expect(400);
+      await get(`/admin/hospitals/${hospitalId}`, outsider).expect(403);
+    });
+
     it('activates with a reason, audits it and lets the admin in', async () => {
       const res = await post(`/organizations/${hospitalId}/status`, superAdmin, {
         status: 'ACTIVE',
@@ -327,7 +339,11 @@ describe('Hospitals (e2e)', () => {
 
   describe('authorization matrix (every Phase 3 hospital route)', () => {
     it('lets Super Admin and the compliance officer read; keeps everyone else out', async () => {
-      const reads = ['/admin/hospitals', `/organizations/${hospitalId}/departments`];
+      const reads = [
+        '/admin/hospitals',
+        `/admin/hospitals/${hospitalId}`,
+        `/organizations/${hospitalId}/departments`,
+      ];
       for (const route of reads) {
         await get(route, superAdmin).expect(200);
         await get(route, outsider).expect(403);

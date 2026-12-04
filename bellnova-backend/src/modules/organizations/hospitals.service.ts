@@ -88,6 +88,16 @@ export class HospitalsService {
     };
   }
 
+  /** One hospital with its departments and portal admins (A-03.2). */
+  async get(organizationId: string): Promise<HospitalResponse> {
+    const [row] = await this.dataSource.query<HospitalRow[]>(
+      `${HOSPITAL_SELECT} WHERE o.type = 'HOSPITAL' AND o.id = $1`,
+      [organizationId],
+    );
+    if (!row) throw new NotFoundException('Hospital not found');
+    return this.toResponse(row);
+  }
+
   async listDepartments(organizationId: string): Promise<DepartmentResponse[]> {
     await this.requireOrganization(organizationId);
     return this.dataSource.query<DepartmentResponse[]>(
