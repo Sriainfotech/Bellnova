@@ -72,6 +72,7 @@ test.describe('A-03 hospitals', () => {
     await page.getByRole('button', { name: 'Add hospital admin' }).click();
     const admin = page.getByRole('dialog');
     await admin.getByLabel('Mobile number').fill(adminPhone);
+    await admin.getByLabel('Reason').fill('E2E: first portal admin of the new hospital');
     await admin.getByRole('button', { name: 'Add admin' }).click();
     await expect(page.getByText(/Hospital admin added/)).toBeVisible();
     // The number is masked on screen.
@@ -270,6 +271,13 @@ test.describe('A-10 quality and audit', () => {
     const before = await log.getByRole('row').count();
     await more.click();
     await expect.poll(async () => log.getByRole('row').count()).toBeGreaterThan(before);
+  });
+
+  test('the integrity check says how many entries it checked', async ({ page }) => {
+    await signIn(page, STAFF.superAdmin);
+    await page.goto('/admin/audit');
+    await page.getByRole('button', { name: 'Check that the log is intact' }).click();
+    await expect(page.getByText(/The audit log is intact: \d+ entries checked/)).toBeVisible();
   });
 
   test('incidents and complaints are listed read-only', async ({ page }) => {

@@ -146,7 +146,7 @@ function ZonesTab({ canPropose, onProposed }: TabProps) {
                       <Button
                         variant="secondary"
                         className="btn-sm"
-                        aria-label={`Propose a change to ${zone.name}`}
+                        aria-label={`Propose change: ${zone.name}`}
                         onClick={() => setProposal({ kind: 'zone-edit', zone })}
                       >
                         Propose change
@@ -218,7 +218,7 @@ function CategoriesTab({ canPropose, onProposed }: TabProps) {
                     <Button
                       variant="secondary"
                       className="btn-sm"
-                      aria-label={`Propose a change to ${c.name}`}
+                      aria-label={`Propose change: ${c.name}`}
                       onClick={() => setProposal({ kind: 'category-edit', category: c })}
                     >
                       Propose change
@@ -294,7 +294,7 @@ function SettingsTab({ canPropose, onProposed }: TabProps) {
                     <Button
                       variant="secondary"
                       className="btn-sm"
-                      aria-label={`Propose a change to ${settingLabel(s.key)}`}
+                      aria-label={`Propose change: ${settingLabel(s.key)}`}
                       onClick={() => setProposal({ kind: 'setting-edit', setting: s })}
                     >
                       Propose change

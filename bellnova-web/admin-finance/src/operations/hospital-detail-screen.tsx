@@ -25,6 +25,7 @@ export function HospitalDetailScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [department, setDepartment] = useState('');
   const [phone, setPhone] = useState('');
+  const [adminReason, setAdminReason] = useState('');
 
   const fetchHospital = useCallback(
     async () =>
@@ -221,19 +222,27 @@ export function HospitalDetailScreen() {
           open
           title="Add a hospital admin"
           submitLabel="Add admin"
-          canSubmit={PHONE_HINT_PATTERN.test(normalisePhoneInput(phone))}
+          canSubmit={
+            PHONE_HINT_PATTERN.test(normalisePhoneInput(phone)) && adminReason.trim().length >= 3
+          }
           onClose={() => {
             setDialog(null);
             setPhone('');
+            setAdminReason('');
           }}
           onSubmit={async () => {
             unwrap(
               await api.POST('/api/v1/organizations/{organizationId}/memberships', {
                 params: { path: { organizationId } },
-                body: { phone: normalisePhoneInput(phone), roles: ['HOSPITAL_ADMIN'] },
+                body: {
+                  phone: normalisePhoneInput(phone),
+                  roles: ['HOSPITAL_ADMIN'],
+                  reason: adminReason.trim(),
+                },
               }),
             );
             setPhone('');
+            setAdminReason('');
             setNotice('Hospital admin added. They sign in with this mobile number.');
             reload();
           }}
@@ -246,6 +255,13 @@ export function HospitalDetailScreen() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             hint="With the country code, for example +91 98765 43210"
+            required
+          />
+          <TextField
+            label="Reason"
+            value={adminReason}
+            onChange={(e) => setAdminReason(e.target.value)}
+            hint="Kept in the audit log"
             required
           />
         </FormDialog>
