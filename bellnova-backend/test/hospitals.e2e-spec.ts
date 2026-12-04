@@ -194,8 +194,11 @@ describe('Hospitals (e2e)', () => {
       const res = await post(`/organizations/${hospitalId}/memberships`, superAdmin, {
         phone: adminPhone,
         roles: ['HOSPITAL_ADMIN'],
+        reason: 'E2E: first portal admin of the new hospital',
       }).expect(201);
       adminMembershipId = res.body.id as string;
+      const [audit] = await auditRows('membership.created', adminMembershipId);
+      expect(audit.reason).toBe('E2E: first portal admin of the new hospital');
       hospitalAdmin = await login(adminPhone);
       await get(`/organizations/${hospitalId}`, hospitalAdmin).expect(403);
     });

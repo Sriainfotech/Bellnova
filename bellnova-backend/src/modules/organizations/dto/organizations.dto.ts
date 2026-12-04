@@ -61,6 +61,15 @@ export class AddMemberDto {
   @ArrayUnique()
   @Matches(ROLE_CODE, { each: true })
   roles!: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Why this person is added. The Admin Console always sends it; it is stored in the audit log.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 export class UpdateMembershipDto {

@@ -2795,6 +2795,8 @@ export interface components {
              *     ]
              */
             roles: string[];
+            /** @description Why this person is added. The Admin Console always sends it; it is stored in the audit log. */
+            reason?: string;
         };
         UpdateMembershipDto: {
             /**

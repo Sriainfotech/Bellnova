@@ -111,7 +111,7 @@ export class OrganizationsController {
       body.phone,
       body.roles,
       principal.userId,
-      { viaPlatformOverride: access.viaPlatformOverride },
+      { viaPlatformOverride: access.viaPlatformOverride, reason: body.reason?.trim() || undefined },
     );
     return toMembershipResponse(membership);
   }
