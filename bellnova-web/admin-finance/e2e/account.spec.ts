@@ -28,6 +28,8 @@ test.describe('Profile & security (S-01, real backend)', () => {
     await page.goto('/account/security');
     const table = page.getByRole('table', { name: 'Your active sessions' });
     await expect(table).toBeVisible();
+    // Wait for the rows to load (this device is one of them) before counting.
+    await expect(table.getByRole('row').nth(1)).toBeVisible();
     const before = await table.getByRole('row').count();
 
     const other = await browser.newContext();
