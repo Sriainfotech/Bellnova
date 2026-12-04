@@ -1,5 +1,5 @@
 import { Controller, Get, type INestApplication } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID as randomUuid } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
@@ -8,6 +8,7 @@ import type { AuditLog } from '../src/modules/audit/audit-log.entity';
 import { MembershipsService } from '../src/modules/organizations/memberships.service';
 import { Organization } from '../src/modules/organizations/organization.entity';
 import { createTestApp } from './create-test-app';
+import { createContractValidator } from './support/openapi-contract';
 
 /** A route that (deliberately) declares no access policy. */
 @Controller('e2e-no-policy')
@@ -431,6 +432,165 @@ describe('Identity, organisation isolation, RBAC and audit (e2e)', () => {
         .set(bearer(hospitalAdmin))
         .expect(403);
       await http().get('/api/v1/audit-logs/integrity').set(bearer(hospitalAdmin)).expect(403);
+    });
+
+    describe('platform-wide search (E3.16)', () => {
+      interface Item {
+        sequence: string;
+        action: string;
+        entityType: string;
+        entityId: string | null;
+        organizationId: string | null;
+        reason: string | null;
+        occurredAt: string;
+        actorUserId: string | null;
+        actorName: string | null;
+        actorRoles: string[];
+        organizationName: string | null;
+      }
+      const search = async (query: string, who: Tokens = superAdmin) =>
+        (await http().get(`/api/v1/audit-logs${query}`).set(bearer(who)).expect(200)).body as {
+          items: Item[];
+          nextBeforeSequence: string | null;
+        };
+      let superAdminUserId: string;
+
+      beforeAll(async () => {
+        const [row] = await dataSource.query<{ id: string }[]>(
+          'SELECT id FROM users WHERE phone_e164 = $1',
+          [superAdminPhone],
+        );
+        superAdminUserId = row.id;
+      });
+
+      it('returns newest first with the actor, role and organisation name, in the documented shape', async () => {
+        const res = await http()
+          .get('/api/v1/audit-logs?limit=20')
+          .set(bearer(superAdmin))
+          .expect(200);
+        createContractValidator(app).assertResponse('get', '/api/v1/audit-logs', 200, res.body);
+        const items = (res.body as { items: Item[] }).items;
+        expect(items.length).toBeGreaterThan(3);
+        const sequences = items.map((i) => BigInt(i.sequence));
+        expect(sequences).toEqual([...sequences].sort((a, b) => (a < b ? 1 : -1)));
+        const created = items.find((i) => i.action === 'membership.created' && i.actorUserId);
+        expect(created?.actorRoles).toContain('SUPER_ADMIN');
+        const org = items.find((i) => i.organizationId === hospitalA);
+        expect(org?.organizationName).toEqual(expect.any(String));
+      });
+
+      it('filters by actor, action prefix, entity and organisation', async () => {
+        const byActor = await search(`?actor=${superAdminUserId}&limit=100`);
+        expect(byActor.items.length).toBeGreaterThan(0);
+        expect(byActor.items.every((i) => i.actorUserId === superAdminUserId)).toBe(true);
+
+        const byAction = await search('?action=membership.&limit=100');
+        expect(byAction.items.length).toBeGreaterThan(0);
+        expect(byAction.items.every((i) => i.action.startsWith('membership.'))).toBe(true);
+        const exact = await search('?action=membership.updated&limit=100');
+        expect(exact.items.every((i) => i.action === 'membership.updated')).toBe(true);
+
+        const byEntity = await search(
+          `?entityType=membership&entityId=${deskAgentMembershipId}&limit=100`,
+        );
+        expect(byEntity.items.map((i) => i.action)).toEqual(
+          expect.arrayContaining(['membership.created', 'membership.updated']),
+        );
+        expect(byEntity.items.every((i) => i.entityId === deskAgentMembershipId)).toBe(true);
+
+        const byOrg = await search(`?organizationId=${hospitalA}&limit=100`);
+        expect(byOrg.items.length).toBeGreaterThan(0);
+        expect(byOrg.items.every((i) => i.organizationId === hospitalA)).toBe(true);
+
+        // Filters combine with AND: the person who made the change, in that organisation, for that action.
+        const suspension = byEntity.items.find((i) => i.action === 'membership.updated');
+        const combined = await search(
+          `?organizationId=${hospitalA}&action=membership.updated&actor=${suspension?.actorUserId as string}`,
+        );
+        expect(combined.items.map((i) => i.entityId)).toContain(deskAgentMembershipId);
+        expect(combined.items.every((i) => i.actorUserId === suspension?.actorUserId)).toBe(true);
+        const none = await search(
+          `?organizationId=${hospitalA}&action=membership.updated&actor=${randomUuid()}`,
+        );
+        expect(none.items).toEqual([]);
+      });
+
+      it('filters by dates: a plain "to" date includes that whole day', async () => {
+        const day = new Date().toISOString().slice(0, 10);
+        const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+        const today = await search(`?organizationId=${hospitalA}&from=${day}&to=${day}&limit=100`);
+        expect(today.items.length).toBeGreaterThan(0);
+        expect((await search(`?from=${tomorrow}`)).items).toEqual([]);
+        expect((await search(`?to=${yesterday}&organizationId=${hospitalA}`)).items).toEqual([]);
+        const moment = await search(
+          `?organizationId=${hospitalA}&to=${new Date(Date.now() + 60_000).toISOString()}`,
+        );
+        expect(moment.items.length).toBeGreaterThan(0);
+      });
+
+      it('searches words in the reason, action and entity type, treating % and _ literally', async () => {
+        const byReason = await search('?q=discharge%20desk&limit=100');
+        expect(byReason.items.some((i) => i.entityId === deskAgentMembershipId)).toBe(true);
+        const byAction = await search('?q=membership.created&limit=100');
+        expect(byAction.items.length).toBeGreaterThan(0);
+        expect((await search(`?q=${encodeURIComponent('%')}`)).items).toEqual([]);
+        // "_" is a letter to look for, not "any one character": every hit really contains one.
+        const underscore = await search(`?q=${encodeURIComponent('_')}&limit=100`);
+        expect(underscore.items.length).toBeGreaterThan(0);
+        expect(
+          underscore.items.every((i) =>
+            [i.action, i.entityType, i.reason ?? '', i.actorName ?? ''].some((t) =>
+              t.includes('_'),
+            ),
+          ),
+        ).toBe(true);
+        expect((await search('?q=zzz-no-such-words-zzz')).items).toEqual([]);
+      });
+
+      it('pages by sequence without gaps or repeats', async () => {
+        const seen: string[] = [];
+        let before: string | null = null;
+        for (let page = 0; page < 3; page += 1) {
+          const res: { items: Item[]; nextBeforeSequence: string | null } = await search(
+            `?limit=2${before ? `&beforeSequence=${before}` : ''}`,
+          );
+          expect(res.items).toHaveLength(2);
+          expect(res.nextBeforeSequence).toBe(res.items[1].sequence);
+          seen.push(...res.items.map((i) => i.sequence));
+          before = res.nextBeforeSequence;
+        }
+        expect(new Set(seen).size).toBe(6);
+        const numeric = seen.map((x) => BigInt(x));
+        expect(numeric).toEqual([...numeric].sort((a, b) => (a < b ? 1 : -1)));
+        const all = await search('?limit=100');
+        expect(all.items.slice(0, 6).map((i) => i.sequence)).toEqual(seen);
+      });
+
+      it('has no next page when the results are fewer than the limit', async () => {
+        const res = await search(`?organizationId=${hospitalA}&limit=100`);
+        expect(res.nextBeforeSequence).toBeNull();
+      });
+
+      it('refuses malformed filters', async () => {
+        for (const bad of [
+          '?actor=not-a-uuid',
+          '?organizationId=1234',
+          '?from=yesterday',
+          '?to=31-12-2026',
+          '?limit=0',
+          '?limit=101',
+          '?beforeSequence=abc',
+        ]) {
+          await http().get(`/api/v1/audit-logs${bad}`).set(bearer(superAdmin)).expect(400);
+        }
+      });
+
+      it('is for people with the platform audit permission only', async () => {
+        await http().get('/api/v1/audit-logs').set(bearer(hospitalAdmin)).expect(403);
+        await http().get('/api/v1/audit-logs').set(bearer(fleetOwner)).expect(403);
+        await http().get('/api/v1/audit-logs').expect(401);
+      });
     });
 
     it('reports an intact hash chain', async () => {

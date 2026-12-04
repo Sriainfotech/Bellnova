@@ -144,24 +144,24 @@ export class AuditService {
       params.push(value);
       where.push(sql(params.length));
     };
-    if (filters.actor) add((n) => `a.actor_user_id = ${n}`, filters.actor);
-    if (filters.action) add((n) => `a.action ILIKE ${n}`, `${escapeLike(filters.action)}%`);
-    if (filters.entityType) add((n) => `a.entity_type = ${n}`, filters.entityType);
-    if (filters.entityId) add((n) => `a.entity_id = ${n}`, filters.entityId);
-    if (filters.organizationId) add((n) => `a.organization_id = ${n}`, filters.organizationId);
-    if (filters.from) add((n) => `a.occurred_at >= ${n}::timestamptz`, filters.from);
+    if (filters.actor) add((n) => `a.actor_user_id = $${n}`, filters.actor);
+    if (filters.action) add((n) => `a.action ILIKE $${n}`, `${escapeLike(filters.action)}%`);
+    if (filters.entityType) add((n) => `a.entity_type = $${n}`, filters.entityType);
+    if (filters.entityId) add((n) => `a.entity_id = $${n}`, filters.entityId);
+    if (filters.organizationId) add((n) => `a.organization_id = $${n}`, filters.organizationId);
+    if (filters.from) add((n) => `a.occurred_at >= $${n}::timestamptz`, filters.from);
     if (filters.to) {
       if (DATE_ONLY.test(filters.to)) {
-        add((n) => `a.occurred_at < (${n}::date + 1)::timestamptz`, filters.to);
+        add((n) => `a.occurred_at < ($${n}::date + 1)::timestamptz`, filters.to);
       } else {
-        add((n) => `a.occurred_at <= ${n}::timestamptz`, filters.to);
+        add((n) => `a.occurred_at <= $${n}::timestamptz`, filters.to);
       }
     }
-    if (filters.beforeSequence) add((n) => `a.sequence < ${n}`, filters.beforeSequence);
+    if (filters.beforeSequence) add((n) => `a.sequence < $${n}`, filters.beforeSequence);
     if (filters.q?.trim()) {
       add(
         (n) =>
-          `(a.action ILIKE ${n} OR a.entity_type ILIKE ${n} OR a.reason ILIKE ${n} OR u.display_name ILIKE ${n})`,
+          `(a.action ILIKE $${n} OR a.entity_type ILIKE $${n} OR a.reason ILIKE $${n} OR u.display_name ILIKE $${n})`,
         `%${escapeLike(filters.q)}%`,
       );
     }
@@ -185,7 +185,7 @@ export class AuditService {
          LEFT JOIN organizations o ON o.id = a.organization_id
         ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
         ORDER BY a.sequence DESC
-        LIMIT ${params.length}`,
+        LIMIT $${params.length}`,
       params,
     );
     return rows.map((row) => {
