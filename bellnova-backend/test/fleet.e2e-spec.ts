@@ -3,7 +3,11 @@ import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import { DomainEvents, type DomainEvent } from '../src/common/events/domain-events';
+import { JobRunner } from '../src/common/jobs/job-runner';
 import { addDays, todayIn } from '../src/modules/fleet/compliance-rules';
+import { ComplianceService } from '../src/modules/fleet/compliance.service';
+import { EXPIRY_SWEEP_JOB } from '../src/modules/fleet/expiry.service';
 import { MembershipsService } from '../src/modules/organizations/memberships.service';
 import { Organization } from '../src/modules/organizations/organization.entity';
 import { createTestApp } from './create-test-app';
@@ -606,6 +610,200 @@ describe('Fleet partners, vehicles, crew and compliance (e2e)', () => {
       );
       await http().get('/api/v1/compliance/expiring').set(auth(ownerA)).expect(403);
       await http().get('/api/v1/compliance/expiring').set(auth(officer)).expect(200);
+    });
+  });
+
+  /**
+   * Phase 3 (E3.01 to E3.04): the sweep over time, with a controlled clock, and its job lock and run records.
+   * "Today" is read through ComplianceService.today(), so the test moves it forward instead of editing dates.
+   */
+  describe('expiry sweep over time (controlled clock, job runs)', () => {
+    type EligibilityChanged = Extract<DomainEvent, { type: 'vehicle.eligibility_changed' }>;
+    const changes: EligibilityChanged[] = [];
+    const sweepNow = (who: Tokens = officer) =>
+      http().post('/api/v1/compliance/expiry-sweep').set(auth(who));
+    const eligibilityAudits = async () =>
+      Number(
+        (
+          await dataSource.query<{ n: string }[]>(
+            `SELECT count(*) AS n FROM audit_logs
+              WHERE action = 'compliance.eligibility_changed' AND entity_id = $1`,
+            [vehicleId],
+          )
+        )[0].n,
+      );
+
+    beforeAll(() => {
+      app.get(DomainEvents).subscribe('vehicle.eligibility_changed', (event) => {
+        changes.push(event);
+        return Promise.resolve();
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps today and the days ahead in the lists, and shows expired ones only when asked', async () => {
+      const soon = (
+        await http().get('/api/v1/compliance/expiring?withinDays=30').set(auth(officer)).expect(200)
+      ).body as { documentType: string; daysRemaining: number }[];
+      expect(soon.every((d) => d.daysRemaining >= 0 && d.daysRemaining <= 30)).toBe(true);
+      const all = (
+        await http()
+          .get('/api/v1/compliance/expiring?withinDays=30&includeExpired=true')
+          .set(auth(officer))
+          .expect(200)
+      ).body as { daysRemaining: number }[];
+      expect(all.length).toBeGreaterThanOrEqual(soon.length);
+    });
+
+    it('marks the vehicle EXPIRED once, with one event, one audit row and a run record, when a date passes', async () => {
+      // The renewal verified in the previous test runs out in 20 days; move the clock to the day after.
+      const later = addDays(today(), 21);
+      jest.spyOn(app.get(ComplianceService), 'today').mockReturnValue(later);
+      const auditsBefore = await eligibilityAudits();
+      const eventsBefore = changes.filter((e) => e.vehicleId === vehicleId).length;
+
+      const live = await http()
+        .get(`${base(fleetA)}/vehicles/${vehicleId}`)
+        .set(auth(ownerA))
+        .expect(200);
+      expect(live.body.complianceStatus).toBe('APPROVED');
+      expect(live.body.dispatchEligibility.eligible).toBe(false); // immediately, before any sweep
+
+      const expired = (
+        await http()
+          .get('/api/v1/compliance/expiring?withinDays=0&includeExpired=true')
+          .set(auth(officer))
+          .expect(200)
+      ).body as { documentType: string; subjectId: string; daysRemaining: number }[];
+      expect(expired).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            documentType: 'VEHICLE_INSURANCE',
+            subjectId: vehicleId,
+            daysRemaining: -1,
+          }),
+        ]),
+      );
+      const upcoming = (
+        await http().get('/api/v1/compliance/expiring?withinDays=30').set(auth(officer)).expect(200)
+      ).body as { subjectId: string }[];
+      expect(upcoming.some((d) => d.subjectId === vehicleId)).toBe(false);
+
+      const sweep = await sweepNow().expect(200);
+      expect(sweep.body).toMatchObject({
+        today: later,
+        skipped: false,
+        run: {
+          jobKey: EXPIRY_SWEEP_JOB,
+          trigger: 'MANUAL',
+          outcome: 'COMPLETED',
+          summary: { evaluatedOn: later },
+        },
+      });
+      expect(sweep.body.expired).toEqual(
+        expect.arrayContaining([
+          { subjectType: 'VEHICLE', subjectId: vehicleId, organizationId: fleetA },
+        ]),
+      );
+      expect(sweep.body.run.summary.expiredSubjects).toBeGreaterThanOrEqual(1);
+      expect(sweep.body.run.summary.eligibilityChanges).toBeGreaterThanOrEqual(1);
+
+      const mine = changes.filter((e) => e.vehicleId === vehicleId);
+      expect(mine).toHaveLength(eventsBefore + 1);
+      expect(mine.at(-1)).toMatchObject({
+        organizationId: fleetA,
+        from: 'ELIGIBLE',
+        to: 'INELIGIBLE',
+        reasons: expect.arrayContaining([expect.objectContaining({ code: 'DOCUMENT_EXPIRED' })]),
+      });
+      expect(await eligibilityAudits()).toBe(auditsBefore + 1);
+      const after = await http()
+        .get(`${base(fleetA)}/vehicles/${vehicleId}`)
+        .set(auth(ownerA))
+        .expect(200);
+      expect(after.body.complianceStatus).toBe('EXPIRED');
+    });
+
+    it('does nothing the second time on the same day (no repeat event, audit or expiry)', async () => {
+      jest.spyOn(app.get(ComplianceService), 'today').mockReturnValue(addDays(today(), 21));
+      const auditsBefore = await eligibilityAudits();
+      const eventsBefore = changes.length;
+      const again = await sweepNow().expect(200);
+      expect(again.body.expired).toEqual([]);
+      expect(again.body.run).toMatchObject({
+        outcome: 'COMPLETED',
+        summary: { eligibilityChanges: 0 },
+      });
+      expect(changes).toHaveLength(eventsBefore);
+      expect(await eligibilityAudits()).toBe(auditsBefore);
+    });
+
+    it('lists the latest runs, newest first, for the console', async () => {
+      const res = await http()
+        .get('/api/v1/compliance/expiry-sweep/runs')
+        .set(auth(officer))
+        .expect(200);
+      const runs = res.body as { jobKey: string; outcome: string; startedAt: string }[];
+      expect(runs.length).toBeGreaterThanOrEqual(2);
+      expect(runs.every((r) => r.jobKey === EXPIRY_SWEEP_JOB)).toBe(true);
+      const times = runs.map((r) => Date.parse(r.startedAt));
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+      await http().get('/api/v1/compliance/expiry-sweep/runs').set(auth(ownerA)).expect(403);
+      await http().get('/api/v1/compliance/expiry-sweep/runs').expect(401);
+    });
+
+    it('skips the run, and says so, while another instance holds the job lock', async () => {
+      const other = dataSource.createQueryRunner(); // stands in for a second application instance
+      try {
+        await other.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [
+          `job:${EXPIRY_SWEEP_JOB}`,
+        ]);
+        const before = Number(
+          (await dataSource.query<{ n: string }[]>('SELECT count(*) AS n FROM job_runs'))[0].n,
+        );
+        const res = await sweepNow().expect(200);
+        expect(res.body).toMatchObject({
+          skipped: true,
+          expired: [],
+          run: { outcome: 'SKIPPED', trigger: 'MANUAL', summary: { reason: expect.any(String) } },
+        });
+        const after = Number(
+          (await dataSource.query<{ n: string }[]>('SELECT count(*) AS n FROM job_runs'))[0].n,
+        );
+        expect(after).toBe(before + 1);
+      } finally {
+        await other.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [
+          `job:${EXPIRY_SWEEP_JOB}`,
+        ]);
+        await other.release();
+      }
+      const free = await sweepNow().expect(200);
+      expect(free.body).toMatchObject({ skipped: false, run: { outcome: 'COMPLETED' } });
+    });
+
+    it('records a failed run and releases the lock so the next run can start', async () => {
+      // A failure inside the job (here: reading the previous run) must be recorded, not lost.
+      jest.spyOn(app.get(JobRunner), 'lastCompleted').mockRejectedValueOnce(new Error('disk full'));
+      await sweepNow().expect(500);
+      const [failed] = await dataSource.query<{ outcome: string; summary: { error: string } }[]>(
+        `SELECT outcome, summary FROM job_runs WHERE job_key = $1 ORDER BY started_at DESC LIMIT 1`,
+        [EXPIRY_SWEEP_JOB],
+      );
+      expect(failed).toEqual({ outcome: 'FAILED', summary: { error: 'disk full' } });
+      const next = await sweepNow().expect(200);
+      expect(next.body).toMatchObject({ skipped: false, run: { outcome: 'COMPLETED' } });
+    });
+
+    it('restores the vehicle for the tests that follow', async () => {
+      // The clock tests above expired the vehicle for real; put it back to the state the next tests expect.
+      await dataSource.query("UPDATE vehicles SET compliance_status = 'APPROVED' WHERE id = $1", [
+        vehicleId,
+      ]);
+      const res = await http()
+        .get(`${base(fleetA)}/vehicles/${vehicleId}`)
+        .set(auth(ownerA))
+        .expect(200);
+      expect(res.body.dispatchEligibility.eligible).toBe(true);
     });
   });
 

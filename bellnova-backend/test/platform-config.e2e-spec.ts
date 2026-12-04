@@ -117,6 +117,8 @@ describe('Platform configuration (e2e)', () => {
 
   afterAll(async () => {
     delete process.env.MAKER_CHECKER_ENABLED;
+    // The categories added here would show up in other suites' catalogue checks on a shared database.
+    await db.query("DELETE FROM service_categories WHERE code LIKE 'TEST_CAT_%'");
     await app.close();
   });
 
