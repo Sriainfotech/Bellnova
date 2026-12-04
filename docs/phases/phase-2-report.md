@@ -82,6 +82,16 @@ Not run: `npm run build` in `command-centre`. Its only change is the regenerated
    earlier ones for the same demo people). Two header selectors for "Sign out" are scoped to the page header, because the
    same button also appears in the sessions panel.
 6. `docs/development/SETUP.md` had a garbled `cd` line; fixed.
+7. **GitHub CI was red on Phase 1 and Phase 2** (found after the first push; fixed on `phase-1-foundations` and merged here, P1-D13 to P1-D16):
+   - Backend e2e: CI copies `.env.example`, where `MFA_ENCRYPTION_KEY` is empty, and the test setup used `??=`, so the two-step suite
+     got no key. Now `||=`.
+   - Both web apps: `api:check` built `admin-finance//../../docs/...` (a doubled slash), which resolves on Windows but not on Linux.
+     Fixed, and the generator's error is no longer hidden.
+   - Command Centre: `npm audit` found a high advisory in `ws` (through `socket.io-client`). Pinned with an npm `overrides` entry; no
+     new dependency.
+   - Command Centre browser tests need `NEXT_PUBLIC_DEV_STANDINS=true` (as in `.env.example`); the workflow now sets it.
+   - Admin sessions test counted rows before they loaded; it now waits.
+   Result: Backend CI, Admin Finance CI and Command Centre CI are green on both branches.
 
 ## Things you need to know
 
