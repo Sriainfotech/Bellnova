@@ -47,6 +47,7 @@ test.describe('A-03 hospitals', () => {
     await page.getByRole('button', { name: 'Add hospital' }).click();
     const add = page.getByRole('dialog');
     await add.getByLabel('Hospital name').fill(name);
+    await add.getByLabel('Reason').fill('E2E: new hospital being set up');
     await add.getByRole('button', { name: 'Add hospital' }).click();
 
     // A-03.2: the new hospital is being set up and cannot go live without an admin.
@@ -228,6 +229,7 @@ test.describe('A-10 quality and audit', () => {
     await page.goto('/admin/hospitals');
     await page.getByRole('button', { name: 'Add hospital' }).click();
     await page.getByRole('dialog').getByLabel('Hospital name').fill(hospital);
+    await page.getByRole('dialog').getByLabel('Reason').fill('E2E: hospital for the audit search');
     await page.getByRole('dialog').getByRole('button', { name: 'Add hospital' }).click();
     await expect(page.locator('[data-screen-id="A-03.2"]')).toBeVisible();
     await page.getByRole('button', { name: 'Add department' }).click();
@@ -312,6 +314,7 @@ test.describe('A-11 notification templates', () => {
     await expect(editor).toBeVisible();
     await editor.getByLabel('Channel').selectOption('SMS');
     await editor.getByLabel('Message text').fill(`E2E sms {{reference}} ${marker}`);
+    await editor.getByLabel('Why this version is saved').fill('E2E: wording for a text message');
     await editor.getByRole('button', { name: 'Save as new draft version' }).click();
     await expect(page.getByText(/Saved as a new draft version/)).toBeVisible();
     await expect(editor.getByText('Draft', { exact: true }).first()).toBeVisible();
@@ -326,6 +329,9 @@ test.describe('A-11 notification templates', () => {
     await expect(log.getByRole('row').filter({ hasText: 'Test' }).first()).toContainText('Mock');
 
     await editor.getByRole('button', { name: 'Make this version active' }).click();
+    const activation = page.getByRole('dialog');
+    await activation.getByLabel('Reason').fill('E2E: approved by the support lead');
+    await activation.getByRole('button', { name: 'Make active' }).click();
     await expect(page.getByText(/is now the active one/)).toBeVisible();
   });
 

@@ -16,6 +16,7 @@ import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
 import { ErrorNotice } from '@/ui/error-notice';
+import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
 import {
   ADAPTER_MODE_LABEL,
@@ -177,15 +178,18 @@ export function NotificationsScreen() {
               setTestResult(null);
             }, 'Saved as a new draft version. Send yourself a test, then make it active.')
           }
-          onActivate={() =>
-            run(async () => {
-              unwrap(
-                await api.POST('/api/v1/admin/notification-templates/{id}/activate', {
-                  params: { path: { id: selected.id } },
-                }),
-              );
-            }, `Version ${selected.version} is now the active one.`)
-          }
+          onActivate={async (reason) => {
+            setActionError(null);
+            setNotice(null);
+            unwrap(
+              await api.POST('/api/v1/admin/notification-templates/{id}/activate', {
+                params: { path: { id: selected.id } },
+                body: { reason },
+              }),
+            );
+            setNotice(`Version ${selected.version} is now the active one.`);
+            reload();
+          }}
           onTest={async () => {
             setActionError(null);
             setNotice(null);
@@ -284,7 +288,7 @@ function TemplateEditor({
   canManage: boolean;
   testResult: TestResult | null;
   onSaveDraft: (draft: TemplateDraft) => Promise<void>;
-  onActivate: () => Promise<void>;
+  onActivate: (reason: string) => Promise<void>;
   onTest: () => Promise<void>;
 }) {
   const [event, setEvent] = useState(template.eventCode);
@@ -293,6 +297,8 @@ function TemplateEditor({
   const [title, setTitle] = useState(template.title ?? '');
   const [body, setBody] = useState(template.body);
   const [testing, setTesting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [activating, setActivating] = useState(false);
 
   const needsTitle = channel !== 'SMS';
   const variables = templateVariables(body);
@@ -318,7 +324,7 @@ function TemplateEditor({
           {testing ? 'Sending…' : 'Send a test to me'}
         </Button>
         {canManage && template.status === 'DRAFT' ? (
-          <Button onClick={() => void onActivate()}>Make this version active</Button>
+          <Button onClick={() => setActivating(true)}>Make this version active</Button>
         ) : null}
       </div>
 
@@ -351,6 +357,7 @@ function TemplateEditor({
               language: language as TemplateDraft['language'],
               ...(needsTitle ? { title: title.trim() } : {}),
               body: body.trim(),
+              reason: reason.trim(),
             });
           }}
           noValidate
@@ -417,13 +424,38 @@ function TemplateEditor({
             onChange={(e) => setBody(e.target.value)}
             required
           />
-          <Button type="submit" disabled={!body.trim() || (needsTitle && !title.trim())}>
+          <TextField
+            label="Why this version is saved"
+            hint="Kept in the audit log"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            required
+          />
+          <Button
+            type="submit"
+            disabled={!body.trim() || (needsTitle && !title.trim()) || reason.trim().length < 3}
+          >
             Save as new draft version
           </Button>
         </form>
       ) : (
         <Notice kind="info">Only a Super Admin can write new versions.</Notice>
       )}
+
+      {activating ? (
+        <ReasonDialog
+          open
+          title="Make this version active?"
+          confirmLabel="Make active"
+          onClose={() => setActivating(false)}
+          onConfirm={onActivate}
+        >
+          <p>
+            From now on this version is the one that is sent. The version that is active today is
+            retired.
+          </p>
+        </ReasonDialog>
+      ) : null}
     </section>
   );
 }

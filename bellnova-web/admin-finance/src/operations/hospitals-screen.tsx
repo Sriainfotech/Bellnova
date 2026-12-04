@@ -31,6 +31,7 @@ export function HospitalsScreen() {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [reason, setReason] = useState('');
   const q = useDebounced(search.trim());
 
   const fetchPage = useCallback(
@@ -132,18 +133,25 @@ export function HospitalsScreen() {
           open
           title="Add a hospital"
           submitLabel="Add hospital"
-          canSubmit={name.trim().length >= 2}
+          canSubmit={name.trim().length >= 2 && reason.trim().length >= 3}
           onClose={() => {
             setAdding(false);
             setName('');
+            setReason('');
           }}
           onSubmit={async () => {
             const created = unwrap(
               await api.POST('/api/v1/organizations', {
-                body: { name: name.trim(), type: 'HOSPITAL', status: 'SETUP_PENDING' },
+                body: {
+                  name: name.trim(),
+                  type: 'HOSPITAL',
+                  status: 'SETUP_PENDING',
+                  reason: reason.trim(),
+                },
               }),
             );
             setName('');
+            setReason('');
             router.push(`/admin/hospitals/${created.id}`);
           }}
         >
@@ -155,6 +163,13 @@ export function HospitalsScreen() {
             label="Hospital name"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <TextField
+            label="Reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            hint="Kept in the audit log"
             required
           />
         </FormDialog>
