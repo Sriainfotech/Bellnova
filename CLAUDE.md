@@ -59,7 +59,8 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   (`common/jobs`): a session advisory lock, so one instance runs, and a `job_runs` row. Incidents are read-only in the
   console. Test-send goes to the caller only and reports `adapterMode` `mock | live | not_configured`; email stays
   "not configured" until `NOTIFICATIONS_EMAIL_PROVIDER` is set (`development` is refused in staging/production).
-  Decisions: `docs/decisions-log.md` P3-D1 to P3-D19.
+  Creating an organisation, saving a template version and activating one all require a `reason` (P3-D21); `reason` is
+  optional on add-member (P3-D20). Decisions: `docs/decisions-log.md` P3-D1 to P3-D21.
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
 
 ## Working style

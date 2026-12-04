@@ -33,33 +33,36 @@ search the audit log, and edit the messages the platform sends.
 | P3-07 | Met | `incidents.e2e-spec.ts`; `operations.spec.ts` (no write control on incidents); `audit-complaints.test.tsx` (claim, resolve with note, close; no call to a write endpoint for incidents). See "Things you need to know" for complaints in the browser. |
 | P3-08 | Met | `realtime.e2e-spec.ts` (versions, unknown variables refused, preview, test-send, email); `operations.spec.ts` (draft, test, "mock" label, activate, logged as a test). |
 | P3-09 | Met | Authorization blocks in `hospitals`, `platform-config`, `incidents`, `realtime`, `identity` and `fleet` e2e specs; Dispatcher, Compliance and anonymous cases in `operations.spec.ts`. |
-| P3-10 | **Not met** | See the audit query below. Three actions write audit rows without a reason (P3-D21). |
+| P3-10 | Met | The audit query below: every privileged Phase 3 action has a reason. `hospitals.e2e-spec.ts` and `realtime.e2e-spec.ts` check that a missing or blank reason is refused (400) and that the reason reaches the audit row. Closed after a first review found three actions without one (P3-D20, P3-D21). |
 | P3-11 | Met | GP-5 (two tests) in `e2e/golden-path.spec.ts`; axe light and dark over the six screens, their tabs, a dialog and the template editor in `e2e/a11y.spec.ts`. |
 
 ### P3-10: audit query
 
-Run on the Playwright database after a full browser run (`bellnova_p3_final2_test`, before the last small fix):
+Run on the browser-test database after a full Playwright run on a fresh database (`bellnova_p3_final4_test`):
 
 ```
  action                          | rows | with_reason | without
- compliance.expired              |    4 |           4 |       0
+ compliance.expired              |    2 |           2 |       0
  config.change_approved          |    1 |           1 |       0
- config.change_proposed          |    5 |           5 |       0
+ config.change_proposed          |    4 |           4 |       0
  config.change_rejected          |    1 |           1 |       0
- hospital.department_added       |    8 |           8 |       0
- membership.created (hospital)   |    2 |           1 |       1   <- fixed since, see below
- notification_template.activated |    2 |           0 |       2
- notification_template.created   |    2 |           0 |       2
- notification_template.test_sent |    2 |           2 |       0
- organization.created            |   12 |           0 |      12
- organization.status_changed     |    7 |           7 |       0
+ hospital.department_added       |    6 |           6 |       0
+ membership.created (hospital)   |    1 |           1 |       0
+ notification_template.activated |    1 |           1 |       0
+ notification_template.created   |    1 |           1 |       0
+ notification_template.test_sent |    1 |           1 |       0
+ organization.created            |   10 |          10 |       0
+ organization.status_changed     |    5 |           5 |       0
 ```
 
-- The reason-less hospital admin row came from the A-03.2 form, which did not ask for one. Fixed (P3-D20): the API takes an
-  optional `reason`, the dialog requires one, and `hospitals.e2e-spec.ts` checks it reaches the audit row.
-- `organization.created`, `notification_template.created` and `notification_template.activated` still carry no reason. The
-  prototype asks for none on them and the API never required one. I left P3-10 unticked rather than decide that for you.
-  Adding a reason to all three is a small change (DTO, dialog, test).
+A first review of the same query found three gaps, now closed:
+
+- **Adding a hospital admin** from A-03.2 sent no reason. The API takes an optional `reason` on add-member (the Phase 1
+  "Invite user" dialog does not send one), and the A-03.2 form requires one (P3-D20).
+- **`organization.created`, `notification_template.created` and `notification_template.activated`** wrote no reason. They now
+  require one in the API, and A-03 ("Add a hospital") and A-11 ("Why this version is saved", plus a reason dialog on "Make this
+  version active") ask for it (P3-D21). The prototype asks for no reason there, so this is stricter than the prototype on purpose.
+  Sixteen e2e call sites and the four CLI seeds were updated.
 
 ## Verification (real output, this machine, 2026-12-04)
 
@@ -71,8 +74,8 @@ bellnova-backend
   npm test                     Test Suites: 24 passed, 24 total
                                Tests:       297 passed, 297 total
   npm run test:e2e             Test Suites: 15 passed, 15 total
-   (E2E_DATABASE_NAME=         Tests:       360 passed, 360 total
-    bellnova_p3_e2e2_test, fresh)
+   (E2E_DATABASE_NAME=         Tests:       362 passed, 362 total
+    bellnova_p3_e2e3_test, fresh)
   npm run build                tsc -p tsconfig.build.json                      (no findings)
 
 bellnova-web/admin-finance
@@ -82,7 +85,7 @@ bellnova-web/admin-finance
   npm run api:check            API types match docs/api/openapi.json
   npm test                     Test Files  8 passed (8)   Tests  60 passed (60)
   npm run build                next build: all routes built, including the six Phase 3 screens
-  npm run test:e2e             48 passed (4.3m)   (fresh database, real backend, MFA enforced and
+  npm run test:e2e             48 passed (3.6m)   (fresh database, real backend, MFA enforced and
                                                    maker-checker on; axe included)
 
 bellnova-web/packages/ui
@@ -100,7 +103,8 @@ Not run: `npm run build` in `command-centre` (its only change is regenerated API
 
 ## Earlier-phase problems found and fixed
 
-1. **Add-member left no reason in the audit log** when the Admin Console used it (P3-D20, above).
+1. **Three console actions and add-member left no reason in the audit log** (P3-D20, P3-D21, above). The API now requires one for
+   creating an organisation and for saving or activating a notification template.
 2. **`ErrorNotice` hid the reason for a 403.** It always said "Your role does not include this action", which is wrong for the
    maker-checker refusal. It now shows the backend's message when it states a specific rule (P3-D18).
 3. **Incident and complaint lists were untyped in OpenAPI**, so the audit screen could not use them. Typed
