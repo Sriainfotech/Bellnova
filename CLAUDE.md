@@ -31,7 +31,7 @@ Web (`bellnova-web/<app>`): `npm run dev`, `npm run format:check`, `npm run lint
 After an API change: `npm run build` in the backend, export `docs/api/openapi.json` from the running backend, then
 `npm run api:generate` in each web app. Local services: `docs/development/SETUP.md`.
 
-## Admin / Finance Console (in progress, phases 1 to 6; phases 1 and 2 built)
+## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2 and 3 built)
 
 Roadmap: `docs/roadmap/belnova-admin-console-roadmap.html`. One prompt per phase: `docs/prompts/phase-N.md`.
 Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/phase-N-report.md`, every decision in
@@ -50,6 +50,16 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   time-limited reveal (`platform.documents.reveal`, `DOCUMENT_REVEAL_MINUTES`, PLACEHOLDER); their files answer 423
   without one. A reviewer who belongs to the organisation gets 403 (conflict of interest). Policy changes apply at
   once; publishing records a numbered, reasoned version (A-07).
+- **Operations (phase 3)**: A-03/A-03.2 hospitals (a hospital starts `SETUP_PENDING`; activating needs an active
+  HOSPITAL_ADMIN), A-06 expiry and renewals, A-09 configuration, A-10 audit/incidents/complaints, A-11 templates.
+  Settings are a fixed list of known keys. A value nobody has signed off is stored as `null` with `is_placeholder`
+  and `inEffect:false` (nothing reads it yet). Zones, categories and settings change only through a change request
+  (reason and sign-off reference); approval applies it in one transaction. With `MAKER_CHECKER_ENABLED` the proposer
+  cannot approve (403); with it off the request is marked `selfDecided`. Scheduled jobs use `JobRunner`
+  (`common/jobs`): a session advisory lock, so one instance runs, and a `job_runs` row. Incidents are read-only in the
+  console. Test-send goes to the caller only and reports `adapterMode` `mock | live | not_configured`; email stays
+  "not configured" until `NOTIFICATIONS_EMAIL_PROVIDER` is set (`development` is refused in staging/production).
+  Decisions: `docs/decisions-log.md` P3-D1 to P3-D19.
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
 
 ## Working style
@@ -70,6 +80,13 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
 - Playwright e2e needs the backend started with `MFA_ENFORCED=true` and the demo seed (`seed:admin-demo` also
   seeds the compliance scenario; the global setup runs it). Use `E2E_BASE_URL` and `E2E_API_URL` for non-default ports.
 
+- Playwright e2e also needs `MAKER_CHECKER_ENABLED=true` on the backend (GP-5), and needs a **fresh `*_test` database
+  per full run**: a second full run on a used database failed GP-1 and GP-3 in phase 3 (cause not
+  pinned down), a fresh one passed. GP-5 expects `compliance.spec.ts` to have run first on the same database;
+  `operations.spec.ts` avoids Super Admin 2 because GP-1's recovery test re-enrols their authenticator.
+- Web: `DataTable` is a landmark named by its caption. A section heading with the same text fails axe
+  (`landmark-unique`); an `aria-label` must contain the button's visible text (`label-content-name-mismatch`).
+  In vitest, return one stable `api` object from the mocked `useSession`, or `useResource` refetches forever.
 - Jest e2e: `ConfigModule` reads `.env` at import time, so set env flags **before** requiring `create-test-app`.
 - TOTP codes can be used once per 30-second step. Tests rewind the step (`npm run test-support:rewind-mfa`, local only).
 - Windows: Docker Desktop must be started by hand; use PowerShell or Git Bash, forward slashes in scripts.
