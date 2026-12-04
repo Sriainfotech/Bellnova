@@ -142,8 +142,13 @@ npm run migration:check    # exit code 1 if migrations are pending
 
 ```powershell
 cd bellnova-backend; npm run seed:admin-demo      # fictional demo staff (+919999910001 ...)
-cd ..ellnova-webdmin-finance; npm install; npm run dev
+cd ../bellnova-web/admin-finance; npm install; npm run dev
 ```
+
+The same seed also creates the compliance demo (fictional): five partner organisations with vehicles, crew and
+evidence, and policy version 1. Owners are +9199999200xx and crew +9199999300xx. It can be run again at any time and puts
+the golden-path subjects (ABC Ambulance Services, TS09AB1234, Ravi K.) back to their starting state. How long a revealed
+document number stays visible is `DOCUMENT_REVEAL_MINUTES` (default 10, a placeholder until it is signed off).
 
 Sign in with the development one-time code. Two-step verification is off locally (`MFA_ENFORCED=false`); to try it,
 set `MFA_ENFORCED=true` and `MFA_ENCRYPTION_KEY` (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
