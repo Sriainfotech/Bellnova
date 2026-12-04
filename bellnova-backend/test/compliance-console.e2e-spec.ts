@@ -826,6 +826,21 @@ describe('Compliance console (e2e)', () => {
       for (const value of Object.values(res.body)) expect(typeof value).toBe('number');
     });
 
+    it('shows counts that match the lists they link to', async () => {
+      const summary = (await get('/admin/summary', officer).expect(200)).body as Record<
+        string,
+        number
+      >;
+      const total = async (route: string): Promise<number> =>
+        ((await get(route, officer).expect(200)).body as { total: number }).total;
+      expect(summary.orgsToReview).toBe(await total('/compliance/partners?status=PENDING'));
+      expect(summary.crewPending).toBe(await total('/compliance/crew?status=PENDING'));
+      expect(summary.ineligibleOrBlocked).toBe(
+        (await total('/compliance/vehicles?eligibility=INELIGIBLE')) +
+          (await total('/compliance/vehicles?eligibility=BLOCKED')),
+      );
+    });
+
     it('leaves out a count whose permission the caller lacks', async () => {
       const service = app.get(ComplianceConsoleService);
       const onlyFleetRead = await service.summary(new Set(['platform.fleet.read']));
@@ -933,6 +948,79 @@ describe('Compliance console (e2e)', () => {
       expect(row.metadata.policyVersion === null || row.metadata.policyVersion <= latest).toBe(
         true,
       );
+    });
+  });
+
+  // P2-10: every Phase 2 route against every kind of caller. Placed last so every id it needs exists.
+  describe('authorization matrix (every Phase 2 route)', () => {
+    const consoleReads = (): string[] => [
+      '/admin/summary',
+      '/compliance/review-queue',
+      '/compliance/partners',
+      `/compliance/partners/${fleetA}`,
+      '/compliance/vehicles',
+      `/compliance/vehicles/${vehicleId}`,
+      `/compliance/vehicles/${vehicleId}/eligibility`,
+      '/compliance/crew',
+      `/compliance/crew/${crewId}`,
+      '/compliance/policy/versions',
+    ];
+
+    it('lets reviewers read every console route and keeps everyone else out', async () => {
+      for (const route of consoleReads()) {
+        await get(route, officer).expect(200);
+        await get(route, superAdmin).expect(200);
+        await get(route, finance).expect(403);
+        await get(route, ownerA).expect(403);
+        await http().get(`/api/v1${route}`).expect(401);
+      }
+    });
+
+    it('keeps decisions, verification, reveal, review-start and policy writes away from non-reviewers', async () => {
+      const credential = (await get(`/compliance/crew/${crewId}`, officer).expect(200)).body
+        .credentials[0] as { id: string };
+      const writes: [string, object][] = [
+        [
+          `${org(fleetA)}/compliance/reviews`,
+          { subjectType: 'PARTNER', subjectId: fleetA, decision: 'SUSPEND', reason: 'x' },
+        ],
+        [
+          `${org(fleetA)}/compliance-documents/${credential.id}/verification`,
+          { decision: 'VERIFY' },
+        ],
+        [`${org(fleetA)}/compliance-documents/${credential.id}/reveal`, { reason: 'x' }],
+        [`/compliance/partners/${fleetA}/review-start`, {}],
+        ['/compliance/policy/versions', { reason: 'x' }],
+      ];
+      for (const [path, body] of writes) {
+        await post(path, finance, body).expect(403);
+        await post(path, ownerA, body).expect(403);
+        await post(path, ownerB, body).expect(403);
+        await http().post(`/api/v1${path}`).send(body).expect(401);
+      }
+    });
+
+    it('keeps one organisation away from the documents and eligibility of another', async () => {
+      await get(`${org(fleetA)}/compliance-documents`, ownerB).expect(403);
+      await get(`${org(fleetA)}/vehicles/${vehicleId}/eligibility`, ownerB).expect(403);
+      await get(`${org(fleetA)}/vehicles/${vehicleId}/eligibility`, finance).expect(403);
+      await http()
+        .get(`/api/v1${org(fleetA)}/vehicles/${vehicleId}/eligibility`)
+        .expect(401);
+    });
+
+    it('keeps catalogue writes for compliance configurers', async () => {
+      await http()
+        .patch('/api/v1/compliance/document-types/VEHICLE_PHOTOGRAPH')
+        .set(auth(finance))
+        .send({ isRequired: true })
+        .expect(403);
+      await http()
+        .patch('/api/v1/compliance/document-types/VEHICLE_PHOTOGRAPH')
+        .set(auth(ownerA))
+        .send({ isRequired: true })
+        .expect(403);
+      await post('/compliance/equipment-items', finance, { name: 'x' }).expect(403);
     });
   });
 });
