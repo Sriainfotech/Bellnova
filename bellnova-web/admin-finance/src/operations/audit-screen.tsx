@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, DataTable, Notice, StatusBadge, TextField } from '@bellnova/ui';
+import { Button, DataTable, Notice, StatusBadge, TextArea, TextField } from '@bellnova/ui';
 import { useCallback, useState } from 'react';
 import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
@@ -8,6 +8,7 @@ import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
 import { useDebounced } from '@/compliance/use-debounced';
 import { ErrorNotice } from '@/ui/error-notice';
+import { FormDialog } from '@/ui/form-dialog';
 import { Tabs, type TabDef } from '@/ui/tabs';
 import { useResource } from '@/ui/use-resource';
 import { humanize } from './labels';
@@ -15,6 +16,7 @@ import { humanize } from './labels';
 type AuditItem = components['schemas']['AuditSearchItemResponse'];
 type Incident = components['schemas']['IncidentListItemResponse'];
 type Complaint = components['schemas']['ComplaintListItemResponse'];
+type AuditIntegrity = components['schemas']['AuditIntegrityResponse'];
 
 type TabId = 'log' | 'incidents' | 'complaints';
 
@@ -88,6 +90,20 @@ function AuditLogTab() {
   const next = extra ? extra.next : (first?.nextBeforeSequence ?? null);
   const loaded = first !== null;
   const error = loadError ?? moreError;
+  const [integrity, setIntegrity] = useState<AuditIntegrity | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  async function checkIntegrity() {
+    setChecking(true);
+    setMoreError(null);
+    try {
+      setIntegrity(unwrap(await api.GET('/api/v1/audit-logs/integrity')));
+    } catch (e) {
+      setMoreError(e);
+    } finally {
+      setChecking(false);
+    }
+  }
 
   async function showOlder() {
     if (!next) return;
@@ -130,6 +146,23 @@ function AuditLogTab() {
         />
         <TextField label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
+      <p>
+        <Button variant="secondary" onClick={() => void checkIntegrity()} disabled={checking}>
+          {checking ? 'Checking…' : 'Check that the log is intact'}
+        </Button>
+      </p>
+      {integrity ? (
+        integrity.valid ? (
+          <Notice kind="success" role="status">
+            The audit log is intact: {integrity.checked} entries checked, none changed or removed.
+          </Notice>
+        ) : (
+          <Notice kind="error" role="alert">
+            The audit log has been changed: it first stops matching at entry{' '}
+            {integrity.firstInvalidSequence ?? 'unknown'}. Tell the platform team straight away.
+          </Notice>
+        )
+      ) : null}
       <ErrorNotice error={error} />
       {loaded ? (
         <>
@@ -275,12 +308,29 @@ function IncidentsTab() {
 }
 
 function ComplaintsTab() {
-  const { api } = useSession();
+  const { api, can } = useSession();
   const fetchComplaints = useCallback(
     async () => unwrap(await api.GET('/api/v1/complaints')),
     [api],
   );
-  const { data, error } = useResource(fetchComplaints);
+  const { data, error, reload } = useResource(fetchComplaints);
+  const canManage = can('platform.complaints.manage');
+  const [resolving, setResolving] = useState<Complaint | null>(null);
+  const [note, setNote] = useState('');
+  const [actionError, setActionError] = useState<unknown>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function act(work: () => Promise<void>, done: string) {
+    setActionError(null);
+    setNotice(null);
+    try {
+      await work();
+      setNotice(done);
+      reload();
+    } catch (e) {
+      setActionError(e);
+    }
+  }
 
   return (
     <>
@@ -288,7 +338,12 @@ function ComplaintsTab() {
         The complaint text is written by patients and is not shown in this list. Opening a complaint
         is recorded in the audit log.
       </Notice>
-      <ErrorNotice error={error} />
+      {notice ? (
+        <Notice kind="success" role="status">
+          {notice}
+        </Notice>
+      ) : null}
+      <ErrorNotice error={actionError ?? error} />
       {data ? (
         <DataTable caption="Complaints">
           <thead>
@@ -298,12 +353,13 @@ function ComplaintsTab() {
               <th scope="col">Topic</th>
               <th scope="col">Status</th>
               <th scope="col">Received</th>
+              {canManage ? <th scope="col">Action</th> : null}
             </tr>
           </thead>
           <tbody>
             {data.length === 0 ? (
               <tr>
-                <td colSpan={5}>No complaints.</td>
+                <td colSpan={canManage ? 6 : 5}>No complaints.</td>
               </tr>
             ) : (
               data.map((c: Complaint) => (
@@ -313,6 +369,58 @@ function ComplaintsTab() {
                   <td>{humanize(c.category)}</td>
                   <td>{humanize(c.status)}</td>
                   <td>{formatDateTime(c.createdAt)}</td>
+                  {canManage ? (
+                    <td>
+                      {c.status === 'OPEN' ? (
+                        <Button
+                          variant="secondary"
+                          className="btn-sm"
+                          aria-label={`Start reviewing ${c.reference}`}
+                          onClick={() =>
+                            void act(async () => {
+                              unwrap(
+                                await api.POST('/api/v1/complaints/{id}/claim', {
+                                  params: { path: { id: c.id } },
+                                }),
+                              );
+                            }, `${c.reference} is now being reviewed.`)
+                          }
+                        >
+                          Start review
+                        </Button>
+                      ) : null}{' '}
+                      {c.status === 'OPEN' || c.status === 'IN_REVIEW' ? (
+                        <Button
+                          className="btn-sm"
+                          aria-label={`Resolve ${c.reference}`}
+                          onClick={() => {
+                            setNote('');
+                            setResolving(c);
+                          }}
+                        >
+                          Resolve
+                        </Button>
+                      ) : null}
+                      {c.status === 'RESOLVED' ? (
+                        <Button
+                          variant="secondary"
+                          className="btn-sm"
+                          aria-label={`Close ${c.reference}`}
+                          onClick={() =>
+                            void act(async () => {
+                              unwrap(
+                                await api.POST('/api/v1/complaints/{id}/close', {
+                                  params: { path: { id: c.id } },
+                                }),
+                              );
+                            }, `${c.reference} is closed.`)
+                          }
+                        >
+                          Close
+                        </Button>
+                      ) : null}
+                    </td>
+                  ) : null}
                 </tr>
               ))
             )}
@@ -321,6 +429,34 @@ function ComplaintsTab() {
       ) : error ? null : (
         <p role="status">Loading complaints…</p>
       )}
+
+      {resolving ? (
+        <FormDialog
+          open
+          title={`Resolve ${resolving.reference}`}
+          submitLabel="Resolve complaint"
+          canSubmit={note.trim().length >= 3}
+          onClose={() => setResolving(null)}
+          onSubmit={async () => {
+            unwrap(
+              await api.POST('/api/v1/complaints/{id}/resolve', {
+                params: { path: { id: resolving.id } },
+                body: { resolution: note.trim() },
+              }),
+            );
+            setNotice(`${resolving.reference} is resolved. The patient can read your note.`);
+            reload();
+          }}
+        >
+          <TextArea
+            label="Resolution note"
+            hint="The patient can read this. Do not include medical details."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            required
+          />
+        </FormDialog>
+      ) : null}
     </>
   );
 }

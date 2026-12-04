@@ -125,7 +125,7 @@ export function ExpiryScreen() {
 
       <section aria-labelledby="expiry-renewals">
         <h2 id="expiry-renewals">Renewals waiting for review</h2>
-        <DataTable caption="Renewals waiting for review">
+        <DataTable caption="Renewal documents with the dates they would extend">
           <thead>
             <tr>
               <th scope="col">Item</th>

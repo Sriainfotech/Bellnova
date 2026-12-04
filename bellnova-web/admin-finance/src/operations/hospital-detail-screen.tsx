@@ -124,7 +124,7 @@ export function HospitalDetailScreen() {
 
       <section aria-labelledby="hospital-admins">
         <h2 id="hospital-admins">Hospital Portal admins</h2>
-        <DataTable caption="Hospital Portal admins">
+        <DataTable caption="Portal admin accounts of this hospital">
           <thead>
             <tr>
               <th scope="col">Name</th>
