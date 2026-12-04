@@ -7,6 +7,7 @@ import { addDays, todayIn } from '../src/modules/fleet/compliance-rules';
 import { MembershipsService } from '../src/modules/organizations/memberships.service';
 import { Organization } from '../src/modules/organizations/organization.entity';
 import { createTestApp } from './create-test-app';
+import { createContractValidator } from './support/openapi-contract';
 
 const DEV_CODE = process.env.DEV_OTP_CODE as string;
 const newPhone = (): string => `+9194${randomInt(10_000_000, 99_999_999)}`;
@@ -467,6 +468,10 @@ describe('Incidents, escalation, complaints and feedback (e2e)', () => {
         .send({ category: 'OTHER', severity: 'LOW' })
         .expect(403);
 
+      const listRes = await http().get('/api/v1/incidents').set(auth(quality)).expect(200);
+      createContractValidator(app).assertResponse('get', '/api/v1/incidents', 200, listRes.body);
+      expect((listRes.body as { id: string }[]).some((i) => i.id === id)).toBe(true);
+
       const detail = (await http().get(`/api/v1/incidents/${id}`).set(auth(quality)).expect(200))
         .body;
       expect(detail).toMatchObject({
@@ -759,9 +764,12 @@ describe('Incidents, escalation, complaints and feedback (e2e)', () => {
     it('limits staff access and audits every view of complaint text', async () => {
       for (const outsider of [patient, dispatcher, fleetOwner, driver])
         await http().get('/api/v1/complaints').set(auth(outsider)).expect(403);
-      const queue = (
-        await http().get('/api/v1/complaints?status=OPEN').set(auth(quality)).expect(200)
-      ).body as { id: string; bookingReference: string }[];
+      const queueRes = await http()
+        .get('/api/v1/complaints?status=OPEN')
+        .set(auth(quality))
+        .expect(200);
+      createContractValidator(app).assertResponse('get', '/api/v1/complaints', 200, queueRes.body);
+      const queue = queueRes.body as { id: string; bookingReference: string }[];
       expect(queue.some((c) => c.id === complaintId)).toBe(true);
 
       const detail = (

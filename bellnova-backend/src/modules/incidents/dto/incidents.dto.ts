@@ -133,3 +133,36 @@ export class ResolveComplaintDto {
   @MaxLength(1000)
   resolution!: string;
 }
+
+/** One row of the incident list (`GET /incidents`), read-only in the Admin Console (A-10). */
+export class IncidentListItemResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() reference!: string;
+  @ApiProperty({ example: 'CREW', description: 'Who reported it' }) source!: string;
+  @ApiProperty({ nullable: true, type: String }) organizationId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) organizationName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) bookingId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) bookingReference!: string | null;
+  @ApiProperty({ nullable: true, type: String }) vehicleId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) vehicleRegistration!: string | null;
+  @ApiProperty() category!: string;
+  @ApiProperty({ enum: SEVERITIES }) severity!: string;
+  @ApiProperty({ enum: ['OPEN', 'ACKNOWLEDGED', 'INVESTIGATING', 'RESOLVED', 'CLOSED'] })
+  status!: string;
+  @ApiProperty() escalationLevel!: number;
+  @ApiProperty() createdAt!: string;
+  @ApiProperty({ nullable: true, type: String }) acknowledgedAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) resolvedAt!: string | null;
+}
+
+/** One row of the complaint list (`GET /complaints`). The complaint text is only in the audited detail. */
+export class ComplaintListItemResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() reference!: string;
+  @ApiProperty() bookingId!: string;
+  @ApiProperty({ nullable: true, type: String }) bookingReference!: string | null;
+  @ApiProperty() category!: string;
+  @ApiProperty({ enum: ['OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED'] }) status!: string;
+  @ApiProperty({ nullable: true, type: String }) assignedToUserId!: string | null;
+  @ApiProperty() createdAt!: string;
+}

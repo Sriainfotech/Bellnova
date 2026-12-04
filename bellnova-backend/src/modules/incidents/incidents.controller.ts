@@ -14,7 +14,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   Authenticated,
   CurrentAccess,
@@ -25,6 +32,7 @@ import {
 import type { AccessContext, AuthPrincipal } from '../access-control/access.types';
 import { DriverService } from '../dispatch/driver.service';
 import {
+  IncidentListItemResponse,
   CommandReportIncidentDto,
   IncidentListQuery,
   IncidentStatusDto,
@@ -145,6 +153,8 @@ export class CommandIncidentsController {
 
   @Get()
   @RequirePlatformPermission('platform.incidents.read')
+  @ApiOperation({ summary: 'Incidents, open and most severe first' })
+  @ApiOkResponse({ type: [IncidentListItemResponse] })
   list(@Query() query: IncidentListQuery) {
     return this.incidents.list({ status: query.status, severity: query.severity }, query.limit);
   }

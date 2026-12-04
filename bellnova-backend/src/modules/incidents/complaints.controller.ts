@@ -9,7 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   Authenticated,
   CurrentAccess,
@@ -21,6 +21,7 @@ import type { AccessContext, AuthPrincipal } from '../access-control/access.type
 import { BookingsService } from '../dispatch/bookings.service';
 import { ComplaintsService } from './complaints.service';
 import {
+  ComplaintListItemResponse,
   ComplaintListQuery,
   CreateComplaintDto,
   FeedbackDto,
@@ -170,6 +171,8 @@ export class StaffComplaintsController {
 
   @Get()
   @RequirePlatformPermission('platform.complaints.read')
+  @ApiOperation({ summary: 'Complaints, oldest first (the text is only in the audited detail)' })
+  @ApiOkResponse({ type: [ComplaintListItemResponse] })
   list(@Query() query: ComplaintListQuery) {
     return this.complaints.list({ status: query.status }, query.limit);
   }
