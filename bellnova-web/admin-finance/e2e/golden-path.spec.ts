@@ -34,7 +34,9 @@ test.describe('GP-1 golden path', () => {
     await dispatcher.getByRole('button', { name: 'Send code' }).click();
     await dispatcher.getByLabel('One-time code').fill(DEV_OTP);
     await dispatcher.getByRole('button', { name: 'Continue' }).click();
-    await expect(dispatcher.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(
+      dispatcher.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+    ).toBeVisible();
     await dispatcher.goto('/admin/access');
     await dispatcher.getByRole('button', { name: 'Request access' }).click();
     await expect(dispatcher.getByText('Request sent')).toBeVisible();
