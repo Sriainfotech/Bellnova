@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
 import { CatalogueService } from './catalogue.service';
+import { ComplianceConsoleController } from './compliance-console.controller';
+import { ComplianceConsoleService } from './compliance-console.service';
 import { ComplianceAdminController } from './compliance-admin.controller';
 import { ComplianceService } from './compliance.service';
 import { DocumentsService } from './documents.service';
@@ -17,8 +19,15 @@ import { FleetService } from './fleet.service';
  */
 @Module({
   imports: [TypeOrmModule.forFeature(FLEET_ENTITIES), AuditModule],
-  controllers: [FleetController, ComplianceAdminController],
-  providers: [ComplianceService, DocumentsService, FleetService, CatalogueService, ExpiryService],
+  controllers: [FleetController, ComplianceAdminController, ComplianceConsoleController],
+  providers: [
+    ComplianceService,
+    ComplianceConsoleService,
+    DocumentsService,
+    FleetService,
+    CatalogueService,
+    ExpiryService,
+  ],
   exports: [ComplianceService],
 })
 export class FleetModule {}

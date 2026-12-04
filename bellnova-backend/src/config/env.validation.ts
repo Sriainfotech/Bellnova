@@ -427,6 +427,13 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(720)
   ADMIN_IDLE_TIMEOUT_MINUTES: number = 30;
+
+  /** Minutes a revealed sensitive document stays unmasked for the reviewer. PLACEHOLDER pending OQ-018 (P2-D2). */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(240)
+  DOCUMENT_REVEAL_MINUTES: number = 10;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */

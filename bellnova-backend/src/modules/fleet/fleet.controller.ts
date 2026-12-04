@@ -16,13 +16,23 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   CurrentAccess,
   CurrentPrincipal,
   RequireOrganizationPermission,
 } from '../access-control/access.decorators';
 import type { AccessContext, AuthPrincipal } from '../access-control/access.types';
+import { EligibilityResponse } from './dto/compliance-console.dto';
 import { ComplianceService } from './compliance.service';
 import { DocumentsService } from './documents.service';
 import {
@@ -33,12 +43,14 @@ import {
   ListDocumentsQuery,
   PartnerProfileDto,
   RecordEquipmentDto,
+  RevealDocumentDto,
+  RevealedDocumentResponse,
   ReviewDecisionDto,
   SubmitForReviewDto,
   UpdateVehicleDto,
 } from './dto/fleet.dto';
 import { ExpiryService } from './expiry.service';
-import { documentView, fileView, partnerProfileView, vehicleView } from './fleet.mappers';
+import { fileView, partnerProfileView, vehicleView } from './fleet.mappers';
 import { FleetService } from './fleet.service';
 
 /** Hard upper bound for multer; the configured STORAGE_MAX_UPLOAD_MB is enforced in the service. */
@@ -52,6 +64,7 @@ const orgId = (access: AccessContext): string => access.organizationId as string
 
 @ApiTags('Fleet partners')
 @ApiBearerAuth()
+@ApiParam({ name: 'organizationId', format: 'uuid' })
 @Controller('organizations/:organizationId')
 export class FleetController {
   constructor(
@@ -119,6 +132,19 @@ export class FleetController {
     return vehicleView(vehicle, eligibility, equipment);
   }
 
+  @Get('vehicles/:vehicleId/eligibility')
+  @RequireOrganizationPermission('fleet.read', READ)
+  @ApiOperation({
+    summary: 'Eligibility API for one of the partner’s vehicles: status and reason codes only',
+  })
+  @ApiOkResponse({ type: EligibilityResponse })
+  eligibility(
+    @CurrentAccess() access: AccessContext,
+    @Param('vehicleId', new ParseUUIDPipe()) vehicleId: string,
+  ): Promise<EligibilityResponse> {
+    return this.compliance.eligibilityOfVehicle(orgId(access), vehicleId);
+  }
+
   @Patch('vehicles/:vehicleId')
   @RequireOrganizationPermission('fleet.manage')
   @ApiOperation({ summary: 'Edit vehicle details (DRAFT only)' })
@@ -169,9 +195,13 @@ export class FleetController {
   @Get('compliance-documents')
   @RequireOrganizationPermission('fleet.read', READ)
   @ApiOperation({ summary: 'Compliance documents (optionally for one subject)' })
-  async listDocuments(@CurrentAccess() access: AccessContext, @Query() query: ListDocumentsQuery) {
+  async listDocuments(
+    @CurrentAccess() access: AccessContext,
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: ListDocumentsQuery,
+  ) {
     const rows = await this.documents.list(orgId(access), query);
-    return rows.map((r) => documentView(r.document, r.files));
+    return this.documents.present(rows, principal.userId);
   }
 
   @Post('compliance-documents')
@@ -183,13 +213,14 @@ export class FleetController {
     @Body() body: CreateDocumentDto,
   ) {
     const { subjectType, subjectId, ...input } = body;
-    return documentView(
+    return this.documents.presentOne(
       await this.documents.create(
         orgId(access),
         { type: subjectType, id: subjectId },
         input,
         principal.userId,
       ),
+      principal.userId,
     );
   }
 
@@ -217,7 +248,10 @@ export class FleetController {
   @Get('compliance-documents/:documentId/files/:fileId')
   @RequireOrganizationPermission('fleet.read', READ)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Download an evidence file (authorised and audited)' })
+  @ApiOperation({
+    summary: 'Download an evidence file (authorised and audited; sensitive types need a reveal)',
+  })
+  @ApiResponse({ status: 423, description: 'Sensitive document: reveal it (with a reason) first' })
   async downloadFile(
     @CurrentAccess() access: AccessContext,
     @CurrentPrincipal() principal: AuthPrincipal,
@@ -249,7 +283,7 @@ export class FleetController {
     @Param('documentId', new ParseUUIDPipe()) documentId: string,
     @Body() body: DocumentDecisionDto,
   ) {
-    return documentView(
+    return this.documents.presentOne(
       await this.documents.decide(
         orgId(access),
         documentId,
@@ -257,7 +291,26 @@ export class FleetController {
         body.reason,
         principal.userId,
       ),
+      principal.userId,
     );
+  }
+
+  @Post('compliance-documents/:documentId/reveal')
+  @RequireOrganizationPermission('documents.reveal', {
+    platformPermission: 'platform.documents.reveal',
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reveal a sensitive document (number and file) for a short window. Reason required.',
+  })
+  @ApiOkResponse({ type: RevealedDocumentResponse })
+  reveal(
+    @CurrentAccess() access: AccessContext,
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Body() body: RevealDocumentDto,
+  ): Promise<RevealedDocumentResponse> {
+    return this.documents.reveal(orgId(access), documentId, body.reason, principal.userId);
   }
 
   // --- Workflow ------------------------------------------------------------------
@@ -282,7 +335,7 @@ export class FleetController {
   @Post('compliance/reviews')
   @RequireOrganizationPermission('compliance.review', REVIEW)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reviewer: approve, return, suspend or reinstate a resource' })
+  @ApiOperation({ summary: 'Reviewer: approve, return, reject, suspend or reinstate a resource' })
   async review(
     @CurrentAccess() access: AccessContext,
     @CurrentPrincipal() principal: AuthPrincipal,

@@ -11,13 +11,22 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
 import type { AppConfigService } from '../../config/config.helpers';
 import { AuditService } from '../audit/audit.service';
+import { DomainEvents, type DomainEvent } from '../../common/events/domain-events';
 import {
+  documentFacts,
+  type EligibilityFact,
+  type EligibilityStatus,
+  eligibilityStatusOf,
   missingDocumentTypes,
   missingEquipment,
   nextStatus,
   REASON_REQUIRED,
+  type ReasonCode,
+  reasonText,
   type ReviewDecision,
+  type SubjectKind,
   todayIn,
+  unresolvedSubmittedDocuments,
 } from './compliance-rules';
 import {
   ComplianceDocument,
@@ -62,6 +71,7 @@ export class ComplianceService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject(ConfigService) private readonly config: AppConfigService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
   ) {}
 
   today(): string {
@@ -161,7 +171,13 @@ export class ComplianceService {
   ): Promise<void> {
     const values = { complianceStatus: status, statusReason: reason };
     if (ref.type === 'PARTNER') {
-      await manager.getRepository(PartnerProfile).update({ organizationId: ref.id }, values);
+      // "Review started" is a marker on a PENDING partner, not a status (D-08): any change clears it.
+      await manager
+        .getRepository(PartnerProfile)
+        .update(
+          { organizationId: ref.id },
+          { ...values, reviewStartedAt: null, reviewStartedByUserId: null },
+        );
     } else if (ref.type === 'VEHICLE') {
       await manager.getRepository(Vehicle).update({ id: ref.id }, values);
     } else {
@@ -190,7 +206,7 @@ export class ComplianceService {
     manager: EntityManager,
     vehicleId: string,
     serviceCategoryCode: string,
-  ): Promise<string[]> {
+  ): Promise<{ id: string; name: string }[]> {
     const category = await manager.getRepository(ServiceCategory).findOne({
       where: { code: serviceCategoryCode },
       relations: { requiredEquipment: true },
@@ -203,7 +219,7 @@ export class ComplianceService {
         recorded,
       ),
     );
-    return required.filter((i) => missingIds.has(i.id)).map((i) => i.name);
+    return required.filter((i) => missingIds.has(i.id)).map((i) => ({ id: i.id, name: i.name }));
   }
 
   private async approvalBlockers(
@@ -223,8 +239,15 @@ export class ComplianceService {
         subject.serviceCategoryCode,
       );
       blockers.push(
-        ...missing.map((name) => `Required equipment not recorded as present: ${name}`),
+        ...missing.map((item) => `Required equipment not recorded as present: ${item.name}`),
       );
+    }
+    // Partners and crew: every document they submitted must be verified (prototype rule, D-08).
+    if (subject.ref.type !== 'VEHICLE') {
+      const unresolved = unresolvedSubmittedDocuments(docs, today).filter(
+        (type) => !required.includes(type),
+      );
+      blockers.push(...unresolved.map((type) => `${type}: submitted document is not verified`));
     }
     return blockers;
   }
@@ -283,38 +306,118 @@ export class ComplianceService {
     }
     await this.assertNoConflictOfInterest(organizationId, actorUserId);
 
+    return this.withEligibilityTracking(
+      organizationId,
+      this.eligibilityScopeOf(ref),
+      actorUserId,
+      async (tx) => {
+        const subject = await this.resolveSubject(tx, organizationId, ref, { lock: true });
+        const target = nextStatus(subject.status, decision);
+        if (!target) {
+          throw new ConflictException(
+            `Cannot ${decision.toLowerCase()} while status is ${subject.status}`,
+          );
+        }
+        if (decision === 'APPROVE') {
+          const blockers = await this.approvalBlockers(tx, subject);
+          if (blockers.length > 0) {
+            throw new BadRequestException({
+              message: 'Requirements not met for approval',
+              details: blockers,
+            });
+          }
+        }
+        await this.setStatus(tx, ref, target, reason?.trim() || null);
+        await this.audit.record(
+          {
+            action: `compliance.${decision.toLowerCase()}`,
+            entityType: ref.type.toLowerCase(),
+            entityId: ref.id,
+            organizationId,
+            actorUserId,
+            reason: reason?.trim() || null,
+            metadata: {
+              previousStatus: subject.status,
+              status: target,
+              actorRoles: await this.actorRoles(tx, actorUserId),
+              policyVersion: await this.latestPolicyVersion(tx),
+            },
+          },
+          tx,
+        );
+        return target;
+      },
+    );
+  }
+
+  /**
+   * Marks that a reviewer has started on a PENDING partner (prototype "Under review"). A marker, not a
+   * status (D-08): any status change clears it. Calling it again keeps the first reviewer.
+   */
+  async startReview(
+    organizationId: string,
+    actorUserId: string,
+  ): Promise<{ reviewStartedAt: string; reviewStartedByUserId: string }> {
+    await this.assertNoConflictOfInterest(organizationId, actorUserId);
     return this.dataSource.transaction(async (tx) => {
-      const subject = await this.resolveSubject(tx, organizationId, ref, { lock: true });
-      const target = nextStatus(subject.status, decision);
-      if (!target) {
+      const subject = await this.resolveSubject(
+        tx,
+        organizationId,
+        { type: 'PARTNER', id: organizationId },
+        { lock: true },
+      );
+      if (subject.status !== 'PENDING') {
         throw new ConflictException(
-          `Cannot ${decision.toLowerCase()} while status is ${subject.status}`,
+          `Review can only start while status is PENDING (${subject.status})`,
         );
       }
-      if (decision === 'APPROVE') {
-        const blockers = await this.approvalBlockers(tx, subject);
-        if (blockers.length > 0) {
-          throw new BadRequestException({
-            message: 'Requirements not met for approval',
-            details: blockers,
-          });
-        }
+      const repo = tx.getRepository(PartnerProfile);
+      const profile = await repo.findOneOrFail({ where: { organizationId } });
+      if (!profile.reviewStartedAt) {
+        profile.reviewStartedAt = new Date();
+        profile.reviewStartedByUserId = actorUserId;
+        await repo.save(profile);
+        await this.audit.record(
+          {
+            action: 'compliance.review_started',
+            entityType: 'partner',
+            entityId: organizationId,
+            organizationId,
+            actorUserId,
+            metadata: { actorRoles: await this.actorRoles(tx, actorUserId) },
+          },
+          tx,
+        );
       }
-      await this.setStatus(tx, ref, target, reason?.trim() || null);
-      await this.audit.record(
-        {
-          action: `compliance.${decision.toLowerCase()}`,
-          entityType: ref.type.toLowerCase(),
-          entityId: ref.id,
-          organizationId,
-          actorUserId,
-          reason: reason?.trim() || null,
-          metadata: { previousStatus: subject.status, status: target },
-        },
-        tx,
-      );
-      return target;
+      return {
+        reviewStartedAt: profile.reviewStartedAt.toISOString(),
+        reviewStartedByUserId: profile.reviewStartedByUserId as string,
+      };
     });
+  }
+
+  /**
+   * What a reviewer may do with a subject right now, decided here so the console holds no business
+   * logic. APPROVE is listed only when nothing blocks it; the blockers are returned for display.
+   */
+  async reviewReadiness(
+    organizationId: string,
+    ref: SubjectRef,
+  ): Promise<{
+    status: ComplianceStatus;
+    allowedDecisions: ReviewDecision[];
+    approvalBlockers: string[];
+  }> {
+    const manager = this.dataSource.manager;
+    const subject = await this.resolveSubject(manager, organizationId, ref);
+    const decisions: ReviewDecision[] = ['APPROVE', 'RETURN', 'REJECT', 'SUSPEND', 'REINSTATE'];
+    const approvalBlockers = nextStatus(subject.status, 'APPROVE')
+      ? await this.approvalBlockers(manager, subject)
+      : [];
+    const allowedDecisions = decisions.filter(
+      (d) => nextStatus(subject.status, d) && (d !== 'APPROVE' || approvalBlockers.length === 0),
+    );
+    return { status: subject.status, allowedDecisions, approvalBlockers };
   }
 
   /** Reviewers may not review an organisation they belong to. */
@@ -330,7 +433,7 @@ export class ComplianceService {
   }
 
   // ---------------------------------------------------------------------------
-  // Live dispatch eligibility
+  // Eligibility (one rule set for dispatch and for the console API, contract C-1)
   // ---------------------------------------------------------------------------
 
   /**
@@ -342,38 +445,85 @@ export class ComplianceService {
     organizationId: string,
     vehicles: Vehicle[],
   ): Promise<Map<string, Eligibility>> {
+    const details = await this.vehicleEligibilityDetails(
+      this.dataSource.manager,
+      organizationId,
+      vehicles,
+    );
     const result = new Map<string, Eligibility>();
+    for (const [id, detail] of details) result.set(id, toLegacy(detail.facts));
+    return result;
+  }
+
+  /** Eligibility status and reasons for vehicles of one partner, using the given transaction. */
+  async vehicleEligibilityDetails(
+    manager: EntityManager,
+    organizationId: string,
+    vehicles: Vehicle[],
+  ): Promise<Map<string, EligibilityDetail>> {
+    const result = new Map<string, EligibilityDetail>();
     if (vehicles.length === 0) return result;
-    const manager = this.dataSource.manager;
     const today = this.today();
-    const partnerBlockers = await this.partnerBlockers(manager, organizationId, today);
+    const partner = await this.partnerFacts(manager, organizationId, today);
     const required = await this.requiredDocumentTypes(manager, 'VEHICLE');
     const docs = await manager.getRepository(ComplianceDocument).find({
       where: { organizationId, subjectType: 'VEHICLE', subjectId: In(vehicles.map((v) => v.id)) },
     });
 
     for (const vehicle of vehicles) {
-      const reasons = [...partnerBlockers];
-      if (vehicle.complianceStatus !== 'APPROVED') {
-        reasons.push(`Vehicle status is ${vehicle.complianceStatus}`);
+      const facts: EligibilityFact[] = [...partner];
+      if (vehicle.complianceStatus === 'SUSPENDED') {
+        facts.push({
+          code: 'VEHICLE_BLOCKED',
+          subject: 'VEHICLE',
+          status: vehicle.complianceStatus,
+        });
+      } else if (vehicle.complianceStatus !== 'APPROVED') {
+        facts.push({
+          code: 'VEHICLE_NOT_APPROVED',
+          subject: 'VEHICLE',
+          status: vehicle.complianceStatus,
+        });
       }
       const own = docs.filter((d) => d.subjectId === vehicle.id);
-      reasons.push(
-        ...missingDocumentTypes(required, own, today, 'approval').map(
-          (type) => `${type}: no verified, unexpired document`,
-        ),
-      );
+      facts.push(...documentFacts('VEHICLE', required, own, today));
       const equipment = await this.missingVehicleEquipment(
         manager,
         vehicle.id,
         vehicle.serviceCategoryCode,
       );
-      reasons.push(
-        ...equipment.map((name) => `Required equipment not recorded as present: ${name}`),
+      facts.push(
+        ...equipment.map((item) => ({
+          code: 'EQUIPMENT_MISSING' as const,
+          subject: 'VEHICLE' as const,
+          equipmentItemId: item.id,
+          equipmentName: item.name,
+        })),
       );
-      result.set(vehicle.id, { eligible: reasons.length === 0, blockingReasons: reasons });
+      result.set(vehicle.id, {
+        vehicleId: vehicle.id,
+        organizationId,
+        status: eligibilityStatusOf(vehicle.complianceStatus, facts),
+        facts,
+      });
     }
     return result;
+  }
+
+  /** The eligibility API body (E2.13, E2.14). Never says anything about availability. */
+  async eligibilityOfVehicle(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<EligibilityResult> {
+    await this.assertFleetPartner(organizationId);
+    const vehicle = await this.dataSource
+      .getRepository(Vehicle)
+      .findOne({ where: { id: vehicleId, organizationId } });
+    if (!vehicle) throw new NotFoundException('Vehicle not found');
+    const details = await this.vehicleEligibilityDetails(this.dataSource.manager, organizationId, [
+      vehicle,
+    ]);
+    return toResult(details.get(vehicle.id) as EligibilityDetail);
   }
 
   async crewEligibility(
@@ -384,7 +534,7 @@ export class ComplianceService {
     if (crew.length === 0) return result;
     const manager = this.dataSource.manager;
     const today = this.today();
-    const partnerBlockers = await this.partnerBlockers(manager, organizationId, today);
+    const partner = await this.partnerFacts(manager, organizationId, today);
     const required = await this.requiredDocumentTypes(manager, 'CREW');
     const docs = await manager.getRepository(ComplianceDocument).find({
       where: {
@@ -394,15 +544,13 @@ export class ComplianceService {
       },
     });
     for (const member of crew) {
-      const reasons = [...partnerBlockers];
-      if (member.status !== 'APPROVED') reasons.push(`Crew status is ${member.status}`);
+      const facts: EligibilityFact[] = [...partner];
+      if (member.status !== 'APPROVED') {
+        facts.push({ code: 'CREW_NOT_APPROVED', subject: 'CREW', status: member.status });
+      }
       const own = docs.filter((d) => d.subjectId === member.membershipId);
-      reasons.push(
-        ...missingDocumentTypes(required, own, today, 'approval').map(
-          (type) => `${type}: no verified, unexpired document`,
-        ),
-      );
-      result.set(member.membershipId, { eligible: reasons.length === 0, blockingReasons: reasons });
+      facts.push(...documentFacts('CREW', required, own, today));
+      result.set(member.membershipId, toLegacy(facts));
     }
     return result;
   }
@@ -482,37 +630,183 @@ export class ComplianceService {
     return result;
   }
 
-  private async partnerBlockers(
+  private async partnerFacts(
     manager: EntityManager,
     organizationId: string,
     today: string,
-  ): Promise<string[]> {
-    const reasons: string[] = [];
+  ): Promise<EligibilityFact[]> {
+    const facts: EligibilityFact[] = [];
     const [org] = await manager.query<{ status: string }[]>(
       'SELECT status FROM organizations WHERE id = $1',
       [organizationId],
     );
-    if (org?.status !== 'ACTIVE') reasons.push('Fleet partner organisation is suspended');
+    if (org?.status !== 'ACTIVE') {
+      facts.push({ code: 'PARTNER_ORGANISATION_SUSPENDED', subject: 'PARTNER' });
+    }
     const profile = await manager
       .getRepository(PartnerProfile)
       .findOne({ where: { organizationId } });
     if (!profile) {
-      reasons.push('Partner profile has not been created');
+      facts.push({ code: 'PARTNER_PROFILE_MISSING', subject: 'PARTNER' });
     } else {
       if (profile.complianceStatus !== 'APPROVED') {
-        reasons.push(`Partner status is ${profile.complianceStatus}`);
+        facts.push({
+          code: 'PARTNER_NOT_APPROVED',
+          subject: 'PARTNER',
+          status: profile.complianceStatus,
+        });
       }
       const required = await this.requiredDocumentTypes(manager, 'PARTNER');
       const docs = await this.subjectDocuments(manager, organizationId, {
         type: 'PARTNER',
         id: organizationId,
       });
-      reasons.push(
-        ...missingDocumentTypes(required, docs, today, 'approval').map(
-          (type) => `Partner ${type}: no verified, unexpired document`,
-        ),
-      );
+      facts.push(...documentFacts('PARTNER', required, docs, today));
     }
-    return reasons;
+    return facts;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tracking eligibility changes (event after commit + audit inside the transaction)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Runs `work` in a transaction and, when the work changes the eligibility of any vehicle in `scope`,
+   * writes the audit row `compliance.eligibility_changed` inside the same transaction and publishes
+   * `vehicle.eligibility_changed` exactly once per change AFTER the commit (a rolled-back change
+   * publishes nothing). `ALL` = every vehicle of the organisation (a partner decision).
+   */
+  async withEligibilityTracking<T>(
+    organizationId: string,
+    scope: { vehicleIds: string[] } | 'ALL',
+    actorUserId: string | null,
+    work: (tx: EntityManager) => Promise<T>,
+  ): Promise<T> {
+    const events: Extract<DomainEvent, { type: 'vehicle.eligibility_changed' }>[] = [];
+    const result = await this.dataSource.transaction(async (tx) => {
+      const before = await this.snapshotEligibility(tx, organizationId, scope);
+      const outcome = await work(tx);
+      const after = await this.snapshotEligibility(tx, organizationId, scope);
+      for (const [vehicleId, now] of after) {
+        const was = before.get(vehicleId);
+        if (!was || was.status === now.status) continue;
+        const reasons = now.facts.map(publicReason);
+        const at = new Date();
+        await this.audit.record(
+          {
+            action: 'compliance.eligibility_changed',
+            entityType: 'vehicle',
+            entityId: vehicleId,
+            organizationId,
+            actorUserId,
+            metadata: {
+              from: was.status,
+              to: now.status,
+              reasons: now.facts.map((f) => f.code),
+            },
+          },
+          tx,
+        );
+        events.push({
+          type: 'vehicle.eligibility_changed',
+          vehicleId,
+          organizationId,
+          from: was.status,
+          to: now.status,
+          reasons,
+          at: at.toISOString(),
+        });
+      }
+      return outcome;
+    });
+    for (const event of events) await this.events.publish(event);
+    return result;
+  }
+
+  private async snapshotEligibility(
+    manager: EntityManager,
+    organizationId: string,
+    scope: { vehicleIds: string[] } | 'ALL',
+  ): Promise<Map<string, EligibilityDetail>> {
+    const repo = manager.getRepository(Vehicle);
+    const vehicles =
+      scope === 'ALL'
+        ? await repo.find({ where: { organizationId } })
+        : scope.vehicleIds.length === 0
+          ? []
+          : await repo.find({ where: { organizationId, id: In(scope.vehicleIds) } });
+    return this.vehicleEligibilityDetails(manager, organizationId, vehicles);
+  }
+
+  /** Which vehicles a decision on this subject can change the eligibility of. */
+  eligibilityScopeOf(ref: SubjectRef): { vehicleIds: string[] } | 'ALL' {
+    if (ref.type === 'PARTNER') return 'ALL';
+    if (ref.type === 'VEHICLE') return { vehicleIds: [ref.id] };
+    return { vehicleIds: [] };
+  }
+
+  /** Platform roles of the person acting, recorded in audit metadata (rule 6). */
+  async actorRoles(manager: EntityManager, userId: string): Promise<string[]> {
+    const rows = await manager.query<{ code: string }[]>(
+      `SELECT DISTINCT r.code
+         FROM organization_memberships m
+         JOIN organizations o ON o.id = m.organization_id AND o.type = 'PLATFORM'
+         JOIN membership_roles mr ON mr.membership_id = m.id
+         JOIN roles r ON r.id = mr.role_id
+        WHERE m.user_id = $1 AND m.status = 'ACTIVE'
+        ORDER BY r.code`,
+      [userId],
+    );
+    return rows.map((r) => r.code);
+  }
+
+  /** Latest published compliance policy version, or null while none has been published. */
+  async latestPolicyVersion(manager: EntityManager): Promise<number | null> {
+    const [row] = await manager.query<{ version: number | null }[]>(
+      'SELECT max(version) AS version FROM compliance_policy_versions',
+    );
+    return row?.version ?? null;
   }
 }
+
+/** Dispatch and the legacy `blockingReasons` field keep their sentences. */
+const toLegacy = (facts: readonly EligibilityFact[]): Eligibility => ({
+  eligible: facts.length === 0,
+  blockingReasons: facts.map(reasonText),
+});
+
+export interface EligibilityDetail {
+  vehicleId: string;
+  organizationId: string;
+  status: EligibilityStatus;
+  facts: EligibilityFact[];
+}
+
+export interface EligibilityReasonView {
+  code: ReasonCode;
+  subject: SubjectKind;
+  documentTypeCode?: string;
+  equipmentItemId?: string;
+}
+
+export interface EligibilityResult {
+  vehicleId: string;
+  status: EligibilityStatus;
+  reasons: EligibilityReasonView[];
+  computedAt: string;
+}
+
+/** The machine-readable reason: codes and identifiers only. */
+export const publicReason = (fact: EligibilityFact): EligibilityReasonView => ({
+  code: fact.code,
+  subject: fact.subject,
+  ...(fact.documentTypeCode ? { documentTypeCode: fact.documentTypeCode } : {}),
+  ...(fact.equipmentItemId ? { equipmentItemId: fact.equipmentItemId } : {}),
+});
+
+const toResult = (detail: EligibilityDetail): EligibilityResult => ({
+  vehicleId: detail.vehicleId,
+  status: detail.status,
+  reasons: detail.facts.map(publicReason),
+  computedAt: new Date().toISOString(),
+});

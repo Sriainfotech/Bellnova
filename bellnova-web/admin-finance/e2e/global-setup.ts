@@ -1,4 +1,4 @@
-import { request } from '@playwright/test';
+import { request, type APIRequestContext } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -10,6 +10,26 @@ import {
   secretsFile,
   totp,
 } from './support';
+
+/**
+ * Signs the person out everywhere, including sessions left by earlier runs. Setup only needs a session
+ * to enrol, and a growing list of "e2e-setup" devices would crowd the sessions table that tests count.
+ */
+async function endAllSessions(
+  api: APIRequestContext,
+  accessToken: string | undefined,
+): Promise<void> {
+  if (!accessToken) return;
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const listed = await api.get(`${API_URL}/api/v1/auth/sessions`, { headers });
+  if (listed.ok()) {
+    const sessions = (await listed.json()) as { id: string; current: boolean }[];
+    for (const session of sessions.filter((item) => !item.current)) {
+      await api.delete(`${API_URL}/api/v1/auth/sessions/${session.id}`, { headers });
+    }
+  }
+  await api.post(`${API_URL}/api/v1/auth/logout`, { headers });
+}
 
 /**
  * Runs once before the browser tests, against the LOCAL backend (started with MFA_ENFORCED=true):
@@ -38,6 +58,7 @@ export default async function globalSetup(): Promise<void> {
     };
     if (!body.mfaChallengeId) {
       // Not privileged (for example the dispatcher): no second factor, nothing to record.
+      await endAllSessions(api, body.accessToken);
       continue;
     }
     const enrol = await api.post(`${API_URL}/api/v1/auth/mfa/enrol`, {
@@ -50,6 +71,7 @@ export default async function globalSetup(): Promise<void> {
     });
     if (!confirm.ok()) throw new Error(`Enrolment failed for ${phone}: ${confirm.status()}`);
     secrets[phone] = secret;
+    await endAllSessions(api, ((await confirm.json()) as { accessToken?: string }).accessToken);
   }
 
   mkdirSync(path.dirname(secretsFile), { recursive: true });

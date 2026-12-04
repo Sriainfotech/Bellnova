@@ -27,7 +27,9 @@ test.describe('sign-in, two-step and access (real backend, MFA enforced)', () =>
     await page.getByLabel('Verification code').fill(right === '000000' ? '111111' : '000000');
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+    ).toHaveCount(0);
   });
 
   test('a first-time person sets up an authenticator, saves backup codes, then signs in with one (AU-05, AU-08, P1-02)', async ({
@@ -49,10 +51,12 @@ test.describe('sign-in, two-step and access (real backend, MFA enforced)', () =>
     await expect(codes).toHaveCount(8);
     const first = (await codes.first().innerText()).trim();
     await page.getByRole('button', { name: 'I have saved them, continue' }).click();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+    ).toBeVisible();
 
     // Sign out, then sign in with a backup code instead of the app.
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }).click();
     freshSignInState(); // the per-number resend cooldown is a real rule; clear it for this local test
     await page.goto('/login');
     await page.getByLabel('Mobile number').fill(STAFF.enrols);
@@ -62,7 +66,9 @@ test.describe('sign-in, two-step and access (real backend, MFA enforced)', () =>
     await page.getByRole('button', { name: 'Use a backup code' }).click();
     await page.getByLabel('Backup code').fill(first);
     await page.getByRole('button', { name: 'Verify' }).click();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+    ).toBeVisible();
   });
 
   test('a Dispatcher is signed in but sees Access denied on admin screens and can ask for access (AU-12)', async ({
@@ -74,7 +80,9 @@ test.describe('sign-in, two-step and access (real backend, MFA enforced)', () =>
     await page.getByRole('button', { name: 'Send code' }).click();
     await page.getByLabel('One-time code').fill(DEV_OTP);
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true }),
+    ).toBeVisible();
 
     await page.goto('/admin/access');
     await expect(page.getByRole('heading', { name: /don.t have access/i })).toBeVisible();

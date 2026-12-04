@@ -57,13 +57,23 @@ export const fileView = (f: ComplianceDocumentFile) => ({
   uploadedAt: f.createdAt.toISOString(),
 });
 
-export const documentView = (d: ComplianceDocument, files: ComplianceDocumentFile[] = []) => ({
+/** Four bullets plus the last four characters (never the whole number). */
+export const maskNumber = (value: string): string =>
+  value.length > 4 ? `••••${value.slice(-4)}` : '••••';
+
+export const documentView = (
+  d: ComplianceDocument,
+  files: ComplianceDocumentFile[] = [],
+  options: { sensitive?: boolean; masked?: boolean } = {},
+) => ({
   id: d.id,
   organizationId: d.organizationId,
   subjectType: d.subjectType,
   subjectId: d.subjectId,
   documentType: d.documentTypeCode,
-  documentNumber: d.documentNumber,
+  documentNumber: options.masked ? maskNumber(d.documentNumber) : d.documentNumber,
+  isSensitive: options.sensitive ?? false,
+  isMasked: options.masked ?? false,
   issuingAuthority: d.issuingAuthority,
   issueDate: d.issueDate,
   expiryDate: d.expiryDate,

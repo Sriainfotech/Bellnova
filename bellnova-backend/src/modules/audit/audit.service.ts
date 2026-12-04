@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { RequestContextStore } from '../../common/request-context/request-context';
-import { assertSafeMetadata, computeAuditHash } from './audit-hash';
+import { assertSafeMetadata, computeAuditHash, normaliseMetadata } from './audit-hash';
 import { AuditLog, type AuditMetadata } from './audit-log.entity';
 
 export interface AuditEntry {
@@ -45,7 +45,7 @@ export class AuditService {
   }
 
   private async append(entry: AuditEntry, manager: EntityManager): Promise<void> {
-    const metadata = entry.metadata ?? {};
+    const metadata = normaliseMetadata(entry.metadata ?? {});
     assertSafeMetadata(metadata);
 
     await manager.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK_KEY]);

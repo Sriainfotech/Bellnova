@@ -51,5 +51,40 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('table').first().waitFor();
       await expectNoViolations(page, `A-08 permission matrix (${scheme})`);
     });
+
+    test('compliance screens have no violations (Phase 2)', async ({ page }) => {
+      test.setTimeout(180_000); // nine screens and a dialog, each scanned by axe
+      await signIn(page, STAFF.superAdmin);
+      for (const [path, name] of [
+        ['/admin', 'A-01 Dashboard'],
+        ['/admin/partners', 'A-02 Partner organisations'],
+        ['/admin/vehicles', 'A-04 Vehicle compliance'],
+        ['/admin/crew', 'A-05 Driver and crew compliance'],
+        ['/admin/policy', 'A-07 Compliance policy'],
+      ] as const) {
+        await page.goto(path);
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        await expectNoViolations(page, `${name} (${scheme})`);
+      }
+
+      // The detail screens, reached through the lists the way a person would.
+      for (const [path, link, name] of [
+        ['/admin/partners', 'ABC Ambulance Services', 'A-02.2 Partner detail'],
+        ['/admin/vehicles', 'TS09AB1234', 'A-04.2 Vehicle detail'],
+        ['/admin/crew', 'Ravi K.', 'A-05.2 Crew detail'],
+      ] as const) {
+        await page.goto(path);
+        await page.getByRole('link', { name: link }).click();
+        await page.getByRole('heading', { level: 2 }).first().waitFor();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        await expectNoViolations(page, `${name} (${scheme})`);
+      }
+
+      // And the dialog that asks for a reason before a number is revealed.
+      await page.getByRole('button', { name: 'Reveal Government ID' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page, `A-05.2 reveal dialog (${scheme})`);
+    });
   });
 }

@@ -31,7 +31,7 @@ Web (`bellnova-web/<app>`): `npm run dev`, `npm run format:check`, `npm run lint
 After an API change: `npm run build` in the backend, export `docs/api/openapi.json` from the running backend, then
 `npm run api:generate` in each web app. Local services: `docs/development/SETUP.md`.
 
-## Admin / Finance Console (in progress, phases 1 to 6)
+## Admin / Finance Console (in progress, phases 1 to 6; phases 1 and 2 built)
 
 Roadmap: `docs/roadmap/belnova-admin-console-roadmap.html`. One prompt per phase: `docs/prompts/phase-N.md`.
 Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/phase-N-report.md`, every decision in
@@ -44,6 +44,12 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
 - **Privileged actions** (role change, suspend, two-step reset, later: approvals, payouts) ask for a reason in the UI
   and the API refuses them without one. Maker-checker sits behind `MAKER_CHECKER_ENABLED` (D-14).
 - **Lists** return `{items, page, pageSize, total}` (`docs/api/API_CONVENTIONS.md`).
+- **Compliance (phase 2)**: eligibility is not availability. One rule set (`modules/fleet/compliance-rules.ts`) gives
+  dispatch its sentences and the console its reason codes; contract C-1 is `docs/api/COMPLIANCE_ELIGIBILITY_CONTRACT.md`.
+  Sensitive document numbers are masked (`••••` plus the last four) for everyone and unmasked only by an audited,
+  time-limited reveal (`platform.documents.reveal`, `DOCUMENT_REVEAL_MINUTES`, PLACEHOLDER); their files answer 423
+  without one. A reviewer who belongs to the organisation gets 403 (conflict of interest). Policy changes apply at
+  once; publishing records a numbered, reasoned version (A-07).
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
 
 ## Working style
@@ -55,6 +61,14 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
 - Hard limits: no deploys, no changes to production data or configuration, no force-push to `main`, no paid services.
 
 ## Gotchas
+
+- Audit metadata is JSON-normalised before hashing (`normaliseMetadata`) and must not use keys that look like
+  secrets or personal data (otp, code, token, phone, email ...). Apply only the fields a PATCH sent: copying
+  `undefined` fields once broke the hash chain.
+- E2E databases must end in `_test`. If `bellnova_test` holds an audit row from before that fix, the chain check
+  fails for good: use another `*_test` database via `E2E_DATABASE_NAME`, or recreate it.
+- Playwright e2e needs the backend started with `MFA_ENFORCED=true` and the demo seed (`seed:admin-demo` also
+  seeds the compliance scenario; the global setup runs it). Use `E2E_BASE_URL` and `E2E_API_URL` for non-default ports.
 
 - Jest e2e: `ConfigModule` reads `.env` at import time, so set env flags **before** requiring `create-test-app`.
 - TOTP codes can be used once per 30-second step. Tests rewind the step (`npm run test-support:rewind-mfa`, local only).

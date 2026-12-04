@@ -5,8 +5,8 @@
  *   npm run seed:admin-demo
  *
  * Everything here is fictitious: numbers are in the +9199999 range, names are invented, and no
- * business value (fare, tax, fee, payout cycle, ...) is created. Later phases extend this seed with
- * the prototype scenario (ABC Ambulance Services, TS 09 AB 1234, Ravi K., ...).
+ * business value (fare, tax, fee, payout cycle, ...) is created. Phase 2 adds the partner, vehicle and
+ * crew scenario of the prototype (seed-compliance-demo.ts); later phases extend it.
  *
  * Sign in with a one-time code (the development OTP adapter accepts DEV_OTP_CODE). With
  * MFA_ENFORCED=true each privileged person enrols an authenticator on first sign-in. Running the seed
@@ -19,6 +19,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../app.module';
 import { MembershipsService } from '../modules/organizations/memberships.service';
 import { Organization } from '../modules/organizations/organization.entity';
+import { seedComplianceDemo } from './seed-compliance-demo';
 
 export const ADMIN_DEMO_STAFF = [
   { phone: '+919999910001', name: 'Priya S. (Super Admin)', role: 'SUPER_ADMIN' },
@@ -72,6 +73,7 @@ async function main(): Promise<void> {
         [phone],
       );
     }
+    await seedComplianceDemo(app);
     process.stdout.write('\nSign in with the one-time code from DEV_OTP_CODE (backend .env).\n');
   } finally {
     await app.close();

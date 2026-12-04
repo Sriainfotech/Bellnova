@@ -69,7 +69,7 @@ export function missingEquipment(
   return requiredItemIds.filter((id) => !present.has(id));
 }
 
-export type ReviewDecision = 'APPROVE' | 'RETURN' | 'SUSPEND' | 'REINSTATE';
+export type ReviewDecision = 'APPROVE' | 'RETURN' | 'REJECT' | 'SUSPEND' | 'REINSTATE';
 export type WorkflowAction = 'SUBMIT' | ReviewDecision | 'EXPIRE';
 
 /** Allowed state transitions (DRD §4.1 states; transition rules OQ-018). */
@@ -77,6 +77,8 @@ const TRANSITIONS: Record<WorkflowAction, { from: ComplianceStatus[]; to: Compli
   SUBMIT: { from: ['DRAFT', 'EXPIRED'], to: 'PENDING' },
   APPROVE: { from: ['PENDING'], to: 'APPROVED' },
   RETURN: { from: ['PENDING'], to: 'DRAFT' },
+  /** Terminal (D-08): a rejected organisation, vehicle or crew member is not reviewed again. */
+  REJECT: { from: ['PENDING'], to: 'REJECTED' },
   SUSPEND: { from: ['PENDING', 'APPROVED', 'EXPIRED'], to: 'SUSPENDED' },
   REINSTATE: { from: ['SUSPENDED'], to: 'PENDING' },
   EXPIRE: { from: ['APPROVED'], to: 'EXPIRED' },
@@ -93,6 +95,7 @@ export function nextStatus(
 
 export const REASON_REQUIRED: ReadonlySet<WorkflowAction> = new Set([
   'RETURN',
+  'REJECT',
   'SUSPEND',
   'REINSTATE',
 ]);
@@ -100,4 +103,152 @@ export const REASON_REQUIRED: ReadonlySet<WorkflowAction> = new Set([
 /** Normalises an Indian-style registration number: upper case, letters and digits only. */
 export function normaliseRegistration(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+// -----------------------------------------------------------------------------------------------
+// Eligibility (C-1). One rule set for dispatch (text reasons) and the console API (codes).
+// Eligibility answers "may this vehicle ever be offered a booking?". It never says anything about
+// availability (online status, assignment): that belongs to dispatch.
+// -----------------------------------------------------------------------------------------------
+
+export const ELIGIBILITY_STATUSES = [
+  'ELIGIBLE',
+  'PENDING_REVIEW',
+  'INELIGIBLE',
+  'BLOCKED',
+] as const;
+export type EligibilityStatus = (typeof ELIGIBILITY_STATUSES)[number];
+
+export const REASON_CODES = [
+  'PARTNER_PROFILE_MISSING',
+  'PARTNER_ORGANISATION_SUSPENDED',
+  'PARTNER_NOT_APPROVED',
+  'VEHICLE_NOT_APPROVED',
+  'VEHICLE_BLOCKED',
+  'CREW_NOT_APPROVED',
+  'DOCUMENT_MISSING',
+  'DOCUMENT_PENDING_REVIEW',
+  'DOCUMENT_REJECTED',
+  'DOCUMENT_EXPIRED',
+  'EQUIPMENT_MISSING',
+] as const;
+export type ReasonCode = (typeof REASON_CODES)[number];
+export type SubjectKind = 'PARTNER' | 'VEHICLE' | 'CREW';
+
+/** One reason a subject is not eligible. `status` and `equipmentName` only feed the readable text. */
+export interface EligibilityFact {
+  code: ReasonCode;
+  subject: SubjectKind;
+  documentTypeCode?: string;
+  equipmentItemId?: string;
+  equipmentName?: string;
+  status?: ComplianceStatus;
+}
+
+/** Why a required document type is not covered, most informative first. */
+export function documentProblem(
+  type: string,
+  documents: readonly DocumentFacts[],
+  today: string,
+): ReasonCode | null {
+  const own = documents.filter((d) => d.documentTypeCode === type);
+  if (own.some((d) => isValidForApproval(d, today))) return null;
+  if (own.some((d) => d.verificationStatus === 'PENDING' && isUnexpired(d, today))) {
+    return 'DOCUMENT_PENDING_REVIEW';
+  }
+  if (own.some((d) => d.verificationStatus !== 'REJECTED' && !isUnexpired(d, today))) {
+    return 'DOCUMENT_EXPIRED';
+  }
+  if (own.some((d) => d.verificationStatus === 'REJECTED')) return 'DOCUMENT_REJECTED';
+  return 'DOCUMENT_MISSING';
+}
+
+export function documentFacts(
+  subject: SubjectKind,
+  requiredTypes: readonly string[],
+  documents: readonly DocumentFacts[],
+  today: string,
+): EligibilityFact[] {
+  const facts: EligibilityFact[] = [];
+  for (const type of requiredTypes) {
+    const code = documentProblem(type, documents, today);
+    if (code) facts.push({ code, subject, documentTypeCode: type });
+  }
+  return facts;
+}
+
+/** The sentence dispatch and the legacy `blockingReasons` field have always carried. */
+export function reasonText(fact: EligibilityFact): string {
+  switch (fact.code) {
+    case 'PARTNER_PROFILE_MISSING':
+      return 'Partner profile has not been created';
+    case 'PARTNER_ORGANISATION_SUSPENDED':
+      return 'Fleet partner organisation is suspended';
+    case 'PARTNER_NOT_APPROVED':
+      return `Partner status is ${fact.status}`;
+    case 'VEHICLE_NOT_APPROVED':
+    case 'VEHICLE_BLOCKED':
+      return `Vehicle status is ${fact.status}`;
+    case 'CREW_NOT_APPROVED':
+      return `Crew status is ${fact.status}`;
+    case 'EQUIPMENT_MISSING':
+      return `Required equipment not recorded as present: ${fact.equipmentName}`;
+    default:
+      return `${fact.subject === 'PARTNER' ? 'Partner ' : ''}${fact.documentTypeCode}: no verified, unexpired document`;
+  }
+}
+
+/**
+ * BLOCKED: the vehicle itself is suspended. INELIGIBLE: something the partner has to fix (rejected or
+ * expired document, partner suspended or rejected). PENDING_REVIEW: waiting on a reviewer or on first-time
+ * setup. Otherwise ELIGIBLE.
+ */
+export function eligibilityStatusOf(
+  vehicleStatus: ComplianceStatus,
+  facts: readonly EligibilityFact[],
+): EligibilityStatus {
+  if (vehicleStatus === 'SUSPENDED') return 'BLOCKED';
+  if (facts.length === 0) return 'ELIGIBLE';
+  const needsPartnerAction = facts.some(
+    (f) =>
+      f.code === 'DOCUMENT_REJECTED' ||
+      f.code === 'DOCUMENT_EXPIRED' ||
+      f.code === 'PARTNER_ORGANISATION_SUSPENDED' ||
+      (f.code === 'PARTNER_NOT_APPROVED' &&
+        (f.status === 'SUSPENDED' || f.status === 'REJECTED' || f.status === 'EXPIRED')) ||
+      (f.code === 'VEHICLE_NOT_APPROVED' && (f.status === 'REJECTED' || f.status === 'EXPIRED')),
+  );
+  return needsPartnerAction ? 'INELIGIBLE' : 'PENDING_REVIEW';
+}
+
+/**
+ * Document types a partner or crew member has submitted that are not yet covered by a verified,
+ * unexpired document. Approval waits until this list is empty ("every document verified", D-08).
+ */
+export function unresolvedSubmittedDocuments(
+  documents: readonly DocumentFacts[],
+  today: string,
+): string[] {
+  const types = new Set(documents.map((d) => d.documentTypeCode));
+  const problems: string[] = [];
+  for (const type of types) {
+    if (documentProblem(type, documents, today)) problems.push(type);
+  }
+  return problems.sort();
+}
+
+export type ReviewStage = ComplianceStatus | 'CORRECTIONS' | 'SUBMITTED' | 'UNDER_REVIEW';
+
+/**
+ * The label a reviewer thinks in. SUBMITTED and UNDER_REVIEW are both PENDING (the second once a reviewer
+ * has marked "review started", D-08); CORRECTIONS is a DRAFT that was returned with a reason.
+ */
+export function stageOf(
+  status: ComplianceStatus,
+  reviewStartedAt: Date | string | null,
+  statusReason: string | null,
+): ReviewStage {
+  if (status === 'PENDING') return reviewStartedAt ? 'UNDER_REVIEW' : 'SUBMITTED';
+  if (status === 'DRAFT' && statusReason) return 'CORRECTIONS';
+  return status;
 }

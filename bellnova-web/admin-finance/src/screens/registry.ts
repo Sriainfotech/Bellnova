@@ -97,7 +97,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-02',
@@ -106,7 +106,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/partners',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-02.2',
@@ -115,7 +115,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/partners/[organizationId]',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-03',
@@ -142,7 +142,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/vehicles',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-04.2',
@@ -151,7 +151,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/vehicles/[vehicleId]',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-05',
@@ -160,7 +160,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/crew',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-05.2',
@@ -169,7 +169,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/crew/[membershipId]',
     permissions: [p.fleetRead],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-06',
@@ -187,7 +187,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/admin/policy',
     permissions: [p.complianceConfigure],
     phase: 2,
-    built: false,
+    built: true,
   },
   {
     id: 'A-08',

@@ -15,11 +15,14 @@ export const COMPLIANCE_STATUSES = [
   'APPROVED',
   'SUSPENDED',
   'EXPIRED',
+  'REJECTED',
 ] as const;
 export type ComplianceStatus = (typeof COMPLIANCE_STATUSES)[number];
 
 export const SUBJECT_TYPES = ['PARTNER', 'VEHICLE', 'CREW'] as const;
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
+
+export type OnboardingSource = 'FLEET_PORTAL' | 'ADMIN';
 
 export type VerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 
@@ -58,6 +61,7 @@ export class DocumentType {
   @Column({ name: 'subject_type', type: 'varchar', length: 16 }) subjectType!: SubjectType;
   @Column({ name: 'is_required', type: 'boolean', default: false }) isRequired!: boolean;
   @Column({ name: 'requires_expiry', type: 'boolean', default: false }) requiresExpiry!: boolean;
+  @Column({ name: 'is_sensitive', type: 'boolean', default: false }) isSensitive!: boolean;
   @Column({ type: 'text' }) description!: string;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
@@ -72,6 +76,13 @@ export class PartnerProfile {
   complianceStatus!: ComplianceStatus;
   @Column({ name: 'status_reason', type: 'varchar', length: 500, nullable: true })
   statusReason!: string | null;
+  /** Marker (not a status): a reviewer has started working on a PENDING partner (D-08). */
+  @Column({ name: 'review_started_at', type: 'timestamptz', nullable: true })
+  reviewStartedAt!: Date | null;
+  @Column({ name: 'review_started_by_user_id', type: 'uuid', nullable: true })
+  reviewStartedByUserId!: string | null;
+  @Column({ name: 'onboarding_source', type: 'varchar', length: 16, default: 'FLEET_PORTAL' })
+  onboardingSource!: OnboardingSource;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
@@ -158,6 +169,27 @@ export class ComplianceDocumentFile {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+@Entity({ name: 'compliance_policy_versions' })
+export class CompliancePolicyVersion {
+  @PrimaryColumn({ type: 'integer' }) version!: number;
+  @Column({ type: 'jsonb' }) snapshot!: Record<string, unknown>;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'published_by_user_id', type: 'uuid', nullable: true })
+  publishedByUserId!: string | null;
+  @Column({ name: 'published_at', type: 'timestamptz', default: () => 'now()' })
+  publishedAt!: Date;
+}
+
+@Entity({ name: 'document_reveals' })
+export class DocumentReveal {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'document_id', type: 'uuid' }) documentId!: string;
+  @Column({ name: 'user_id', type: 'uuid' }) userId!: string;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 export const FLEET_ENTITIES = [
   EquipmentItem,
   ServiceCategory,
@@ -168,4 +200,6 @@ export const FLEET_ENTITIES = [
   CrewCompliance,
   ComplianceDocument,
   ComplianceDocumentFile,
+  CompliancePolicyVersion,
+  DocumentReveal,
 ];
