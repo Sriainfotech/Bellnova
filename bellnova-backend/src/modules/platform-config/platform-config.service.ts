@@ -70,6 +70,11 @@ export class PlatformConfigService {
     private readonly audit: AuditService,
   ) {}
 
+  /** With this on, nobody decides their own proposal (D-14). Off only on a developer machine. */
+  makerCheckerEnabled(): boolean {
+    return this.config.get('MAKER_CHECKER_ENABLED', { infer: true });
+  }
+
   listZones(): Promise<ServiceZoneResponse[]> {
     return this.dataSource.query<ServiceZoneResponse[]>(
       `SELECT id, name, status FROM service_zones ORDER BY lower(name)`,
@@ -90,7 +95,7 @@ export class PlatformConfigService {
     );
     return rows.map((r) => ({
       key: r.key,
-      value: r.value,
+      value: r.value ?? undefined,
       isPlaceholder: r.is_placeholder,
       openQuestion: r.open_question,
       inEffect: SETTINGS_IN_EFFECT,
@@ -128,7 +133,7 @@ export class PlatformConfigService {
     if (!checked.ok) {
       throw new BadRequestException({
         message: 'The change is not valid',
-        problems: checked.problems,
+        details: checked.problems,
       });
     }
     const reason = dto.reason.trim();
@@ -181,7 +186,6 @@ export class PlatformConfigService {
   ): Promise<ChangeRequestResponse> {
     const reason = rawReason.trim();
     if (!reason) throw new BadRequestException('reason is required');
-    const makerCheckerEnabled = this.config.get('MAKER_CHECKER_ENABLED', { infer: true });
 
     return this.dataSource.transaction(async (tx) => {
       const locked = await tx.query<
@@ -204,7 +208,7 @@ export class PlatformConfigService {
         status: request.status as 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED',
         proposedBy: request.proposed_by,
         decidedBy: actorUserId,
-        makerCheckerEnabled,
+        makerCheckerEnabled: this.makerCheckerEnabled(),
       });
       if (problem === 'ALREADY_DECIDED') {
         throw new ConflictException('This change request has already been decided');

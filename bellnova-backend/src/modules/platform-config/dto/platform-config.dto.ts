@@ -13,12 +13,11 @@ export class ServiceZoneResponse {
 
 export class SettingResponse {
   @ApiProperty({ example: 'OFFER_RESPONSE_TIMEOUT_SECONDS' }) key!: string;
-  @ApiProperty({
-    nullable: true,
-    type: Object,
-    description: 'A number or a set of named weights; null until a change request is approved',
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'object', additionalProperties: { type: 'number' } }],
+    description: 'A number or a set of named weights. Absent until a change request is approved.',
   })
-  value!: number | Record<string, number> | null;
+  value?: number | Record<string, number>;
   @ApiProperty({ description: 'True while the value is a stand-in nobody has signed off' })
   isPlaceholder!: boolean;
   @ApiProperty({ nullable: true, type: String, example: 'OQ-020' }) openQuestion!: string | null;
