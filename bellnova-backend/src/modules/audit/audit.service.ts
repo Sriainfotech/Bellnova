@@ -6,6 +6,30 @@ import { RequestContextStore } from '../../common/request-context/request-contex
 import { assertSafeMetadata, computeAuditHash, normaliseMetadata } from './audit-hash';
 import { AuditLog, type AuditMetadata } from './audit-log.entity';
 
+/** Escapes % and _ so a typed word is matched literally. */
+const escapeLike = (q: string): string => q.trim().replace(/[\\%_]/g, '\\$&');
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface AuditSearchFilters {
+  actor?: string;
+  action?: string;
+  entityType?: string;
+  entityId?: string;
+  organizationId?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  limit: number;
+  beforeSequence?: string;
+}
+
+export interface AuditSearchRow {
+  log: AuditLog;
+  actorName: string | null;
+  actorRoles: string[];
+  organizationName: string | null;
+}
+
 export interface AuditEntry {
   action: string;
   entityType: string;
@@ -107,6 +131,88 @@ export class AuditService {
       query.andWhere('a.sequence < :beforeSequence', { beforeSequence });
     }
     return query.getMany();
+  }
+
+  /**
+   * Platform-wide search, newest first (keyset paging by sequence). Each row carries the actor's name and
+   * roles: the roles recorded with the action when it has them, otherwise the roles the person holds today.
+   */
+  async search(filters: AuditSearchFilters): Promise<AuditSearchRow[]> {
+    const params: unknown[] = [];
+    const where: string[] = [];
+    const add = (sql: (n: number) => string, value: unknown): void => {
+      params.push(value);
+      where.push(sql(params.length));
+    };
+    if (filters.actor) add((n) => `a.actor_user_id = ${n}`, filters.actor);
+    if (filters.action) add((n) => `a.action ILIKE ${n}`, `${escapeLike(filters.action)}%`);
+    if (filters.entityType) add((n) => `a.entity_type = ${n}`, filters.entityType);
+    if (filters.entityId) add((n) => `a.entity_id = ${n}`, filters.entityId);
+    if (filters.organizationId) add((n) => `a.organization_id = ${n}`, filters.organizationId);
+    if (filters.from) add((n) => `a.occurred_at >= ${n}::timestamptz`, filters.from);
+    if (filters.to) {
+      if (DATE_ONLY.test(filters.to)) {
+        add((n) => `a.occurred_at < (${n}::date + 1)::timestamptz`, filters.to);
+      } else {
+        add((n) => `a.occurred_at <= ${n}::timestamptz`, filters.to);
+      }
+    }
+    if (filters.beforeSequence) add((n) => `a.sequence < ${n}`, filters.beforeSequence);
+    if (filters.q?.trim()) {
+      add(
+        (n) =>
+          `(a.action ILIKE ${n} OR a.entity_type ILIKE ${n} OR a.reason ILIKE ${n} OR u.display_name ILIKE ${n})`,
+        `%${escapeLike(filters.q)}%`,
+      );
+    }
+    params.push(filters.limit);
+
+    const rows = await this.dataSource.query<
+      (Record<string, unknown> & {
+        actor_name: string | null;
+        current_roles: string[] | null;
+        organization_name: string | null;
+      })[]
+    >(
+      `SELECT a.*, u.display_name AS actor_name, o.name AS organization_name,
+              (SELECT array_agg(DISTINCT r.code ORDER BY r.code)
+                 FROM organization_memberships m
+                 JOIN membership_roles mr ON mr.membership_id = m.id
+                 JOIN roles r ON r.id = mr.role_id
+                WHERE m.user_id = a.actor_user_id AND m.status = 'ACTIVE') AS current_roles
+         FROM audit_logs a
+         LEFT JOIN users u ON u.id = a.actor_user_id
+         LEFT JOIN organizations o ON o.id = a.organization_id
+        ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+        ORDER BY a.sequence DESC
+        LIMIT ${params.length}`,
+      params,
+    );
+    return rows.map((row) => {
+      const metadata = (row.metadata ?? {}) as AuditMetadata;
+      const recorded = metadata.actorRoles;
+      return {
+        log: Object.assign(new AuditLog(), {
+          sequence: String(row.sequence),
+          id: row.id,
+          occurredAt: new Date(row.occurred_at as string),
+          actorUserId: row.actor_user_id,
+          action: row.action,
+          entityType: row.entity_type,
+          entityId: row.entity_id,
+          organizationId: row.organization_id,
+          reason: row.reason,
+          correlationId: row.correlation_id,
+          platformOverride: row.platform_override,
+          metadata,
+          previousHash: row.previous_hash,
+          hash: row.hash,
+        }),
+        actorName: row.actor_name,
+        actorRoles: Array.isArray(recorded) ? recorded : (row.current_roles ?? []),
+        organizationName: row.organization_name,
+      };
+    });
   }
 
   /** Recomputes the whole hash chain. Detects edited, inserted or removed rows. */

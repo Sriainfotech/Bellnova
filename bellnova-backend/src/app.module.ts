@@ -24,6 +24,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { PlatformConfigModule } from './modules/platform-config/platform-config.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { RedisModule } from './redis/redis.module';
@@ -66,6 +67,7 @@ import { StorageModule } from './storage/storage.module';
     NotificationsModule,
     IncidentsModule,
     IamModule,
+    PlatformConfigModule,
     MetaModule,
   ],
   providers: [

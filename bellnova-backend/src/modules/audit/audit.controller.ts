@@ -12,10 +12,12 @@ import {
   AuditIntegrityResponse,
   AuditLogPageResponse,
   AuditLogResponse,
+  AuditSearchPageResponse,
   ListAuditLogsQuery,
+  SearchAuditLogsQuery,
 } from './dto/audit.dto';
 
-const toResponse = (row: AuditLog): AuditLogResponse => ({
+const toAuditResponse = (row: AuditLog): AuditLogResponse => ({
   sequence: row.sequence,
   id: row.id,
   occurredAt: row.occurredAt.toISOString(),
@@ -50,7 +52,7 @@ export class AuditController {
       query.beforeSequence,
     );
     return {
-      items: rows.map(toResponse),
+      items: rows.map(toAuditResponse),
       nextBeforeSequence: rows.length === query.limit ? rows[rows.length - 1].sequence : null,
     };
   }
@@ -68,5 +70,33 @@ export class AuditIntegrityController {
   @ApiOkResponse({ type: AuditIntegrityResponse })
   verify(): Promise<AuditIntegrityResponse> {
     return this.audit.verifyChain();
+  }
+}
+
+/** Platform-wide audit search for the Admin Console (A-10, E3.16). */
+@ApiTags('Audit')
+@ApiBearerAuth()
+@Controller('audit-logs')
+export class AuditSearchController {
+  constructor(private readonly audit: AuditService) {}
+
+  @Get()
+  @RequirePlatformPermission('platform.audit.read')
+  @ApiOperation({
+    summary:
+      'Search the audit log across all organisations: actor, action, entity, organisation, dates, text (newest first)',
+  })
+  @ApiOkResponse({ type: AuditSearchPageResponse })
+  async search(@Query() query: SearchAuditLogsQuery): Promise<AuditSearchPageResponse> {
+    const rows = await this.audit.search(query);
+    return {
+      items: rows.map((r) => ({
+        ...toAuditResponse(r.log),
+        actorName: r.actorName,
+        actorRoles: r.actorRoles,
+        organizationName: r.organizationName,
+      })),
+      nextBeforeSequence: rows.length === query.limit ? rows[rows.length - 1].log.sequence : null,
+    };
   }
 }
