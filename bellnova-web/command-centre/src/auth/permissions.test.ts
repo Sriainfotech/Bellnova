@@ -7,6 +7,7 @@ const me = (platformPermissions: string[]): Me => ({
   displayName: null,
   memberships: [],
   platformPermissions,
+  mfa: { required: false, enrolled: false, backupCodesRemaining: 0, resetRequired: false },
 });
 
 describe('permissions (display hints only)', () => {

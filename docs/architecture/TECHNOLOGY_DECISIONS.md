@@ -279,3 +279,159 @@ routes entirely.
 **Consequences.** Four extra routes per web app to maintain until A becomes possible. The browser keeps
 working in several tabs and across reloads. A script-injection bug can use the access token for its
 short lifetime but can never steal the refresh token.
+
+---
+
+# Admin / Finance Console decisions (ADR-003 to ADR-016)
+
+Recorded in Phase 1 from the roadmap (`docs/roadmap/belnova-admin-console-roadmap.html`, section 14). The business
+values behind them stay in `docs/decisions-log.md`; every decision there was taken by the delivery agent under the
+autonomy rules and is open to the project lead's review.
+
+## ADR-003: Admin / Finance Console = one Next.js app with three areas
+
+**Status.** Accepted - built in Phase 1.
+
+**Context.** ADR-001 lists one "Admin & Finance Portal". The prototype shows three apps behind one sign-in and an app switcher.
+
+**Decision.** bellnova-web/admin-finance with route areas /admin, /finance, /analytics, shared shell, one session, port 3003. Same tooling as the Command Centre (Next.js 16, React 19, openapi-fetch, Vitest, Playwright + axe).
+
+**Consequences.** One build and one deployment; app access is decided by permissions from /users/me and enforced by the API.
+
+## ADR-004: Staff authentication: mobile OTP + TOTP two-step
+
+**Status.** Accepted - built in Phase 1.
+
+**Context.** OQ-016 closed: mobile OTP for everyone. OQ-007: privileged roles need MFA before go-live. The prototype assumes email + password.
+
+**Decision.** OTP stays the first factor. Privileged roles add TOTP (RFC 6238, SHA-1, 30 s, 6 digits, ±1 step) implemented with node:crypto, secret encrypted with AES-256-GCM under MFA_ENCRYPTION_KEY, 8 hashed backup codes. Gated by MFA_ENFORCED.
+
+**Consequences.** No password tables, reset tokens or email dependency. AU-03…AU-06 and AU-09 become recovery screens. The Command Centre must add the AU-02 step before MFA_ENFORCED is turned on in staging.
+
+## ADR-005: Money as integer paise (existing)
+
+**Status.** Accepted (existing).
+
+**Context.** Floating-point money causes rounding errors.
+
+**Decision.** All amounts are bigint paise (₹1 = 100 paise); percentages are numeric; rounding rules live in fare-calculator.ts.
+
+**Consequences.** UI formats paise → ₹ only for display. No float arithmetic on money anywhere.
+
+## ADR-006: Audit storage: append-only, hash-chained audit_logs (existing)
+
+**Status.** Accepted (existing).
+
+**Context.** Every privileged action needs a tamper-evident record.
+
+**Decision.** Reuse AuditService (actor, action, entity, organisation, reason, correlation id, metadata). Database triggers block UPDATE, DELETE and TRUNCATE. Role is recorded in metadata.
+
+**Consequences.** Platform-wide search (E3.16) is a read model over the same table; no second audit store.
+
+## ADR-007: Job runner: in-process interval jobs + Postgres advisory locks
+
+**Status.** Proposed - built in Phase 3.
+
+**Context.** Expiry sweep, event processor and escalations already run as setInterval jobs inside the API process. Several instances would run them twice.
+
+**Decision.** Wrap each job run in pg_try_advisory_lock(jobKey); record runs in job_runs. Keep TDR-011 domain events. Replace with the DRD §8 durable queue when chosen.
+
+**Consequences.** No new infrastructure. Long jobs must be chunked.
+
+## ADR-008: Adapter pattern for external providers (existing pattern, extended)
+
+**Status.** Accepted for OTP/SMS/push; mock adapters for email, gateway and payouts are added in Phases 3-5.
+
+**Context.** OtpProvider, SmsProvider and PushProvider already have development adapters that staging/production refuse.
+
+**Decision.** Add EmailProvider, PaymentGatewayAdapter, BankPayoutAdapter and GatewaySettlementFileAdapter with development adapters. GET /meta/environment reports which are mock.
+
+**Consequences.** The UI labels every mock (badge). A mock is never described as live. Real providers are a configuration and contract change, not a redesign.
+
+## ADR-009: Feature flags as validated environment configuration
+
+**Status.** Accepted - first flags built in Phase 1; ANALYTICS_ROLLUP_ENABLED in Phase 6.
+
+**Context.** The repo validates configuration with class-validator (TDR-006) and refuses unsafe values in staging/production.
+
+**Decision.** Flags MFA_ENFORCED, MAKER_CHECKER_ENABLED, ANALYTICS_ROLLUP_ENABLED live in env.validation.ts with safe defaults; staging/production require MFA_ENFORCED=true and MAKER_CHECKER_ENABLED=true.
+
+**Consequences.** No flag service. Changing a flag is a deployment.
+
+## ADR-010: Idempotency for money-moving endpoints
+
+**Status.** Proposed - applied in Phase 4.
+
+**Context.** Dispatch actions already use idempotent_actions with Idempotency-Key (M7c).
+
+**Decision.** Capture, refund, settlement approve and settlement paid require Idempotency-Key and reuse ActionIdempotencyService.
+
+**Consequences.** Clients send one key per intention and reuse it on retry; a different body with the same key is 409.
+
+## ADR-011: Admin theme layer in @bellnova/ui
+
+**Status.** Accepted - built in Phase 1.
+
+**Context.** The shared tokens use a different blue and the system font; the prototype defines euphoria blue #2F4CF5, warm sand #E8DAC0 / #F3EADA, coral only for trouble, Plus Jakarta Sans.
+
+**Decision.** Add tokens under [data-theme="admin"] (light and dark) in packages/ui; admin-finance sets the attribute; font loaded with next/font (self-hosted at build).
+
+**Consequences.** The Command Centre is unchanged; components stay shared.
+
+## ADR-012: Shared web session package
+
+**Status.** Accepted - built in Phase 1.
+
+**Context.** ADR-002: the four token routes move to a shared package when the second portal is built.
+
+**Decision.** bellnova-web/packages/web-session exports the route handlers, token store and single-flight; both apps use it; the guard test moves with it.
+
+**Consequences.** One implementation of the token rules; the two-step step is added once.
+
+## ADR-013: Tariff versioning
+
+**Status.** Proposed - built in Phase 3.
+
+**Context.** The prototype needs sign-off before publish; the repo has DRAFT/ACTIVE/RETIRED per category.
+
+**Decision.** tariff_plans gains PENDING_SIGNOFF, APPROVED, version_label, signoff_reference, effective_from. A booking keeps the plan it was priced with (existing).
+
+**Consequences.** Additive migration; existing ACTIVE plans keep working.
+
+## ADR-014: Settlement cycles
+
+**Status.** Proposed - built in Phase 5.
+
+**Context.** Repo batches are per partner; the prototype runs one cycle with lines.
+
+**Decision.** settlement_cycles groups settlement_batches (cycle_id); holds and adjustments on batches; payouts through BankPayoutAdapter.
+
+**Consequences.** Partner statements gain cycle information without breaking the Fleet Portal contract.
+
+## ADR-015: Analytics read model
+
+**Status.** Proposed - built in Phase 6.
+
+**Context.** No KPI endpoints exist; queries over live tables are fine at pilot scale but should not slow operations.
+
+**Decision.** Daily rollups into analytics_daily_metrics (job E6.11) + live counts for "right now" figures (eligibility).
+
+**Consequences.** Charts show data up to yesterday plus live counts; definitions are documented per KPI (D-23).
+
+## ADR-016: New dependencies
+
+**Status.** Accepted - Phase 1 adds `qrcode` (AU-08) only.
+
+**Context.** TDR rules: a new library needs an ADR.
+
+**Decision.** Allowed in this roadmap: next/font usage (built in), a QR code renderer for AU-08 in the web app (e.g. "qrcode"), nothing else. PDF generation, charting libraries and CSV libraries need their own ADR (CSV is hand-written).
+
+**Consequences.** Fewer supply-chain risks; charts are simple SVG like the prototype.
+
+
+### Phase 1 notes on ADR-016 (new dependency)
+
+`qrcode` (with `@types/qrcode`) is added to `bellnova-web/admin-finance` only, to draw the enrolment QR code on
+AU-05/AU-08/AU-09. It runs in the browser on the otpauth URI the API returns; the manual key is always shown as well.
+No other runtime dependency was added: TOTP and AES-256-GCM use `node:crypto`; the shared web-session package uses
+only browser/Node built-ins.

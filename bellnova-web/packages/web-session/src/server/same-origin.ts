@@ -1,5 +1,3 @@
-import 'server-only';
-
 /**
  * CSRF defence for the cookie-based session routes, on top of SameSite=Strict: state-changing
  * requests must be JSON and, when the browser sends an Origin header, it must match the host.

@@ -8,6 +8,7 @@ import { CreateNotifications1796126400000 } from './1796126400000-CreateNotifica
 import { CreateIncidentsComplaints1796169600000 } from './1796169600000-CreateIncidentsComplaints';
 import { CreateIdempotentActions1796212800000 } from './1796212800000-CreateIdempotentActions';
 import { IndexDashboardQueries1796256000000 } from './1796256000000-IndexDashboardQueries';
+import { CreateMfaAndAccessRequests1796300000000 } from './1796300000000-CreateMfaAndAccessRequests';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -28,4 +29,5 @@ export const MIGRATIONS: MixedList<Function> = [
   CreateIncidentsComplaints1796169600000,
   CreateIdempotentActions1796212800000,
   IndexDashboardQueries1796256000000,
+  CreateMfaAndAccessRequests1796300000000,
 ];

@@ -33,6 +33,10 @@ process.env.NOTIFICATIONS_PROCESS_INTERVAL_MS = '0';
 // Incident escalation is triggered explicitly; any assigned trip counts as late on the board.
 process.env.INCIDENT_ESCALATION_CHECK_SECONDS = '0';
 process.env.ESCALATION_LATE_ARRIVAL_MINUTES = '0';
+// Two-step verification: a fixed test-only key; MFA stays off unless a suite turns it on (mfa.e2e-spec.ts).
+// `||=`, not `??=`: CI copies .env.example, where MFA_ENCRYPTION_KEY is present but empty.
+process.env.MFA_ENCRYPTION_KEY ||= 'dGVzdC1vbmx5LW1mYS1lbmNyeXB0aW9uLWtleS0zMmI=';
+process.env.MFA_ENFORCED ??= 'false';
 
 // Safety net: the suite runs and reverts migrations, so it must never point at
 // a non-test database.

@@ -108,6 +108,37 @@ export class SessionsService {
    * Revokes a session. `actorUserId` null means the system revoked it
    * (e.g. refresh-token reuse). Returns false if nothing was revoked.
    */
+  /**
+   * Revokes every active session of a user inside the caller's transaction (e.g. after a two-step
+   * reset). Returns how many sessions ended.
+   */
+  async revokeAllForUser(
+    userId: string,
+    reason: SessionRevocationReason,
+    actorUserId: string | null,
+    tx: EntityManager,
+  ): Promise<number> {
+    const rows = await tx.query<{ id: string }[]>(
+      `UPDATE auth_sessions SET revoked_at = now(), revoked_reason = $2
+        WHERE user_id = $1 AND revoked_at IS NULL RETURNING id`,
+      [userId, reason],
+    );
+    const ended = Array.isArray(rows[0]) ? (rows[0] as { id: string }[]) : rows;
+    if (ended.length > 0) {
+      await this.audit.record(
+        {
+          action: 'auth.session.revoked_all',
+          entityType: 'user',
+          entityId: userId,
+          actorUserId,
+          metadata: { revocationReason: reason, sessions: ended.length },
+        },
+        tx,
+      );
+    }
+    return ended.length;
+  }
+
   async revoke(
     sessionId: string,
     reason: SessionRevocationReason,

@@ -137,3 +137,16 @@ npm run migration:check    # exit code 1 if migrations are pending
 | `/api/health/ready` returns 503 | Read the `details` field (`database: down` / `redis: down`) and check `docker ps`. |
 | Changed DB credentials have no effect | Credentials apply only when the volume is first created. Run `dev-down.ps1 -RemoveData`, then `dev-up.ps1`. |
 | `npm ci` fails with EPERM or EBUSY | Close editors and terminals that hold files open; move the repo out of OneDrive. |
+
+## 8. Admin / Finance Console (port 3003)
+
+```powershell
+cd bellnova-backend; npm run seed:admin-demo      # fictional demo staff (+919999910001 ...)
+cd ..ellnova-webdmin-finance; npm install; npm run dev
+```
+
+Sign in with the development one-time code. Two-step verification is off locally (`MFA_ENFORCED=false`); to try it,
+set `MFA_ENFORCED=true` and `MFA_ENCRYPTION_KEY` (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
+in `bellnova-backend/.env` and restart. Browser tests: start the backend with `MFA_ENFORCED=true` and run
+`npm run test:e2e` in `bellnova-web/admin-finance` (its global setup re-seeds and enrols the demo staff; helper scripts
+`test-support:reset-otp` and `test-support:rewind-mfa` refuse to run outside a local development/test setup).

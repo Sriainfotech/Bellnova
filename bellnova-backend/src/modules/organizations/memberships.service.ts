@@ -140,6 +140,25 @@ export class MembershipsService {
       if (change.roles) {
         membership.roles = await this.resolveRoles(organization, change.roles);
       }
+      const keepsSuperAdmin =
+        membership.roles.some((r) => r.code === 'SUPER_ADMIN') &&
+        (change.status ?? membership.status) === 'ACTIVE';
+      if (
+        previousRoles.includes('SUPER_ADMIN') &&
+        previousStatus === 'ACTIVE' &&
+        !keepsSuperAdmin
+      ) {
+        const [{ others }] = await tx.query<{ others: number }[]>(
+          `SELECT count(*)::int AS others FROM organization_memberships m
+             JOIN membership_roles mr ON mr.membership_id = m.id
+             JOIN roles r ON r.id = mr.role_id AND r.code = 'SUPER_ADMIN'
+            WHERE m.status = 'ACTIVE' AND m.id <> $1`,
+          [membership.id],
+        );
+        if (others === 0) {
+          throw new ConflictException('The last active Super Admin cannot be removed');
+        }
+      }
       if (change.status) {
         membership.status = change.status;
       }

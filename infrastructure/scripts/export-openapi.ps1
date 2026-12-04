@@ -26,3 +26,8 @@ Push-Location (Join-Path $repoRoot 'bellnova-web\command-centre')
 npm run api:generate
 Pop-Location
 Write-Host 'Regenerated bellnova-web/command-centre/src/api/schema.d.ts'
+
+Push-Location (Join-Path $repoRoot 'bellnova-web\admin-finance')
+npm run api:generate
+Pop-Location
+Write-Host 'Regenerated bellnova-web/admin-finance/src/api/schema.d.ts'

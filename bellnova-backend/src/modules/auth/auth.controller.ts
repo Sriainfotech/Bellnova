@@ -28,6 +28,7 @@ import {
   SessionResponse,
   TokenResponse,
   VerifyOtpDto,
+  VerifyOtpResponse,
 } from './dto/auth.dto';
 import { OtpService } from './otp/otp.service';
 import { SessionsService } from './sessions.service';
@@ -57,9 +58,12 @@ export class AuthController {
   @Post('otp/verify')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify the code and start a session' })
-  @ApiOkResponse({ type: TokenResponse })
-  verifyOtp(@Body() body: VerifyOtpDto): Promise<TokenResponse> {
+  @ApiOperation({
+    summary:
+      'Verify the code. Starts a session, or returns an MFA challenge for privileged roles when MFA is enforced',
+  })
+  @ApiOkResponse({ type: VerifyOtpResponse })
+  verifyOtp(@Body() body: VerifyOtpDto): Promise<VerifyOtpResponse> {
     return this.auth.loginWithOtp(body.phone, body.code, body.deviceName ?? null);
   }
 

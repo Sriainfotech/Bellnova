@@ -6,12 +6,12 @@ import { LoginForm } from './login-form';
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function mockFetch(routes: Record<string, () => Response>) {
+function mockFetch(routes: Record<string, (init?: RequestInit) => Response>) {
   const fn = vi.fn(async (...args: [string, RequestInit?]) => {
     const url = args[0];
     const route = routes[url];
     if (!route) throw new Error(`unexpected call to ${url}`);
-    return route();
+    return route(args[1]);
   });
   vi.stubGlobal('fetch', fn);
   return fn;
@@ -93,20 +93,55 @@ describe('LoginForm', () => {
     expect(screen.getByLabelText('Mobile number')).toBeInTheDocument();
   });
 
-  it('shows the second-factor step if the backend asks for one (OQ-007)', async () => {
+  it('asks for the authenticator code when the backend wants a second factor, then signs in (ADR-004)', async () => {
     const onAuthenticated = vi.fn();
     mockFetch({
       '/session/otp-request': () =>
         jsonResponse({ message: 'sent', expiresInSeconds: 300, resendAvailableInSeconds: 30 }, 202),
-      '/session/verify': () =>
-        jsonResponse({ status: 'second_factor_required', challengeId: 'c1', methods: ['totp'] }),
+      '/session/verify': (init) => {
+        const body = JSON.parse(String(init?.body)) as { step?: string; code?: string };
+        return body.step === 'mfa'
+          ? jsonResponse({ status: 'authenticated', accessToken: 'tok', expiresInSeconds: 900 })
+          : jsonResponse({
+              status: 'second_factor_required',
+              challengeId: 'c1',
+              enrolmentRequired: false,
+              enrolmentReason: null,
+            });
+      },
     });
     render(<LoginForm onAuthenticated={onAuthenticated} />);
     await userEvent.type(screen.getByLabelText('Mobile number'), '+919999900001');
     await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
     await userEvent.type(await screen.findByLabelText('One-time code'), '246810');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/extra verification step/i)).toBeInTheDocument();
+    expect(onAuthenticated).not.toHaveBeenCalled();
+    await userEvent.type(await screen.findByLabelText('Verification code'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await vi.waitFor(() =>
+      expect(onAuthenticated).toHaveBeenCalledWith({ accessToken: 'tok', expiresInSeconds: 900 }),
+    );
+  });
+
+  it('points to the Admin console when two-step still has to be set up', async () => {
+    const onAuthenticated = vi.fn();
+    mockFetch({
+      '/session/otp-request': () =>
+        jsonResponse({ message: 'sent', expiresInSeconds: 300, resendAvailableInSeconds: 30 }, 202),
+      '/session/verify': () =>
+        jsonResponse({
+          status: 'second_factor_required',
+          challengeId: 'c1',
+          enrolmentRequired: true,
+          enrolmentReason: 'FIRST_TIME',
+        }),
+    });
+    render(<LoginForm onAuthenticated={onAuthenticated} />);
+    await userEvent.type(screen.getByLabelText('Mobile number'), '+919999900001');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await userEvent.type(await screen.findByLabelText('One-time code'), '246810');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/set it up once in the admin/i)).toBeInTheDocument();
     expect(onAuthenticated).not.toHaveBeenCalled();
   });
 });

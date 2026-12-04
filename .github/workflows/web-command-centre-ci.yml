@@ -5,6 +5,7 @@ on:
     paths:
       - 'bellnova-web/command-centre/**'
       - 'bellnova-web/packages/ui/**'
+      - 'bellnova-web/packages/web-session/**'
       - 'bellnova-backend/scripts/reset-otp-counters.mjs'
       - 'docs/api/openapi.json'
       - '.github/workflows/web-command-centre-ci.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'bellnova-web/command-centre/**'
       - 'bellnova-web/packages/ui/**'
+      - 'bellnova-web/packages/web-session/**'
       - 'docs/api/openapi.json'
       - '.github/workflows/web-command-centre-ci.yml'
   workflow_dispatch:
@@ -43,6 +45,7 @@ jobs:
           cache-dependency-path: |
             bellnova-web/command-centre/package-lock.json
             bellnova-web/packages/ui/package-lock.json
+            bellnova-web/packages/web-session/package-lock.json
 
       # The app consumes the shared design system by path (file:../packages/ui).
       - name: Shared UI package (install, checks, tests, Storybook build)
@@ -54,6 +57,14 @@ jobs:
           npm run typecheck
           npm test
           npm run build-storybook
+
+      - name: Shared web-session package (install, checks, tests)
+        working-directory: bellnova-web/packages/web-session
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
 
       - name: Install dependencies
         run: npm ci
@@ -138,10 +149,15 @@ jobs:
       - name: Install web dependencies and browser
         run: |
           (cd ../packages/ui && npm ci)
+          (cd ../packages/web-session && npm ci)
           npm ci
           npx playwright install --with-deps chromium
 
       - name: Browser tests (axe accessibility checks included)
+        env:
+          # As in .env.example: the build shows the stand-in banner and the development error reporter,
+          # which two of the browser tests check. Never set in production.
+          NEXT_PUBLIC_DEV_STANDINS: 'true'
         run: npm run test:e2e
 
       - name: Upload Playwright report on failure

@@ -403,6 +403,30 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(4)
   FEEDBACK_LOW_RATING_THRESHOLD: number = 2;
+
+  // --- Admin / Finance Console (Phase 1; ADR-004, ADR-009) ---------------------------
+  /** Require a second factor (TOTP) for privileged roles. Must be true in staging/production (OQ-007). */
+  @Transform(toBoolean)
+  @IsBoolean()
+  MFA_ENFORCED: boolean = false;
+
+  /** 32 random bytes, base64. Encrypts TOTP secrets (AES-256-GCM). Required when MFA_ENFORCED=true. */
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, { message: 'MFA_ENCRYPTION_KEY must be 32 bytes, base64' })
+  MFA_ENCRYPTION_KEY?: string;
+
+  /** A different person must approve tariff publishes, configuration changes and payouts (D-14). */
+  @Transform(toBoolean)
+  @IsBoolean()
+  MAKER_CHECKER_ENABLED: boolean = false;
+
+  /** Minutes without activity before the admin console signs out. PLACEHOLDER pending OQ-023 #2. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  ADMIN_IDLE_TIMEOUT_MINUTES: number = 30;
 }
 
 /** Placeholder fragments used in example files that must never reach a deployed environment. */
@@ -501,6 +525,12 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     if (config.STORAGE_CREATE_BUCKET) {
       problems.push('STORAGE_CREATE_BUCKET: must be false in staging/production');
     }
+    if (!config.MFA_ENFORCED) {
+      problems.push('MFA_ENFORCED: must be true in staging/production (OQ-007)');
+    }
+    if (!config.MAKER_CHECKER_ENABLED) {
+      problems.push('MAKER_CHECKER_ENABLED: must be true in staging/production (D-14)');
+    }
     if (config.STORAGE_ENDPOINT?.startsWith('http://')) {
       problems.push('STORAGE_ENDPOINT: must use https in staging/production');
     }
@@ -513,6 +543,10 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     } else if (config.DEV_OTP_CODE.length !== config.OTP_LENGTH) {
       problems.push('DEV_OTP_CODE: length must equal OTP_LENGTH');
     }
+  }
+
+  if (config.MFA_ENFORCED && !config.MFA_ENCRYPTION_KEY) {
+    problems.push('MFA_ENCRYPTION_KEY: required when MFA_ENFORCED=true');
   }
 
   if (config.PAYMENT_PROVIDER === 'test' && !config.PAYMENT_TEST_WEBHOOK_SECRET) {

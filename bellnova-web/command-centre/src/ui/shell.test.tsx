@@ -39,6 +39,7 @@ const me = (platformPermissions: string[]): Me => ({
   displayName: 'Demo Dispatcher',
   memberships: [],
   platformPermissions,
+  mfa: { required: false, enrolled: false, backupCodesRemaining: 0, resetRequired: false },
 });
 
 beforeEach(() => {

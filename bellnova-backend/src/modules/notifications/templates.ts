@@ -18,6 +18,7 @@ export const EVENT_VARIABLES = {
   INCIDENT_ESCALATED: ['reference', 'severity', 'level'],
   COMPLAINT_RECEIVED: ['reference', 'bookingReference'],
   LOW_RATING_ALERT: ['bookingReference', 'rating'],
+  STAFF_INVITED: ['organizationName'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NotificationEvent = keyof typeof EVENT_VARIABLES;

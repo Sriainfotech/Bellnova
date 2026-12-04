@@ -4,6 +4,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -67,6 +68,7 @@ export class OrganizationsController {
   }
 
   @Get(':organizationId')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @RequireOrganizationPermission('organizations.read', {
     platformPermission: 'platform.organizations.read',
   })
@@ -79,6 +81,7 @@ export class OrganizationsController {
   }
 
   @Get(':organizationId/memberships')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @RequireOrganizationPermission('memberships.read', {
     platformPermission: 'platform.memberships.read',
   })
@@ -90,6 +93,7 @@ export class OrganizationsController {
   }
 
   @Post(':organizationId/memberships')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @RequireOrganizationPermission('memberships.manage', {
     platformPermission: 'platform.memberships.manage',
   })
@@ -113,6 +117,7 @@ export class OrganizationsController {
   }
 
   @Patch(':organizationId/memberships/:membershipId')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @RequireOrganizationPermission('memberships.manage', {
     platformPermission: 'platform.memberships.manage',
   })
