@@ -154,6 +154,10 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Browser tests (axe accessibility checks included)
+        env:
+          # As in .env.example: the build shows the stand-in banner and the development error reporter,
+          # which two of the browser tests check. Never set in production.
+          NEXT_PUBLIC_DEV_STANDINS: 'true'
         run: npm run test:e2e
 
       - name: Upload Playwright report on failure
