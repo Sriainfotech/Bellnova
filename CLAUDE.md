@@ -31,7 +31,7 @@ Web (`bellnova-web/<app>`): `npm run dev`, `npm run format:check`, `npm run lint
 After an API change: `npm run build` in the backend, export `docs/api/openapi.json` from the running backend, then
 `npm run api:generate` in each web app. Local services: `docs/development/SETUP.md`.
 
-## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2 and 3 built)
+## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2, 3 and 4 built)
 
 Roadmap: `docs/roadmap/belnova-admin-console-roadmap.html`. One prompt per phase: `docs/prompts/phase-N.md`.
 Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/phase-N-report.md`, every decision in
@@ -61,6 +61,19 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   "not configured" until `NOTIFICATIONS_EMAIL_PROVIDER` is set (`development` is refused in staging/production).
   Creating an organisation, saving a template version and activating one all require a `reason` (P3-D21); `reason` is
   optional on add-member (P3-D20). Decisions: `docs/decisions-log.md` P3-D1 to P3-D21.
+- **Finance core (phase 4)**: F-01 dashboard, F-02 tariffs, F-03 tax and fees, F-04/F-04.2 payments, F-05 invoices,
+  F-06 ledger. A tariff **version** is the plans sharing a `version_label`; lifecycle DRAFT → PENDING_SIGNOFF (submit) →
+  APPROVED (sign-off reference + effective date) → ACTIVE (publish, effective date reached; with `MAKER_CHECKER_ENABLED`
+  the publisher must not be the creator) → RETIRED. Capture and refund need `Idempotency-Key` (replay answers
+  `Idempotent-Replay: true`; a gateway failure is 502 and leaves the payment AUTHORISED); the gateway sits behind
+  `PaymentGatewayAdapter` and the development one is refused in staging/production and labelled "Mock payment gateway"
+  in the UI. Payments, invoices, credit notes and ledger rows hold `booking_id` and never copy booking data. The ledger is
+  append-only: a correction is new balanced entries (debit side CUSTOMER_RECEIVABLE + CASH_AND_BANK, credit side
+  PLATFORM_REVENUE + PARTNER_PAYABLE + TAX_PAYABLE), PENDING until a second person approves when maker-checker is on.
+  Finance settings (`CANCELLATION_FEE_RULE`) go through `/config/change-requests` but are checked against
+  `platform.finance.manage|approve`; A-09 does not list them. No cancellation charge without a signed-off rule. Open:
+  a refund does not yet reverse revenue or partner payable (needs the refund policy, OQ-019; Phase 5). Money shown comes
+  from the API in paise; the UI turns typed rupees into paise (`finance/labels.ts`). Decisions: P4-D1 to P4-D16.
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
 
 ## Working style
@@ -92,3 +105,14 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
 - TOTP codes can be used once per 30-second step. Tests rewind the step (`npm run test-support:rewind-mfa`, local only).
 - Windows: Docker Desktop must be started by hand; use PowerShell or Git Bash, forward slashes in scripts.
 - `next build` treats `@bellnova/ui` as a client library: pages that use it need `'use client'`.
+
+- Phase 4 e2e: Jest e2e of finance runs with `DEV_OTP_CODE=246810 OTP_LENGTH=6` and its own `E2E_DATABASE_NAME`
+  (create the `*_test` database and `CREATE EXTENSION postgis` first; `--forceExit` is needed). Playwright needs the
+  backend on port 3000 (`MFA_ENFORCED=true`, `MAKER_CHECKER_ENABLED=true`, `DEV_OTP_CODE` equal to `E2E_DEV_OTP`) and a
+  **fresh `*_test` database per full run**: `finance.spec.ts` consumes the seeded capture, hospital invoice, adjustment
+  and cancellation-rule scenarios. Do not edit `.env` to change the OTP: override it in the shell.
+- Phase 4 gotchas: Nest swagger schema names are global, so two DTO classes with the same name break the contract
+  (rename one); `nullable: true` with an `enum` fails the contract validator (use `type: String`). Pages that call
+  `useSearchParams` need a Suspense boundary for `next build`. Heredocs containing `₹` or backticks break the Bash
+  tool: write such files with the Write tool or a node script. The dispatcher demo user has no two-step, so use the plain
+  sign-in steps for them (see `golden-path.spec.ts`).
