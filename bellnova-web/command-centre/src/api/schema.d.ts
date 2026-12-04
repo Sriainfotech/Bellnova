@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the audit log across all organisations: actor, action, entity, organisation, dates, text (newest first) */
+        get: operations["AuditSearchController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -139,6 +156,58 @@ export interface paths {
         head?: never;
         /** Change roles or suspend/revoke a member (reason required) */
         patch: operations["OrganizationsController_updateMember_v1"];
+        trace?: never;
+    };
+    "/api/v1/admin/hospitals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hospitals with departments, portal admins and status (E3.05) */
+        get: operations["HospitalsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate or suspend an organisation; reason required. A hospital needs an active hospital admin to be activated (E3.08) */
+        post: operations["HospitalsController_changeStatus_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Departments of a hospital (E3.09) */
+        get: operations["HospitalsController_listDepartments_v1"];
+        put?: never;
+        /** Add a department to a hospital (E3.10) */
+        post: operations["HospitalsController_addDepartment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/otp/request": {
@@ -680,8 +749,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Verified documents expiring within N days, across all partners */
+        /** Verified documents expiring within N days, and with includeExpired the ones already expired (E3.01) */
         get: operations["ComplianceAdminController_expiring_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/expiry-sweep/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest runs of the expiry sweep, scheduled and manual (E3.03) */
+        get: operations["ComplianceAdminController_sweepRuns_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -699,8 +785,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the expiry sweep now (it also runs on a schedule) */
+        /** Run the expiry sweep now (it also runs on a schedule) (E3.02) */
         post: operations["ComplianceAdminController_sweep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Renewals submitted while the current document is still valid, awaiting review (E3.04) */
+        get: operations["ComplianceAdminController_renewals_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1866,9 +1969,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Templates by event, channel and language, with versions (E3.26) */
         get: operations["NotificationsAdminController_templates_v1"];
         put?: never;
-        /** Create a DRAFT template version (variables are validated per event) */
+        /** Create a DRAFT template version for SMS, push, in-app or email (E3.27) */
         post: operations["NotificationsAdminController_createTemplate_v1"];
         delete?: never;
         options?: never;
@@ -1885,7 +1989,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Make a template version the active one (E3.28) */
         post: operations["NotificationsAdminController_activate_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notification-templates/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render a template with sample data and send it to the caller through the channel adapter (E3.29) */
+        post: operations["NotificationsAdminController_testSend_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1899,7 +2021,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Communication log / outbox (development messages are inspected here) */
+        /** Communication log / outbox (E3.30) */
         get: operations["NotificationsAdminController_outbox_v1"];
         put?: never;
         post?: never;
@@ -2447,6 +2569,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/service-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service zones as named configuration; no geometry and no dispatch effect (E3.11) */
+        get: operations["PlatformConfigController_zones_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform settings with value, placeholder flag and open question (E3.12) */
+        get: operations["PlatformConfigController_settings_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuration change requests, pending first (E3.13) */
+        get: operations["PlatformConfigController_requests_v1"];
+        put?: never;
+        /** Propose a configuration change; reason and sign-off reference required (E3.14) */
+        post: operations["PlatformConfigController_propose_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/change-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve (applies the change atomically) or reject, with a reason. With maker-checker on, not the proposer (E3.15) */
+        post: operations["PlatformConfigController_decide_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta/environment": {
         parameters: {
             query?: never;
@@ -2516,11 +2707,40 @@ export interface components {
             checked: number;
             firstInvalidSequence: string | null;
         };
+        AuditSearchItemResponse: {
+            sequence: string;
+            id: string;
+            occurredAt: string;
+            actorUserId: string | null;
+            action: string;
+            entityType: string;
+            entityId: string | null;
+            organizationId: string | null;
+            reason: string | null;
+            correlationId: string | null;
+            platformOverride: boolean;
+            metadata: Record<string, never>;
+            actorName: string | null;
+            /** @description Roles recorded with the action, otherwise the roles the person holds today */
+            actorRoles: string[];
+            organizationName: string | null;
+        };
+        AuditSearchPageResponse: {
+            items: components["schemas"]["AuditSearchItemResponse"][];
+            /** @description Pass as beforeSequence for the next page */
+            nextBeforeSequence: string | null;
+        };
         CreateOrganizationDto: {
             /** @example Example Multispeciality Hospital */
             name: string;
             /** @enum {string} */
             type: "HOSPITAL" | "FLEET_PARTNER";
+            /**
+             * @description SETUP_PENDING creates an organisation that cannot sign in until it is activated (a hospital needs a hospital admin first)
+             * @default ACTIVE
+             * @enum {string}
+             */
+            status: "ACTIVE" | "SETUP_PENDING";
         };
         OrganizationResponse: {
             id: string;
@@ -2528,7 +2748,7 @@ export interface components {
             /** @enum {string} */
             type: "PLATFORM" | "HOSPITAL" | "FLEET_PARTNER";
             /** @enum {string} */
-            status: "ACTIVE" | "SUSPENDED";
+            status: "ACTIVE" | "SUSPENDED" | "SETUP_PENDING";
             createdAt: string;
         };
         MembershipResponse: {
@@ -2568,6 +2788,47 @@ export interface components {
             status?: "ACTIVE" | "SUSPENDED" | "REVOKED";
             /** @description Required when changing roles, suspending or revoking */
             reason?: string;
+        };
+        DepartmentResponse: {
+            id: string;
+            name: string;
+        };
+        HospitalAdminResponse: {
+            membershipId: string;
+            displayName: string | null;
+            /**
+             * @description Masked mobile number
+             * @example +91******3210
+             */
+            phone: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
+        };
+        HospitalResponse: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "SETUP_PENDING";
+            createdAt: string;
+            departments: components["schemas"]["DepartmentResponse"][];
+            /** @description Hospital admins (not revoked) */
+            admins: components["schemas"]["HospitalAdminResponse"][];
+        };
+        HospitalPageResponse: {
+            items: components["schemas"]["HospitalResponse"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        OrganizationStatusDto: {
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
+            /** @description Why the status changes. Recorded in the audit log. */
+            reason: string;
+        };
+        AddDepartmentDto: {
+            /** @example Emergency Medicine */
+            name: string;
         };
         RequestOtpDto: {
             /**
@@ -2894,6 +3155,64 @@ export interface components {
         ReviewQueueResponse: {
             resources: components["schemas"]["QueueResource"][];
             documents: components["schemas"]["QueueDocument"][];
+        };
+        ExpiringDocumentResponse: {
+            documentId: string;
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            documentType: string;
+            /** @example 2026-12-31 */
+            expiryDate: string;
+            /** @description Days until the date; negative once it has passed */
+            daysRemaining: number;
+        };
+        JobRunResponse: {
+            id: string;
+            /** @example compliance.expiry-sweep */
+            jobKey: string;
+            /** @enum {string} */
+            trigger: "SCHEDULED" | "MANUAL";
+            /** @enum {string} */
+            outcome: "RUNNING" | "COMPLETED" | "FAILED" | "SKIPPED";
+            startedAt: string;
+            finishedAt: string | null;
+            /** @description Counts and dates (evaluatedOn, expiredSubjects, eligibilityChanges) or the reason */
+            summary: Record<string, never> | null;
+        };
+        SweptSubject: {
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            organizationId: string;
+        };
+        SweepResponse: {
+            /** @example 2026-12-04 */
+            today: string;
+            /** @description Resources moved to EXPIRED by this run */
+            expired: components["schemas"]["SweptSubject"][];
+            /** @description True when another instance was already running the sweep */
+            skipped: boolean;
+            run: components["schemas"]["JobRunResponse"];
+        };
+        RenewalResponse: {
+            documentId: string;
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            subjectType: "PARTNER" | "VEHICLE" | "CREW";
+            subjectId: string;
+            documentType: string;
+            /**
+             * @description Expiry of the document in force today
+             * @example 2026-12-31
+             */
+            currentExpiry: string;
+            /** @description Expiry of the renewal, when it has one */
+            renewalExpiry: string | null;
+            submittedAt: string;
         };
         AdminSummaryResponse: {
             /** @description Present only with platform.compliance.review */
@@ -3735,17 +4054,77 @@ export interface components {
         RemoveDeviceDto: {
             token: string;
         };
+        TemplateResponse: {
+            id: string;
+            /** @enum {string} */
+            eventCode: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
+            /** @enum {string} */
+            channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
+            /** @enum {string} */
+            language: "en" | "te" | "hi";
+            version: number;
+            title: string | null;
+            body: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "RETIRED";
+            createdByUserId: string | null;
+            activatedByUserId: string | null;
+            activatedAt: string | null;
+            createdAt: string;
+        };
         TemplateDto: {
             /** @enum {string} */
             event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
             /** @enum {string} */
-            channel: "SMS" | "PUSH" | "IN_APP";
+            channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
             /** @enum {string} */
             language: "en" | "te" | "hi";
             /** @description Required for PUSH and IN_APP */
             title?: string;
             /** @example Booking {{reference}} received. */
             body: string;
+        };
+        RenderedTemplate: {
+            title: string | null;
+            body: string;
+        };
+        TestSendResponse: {
+            notificationId: string;
+            /** @enum {string} */
+            channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
+            /** @description The template filled in with sample data */
+            rendered: components["schemas"]["RenderedTemplate"];
+            /** @enum {string} */
+            status: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+            /**
+             * @description mock = a development adapter that only records; not_configured = no provider
+             * @enum {string}
+             */
+            adapterMode: "mock" | "live" | "not_configured";
+            /** @description Why it was skipped or failed */
+            note: string | null;
+        };
+        OutboxItemResponse: {
+            id: string;
+            /** @enum {string} */
+            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
+            recipientUserId: string;
+            /** @enum {string} */
+            channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
+            /** @enum {string} */
+            language: "en" | "te" | "hi";
+            title: string | null;
+            body: string;
+            /** @enum {string} */
+            status: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+            attempts: number;
+            lastError: string | null;
+            provider: string | null;
+            bookingId: string | null;
+            /** @description A message sent from the template editor, not a real event */
+            isTest: boolean;
+            createdAt: string;
+            sentAt: string | null;
         };
         ProcessDto: {
             includeReminders?: boolean;
@@ -3917,6 +4296,72 @@ export interface components {
         AcceptedResponse: {
             message: string;
         };
+        ServiceZoneResponse: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "PUBLISHED" | "RETIRED";
+        };
+        SettingResponse: {
+            /** @example OFFER_RESPONSE_TIMEOUT_SECONDS */
+            key: string;
+            /** @description A number or a set of named weights. Absent until a change request is approved. */
+            value?: number | {
+                [key: string]: number;
+            };
+            /** @description True while the value is a stand-in nobody has signed off */
+            isPlaceholder: boolean;
+            /** @example OQ-020 */
+            openQuestion: string | null;
+            /** @description Stored only: nothing reads this value yet, so changing it has no effect on dispatch */
+            inEffect: boolean;
+            updatedAt: string;
+        };
+        ChangeRequestResponse: {
+            id: string;
+            /** @enum {string} */
+            target: "ZONE" | "CATEGORY" | "SETTING";
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE";
+            /** @description Which zone, category or setting this is about */
+            subject: string;
+            payload: Record<string, never>;
+            reason: string;
+            signOffReference: string;
+            /** @enum {string} */
+            status: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
+            proposedByUserId: string;
+            proposedByName: string | null;
+            proposedAt: string;
+            decidedByUserId: string | null;
+            decidedByName: string | null;
+            decidedAt: string | null;
+            decisionReason: string | null;
+        };
+        ChangeRequestPageResponse: {
+            items: components["schemas"]["ChangeRequestResponse"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        ProposeChangeDto: {
+            /** @enum {string} */
+            target: "ZONE" | "CATEGORY" | "SETTING";
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE";
+            /** @description ZONE create {name}; update {id, name?, status?}. CATEGORY create {key, name, description?, sortOrder?}; update {key, name?, description?, isActive?, sortOrder?}. SETTING update {key, value}. */
+            payload: Record<string, never>;
+            /** @description Why the change is needed */
+            reason: string;
+            /** @description Where the sign-off for this change is recorded (a ticket, a minute, a document) */
+            signOffReference: string;
+        };
+        DecideChangeDto: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            /** @description Why the change is approved or rejected. Recorded in the audit log. */
+            reason: string;
+        };
         AdapterModes: {
             /** @enum {string} */
             otp: "mock" | "live" | "not_configured";
@@ -4040,6 +4485,42 @@ export interface operations {
             };
         };
     };
+    AuditSearchController_search_v1: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Return records with a sequence lower than this (paging) */
+                beforeSequence?: string;
+                /** @description The person who acted */
+                actor?: string;
+                /** @description Action name or the start of one, e.g. compliance. or organization.status_changed */
+                action?: string;
+                entityType?: string;
+                entityId?: string;
+                organizationId?: string;
+                /** @description From this day or moment (ISO 8601) */
+                from?: string;
+                /** @description Up to this moment (ISO 8601); a plain date includes the whole day */
+                to?: string;
+                /** @description Words in the action, entity type, reason or actor name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditSearchPageResponse"];
+                };
+            };
+        };
+    };
     OrganizationsController_create_v1: {
         parameters: {
             query?: never;
@@ -4152,6 +4633,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+        };
+    };
+    HospitalsController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "ACTIVE" | "SUSPENDED" | "SETUP_PENDING";
+                /** @description Part of the hospital name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalPageResponse"];
+                };
+            };
+        };
+    };
+    HospitalsController_changeStatus_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+        };
+    };
+    HospitalsController_listDepartments_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"][];
+                };
+            };
+        };
+    };
+    HospitalsController_addDepartment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDepartmentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
                 };
             };
         };
@@ -4836,6 +5413,8 @@ export interface operations {
         parameters: {
             query?: {
                 withinDays?: number;
+                /** @description Also list documents whose date has passed (negative daysRemaining) */
+                includeExpired?: boolean;
             };
             header?: never;
             path: {
@@ -4985,6 +5564,8 @@ export interface operations {
         parameters: {
             query?: {
                 withinDays?: number;
+                /** @description Also list documents whose date has passed (negative daysRemaining) */
+                includeExpired?: boolean;
             };
             header?: never;
             path?: never;
@@ -4996,7 +5577,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ExpiringDocumentResponse"][];
+                };
+            };
+        };
+    };
+    ComplianceAdminController_sweepRuns_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunResponse"][];
+                };
             };
         };
     };
@@ -5013,7 +5615,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SweepResponse"];
+                };
+            };
+        };
+    };
+    ComplianceAdminController_renewals_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalResponse"][];
+                };
             };
         };
     };
@@ -6658,7 +7281,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TemplateResponse"][];
+                };
             };
         };
     };
@@ -6679,7 +7304,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TemplateResponse"];
+                };
             };
         };
     };
@@ -6698,7 +7325,30 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TemplateResponse"];
+                };
+            };
+        };
+    };
+    NotificationsAdminController_testSend_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSendResponse"];
+                };
             };
         };
     };
@@ -6707,6 +7357,7 @@ export interface operations {
             query?: {
                 bookingId?: string;
                 status?: string;
+                channel?: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
                 limit?: number;
             };
             header?: never;
@@ -6719,7 +7370,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OutboxItemResponse"][];
+                };
             };
         };
     };
@@ -7508,6 +8161,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcceptedResponse"];
+                };
+            };
+        };
+    };
+    PlatformConfigController_zones_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceZoneResponse"][];
+                };
+            };
+        };
+    };
+    PlatformConfigController_settings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingResponse"][];
+                };
+            };
+        };
+    };
+    PlatformConfigController_requests_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestPageResponse"];
+                };
+            };
+        };
+    };
+    PlatformConfigController_propose_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeChangeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"];
+                };
+            };
+        };
+    };
+    PlatformConfigController_decide_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideChangeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"];
                 };
             };
         };
