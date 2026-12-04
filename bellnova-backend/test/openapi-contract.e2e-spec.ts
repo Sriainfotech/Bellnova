@@ -66,7 +66,11 @@ describe('Command Centre contract and queue (e2e)', () => {
       await http()
         .post('/api/v1/organizations')
         .set(auth(superAdmin))
-        .send({ name: 'E2E Contract Hospital', type: 'HOSPITAL' })
+        .send({
+          name: 'E2E Contract Hospital',
+          type: 'HOSPITAL',
+          reason: 'E2E: set-up of a test organisation',
+        })
         .expect(201)
     ).body.id as string;
     const deskPhone = newPhone();

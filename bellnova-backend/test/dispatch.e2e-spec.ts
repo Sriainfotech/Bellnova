@@ -170,7 +170,7 @@ describe('Bookings, dispatch and trip execution (e2e)', () => {
         await http()
           .post('/api/v1/organizations')
           .set(auth(superAdmin))
-          .send({ name, type })
+          .send({ name, type, reason: 'E2E: set-up of a test organisation' })
           .expect(201)
       ).body.id as string;
     const addMember = async (org: string, phone: string, roles: string[]) =>

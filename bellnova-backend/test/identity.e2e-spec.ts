@@ -77,7 +77,7 @@ describe('Identity, organisation isolation, RBAC and audit (e2e)', () => {
         await http()
           .post('/api/v1/organizations')
           .set(bearer(superAdmin))
-          .send({ name, type })
+          .send({ name, type, reason: 'E2E: set-up of a test organisation' })
           .expect(201)
       ).body.id as string;
     hospitalA = await create('E2E Hospital A', 'HOSPITAL');
@@ -281,7 +281,7 @@ describe('Identity, organisation isolation, RBAC and audit (e2e)', () => {
       await http()
         .post('/api/v1/organizations')
         .set(bearer(hospitalAdmin))
-        .send({ name: 'Rogue Org', type: 'HOSPITAL' })
+        .send({ name: 'Rogue Org', type: 'HOSPITAL', reason: 'E2E: set-up of a test organisation' })
         .expect(403);
     });
   });

@@ -2760,6 +2760,8 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "SETUP_PENDING";
+            /** @description Why this organisation is created. Stored in the audit log. */
+            reason: string;
         };
         OrganizationResponse: {
             id: string;
@@ -4104,6 +4106,12 @@ export interface components {
             title?: string;
             /** @example Booking {{reference}} received. */
             body: string;
+            /** @description Why this version is saved. Stored in the audit log. */
+            reason: string;
+        };
+        ActivateTemplateDto: {
+            /** @description Why this version goes live. Stored in the audit log. */
+            reason: string;
         };
         RenderedTemplate: {
             title: string | null;
@@ -7398,7 +7406,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateTemplateDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

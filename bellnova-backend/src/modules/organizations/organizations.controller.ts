@@ -63,7 +63,13 @@ export class OrganizationsController {
     @Body() body: CreateOrganizationDto,
   ): Promise<OrganizationResponse> {
     return toOrganizationResponse(
-      await this.organizations.create(body.name, body.type, principal.userId, body.status),
+      await this.organizations.create(
+        body.name,
+        body.type,
+        principal.userId,
+        body.reason.trim(),
+        body.status,
+      ),
     );
   }
 

@@ -96,7 +96,12 @@ async function main(): Promise<void> {
       if (!hospital) {
         hospital = await app
           .get(OrganizationsService)
-          .create(DEMO_HOSPITAL.name, 'HOSPITAL', supervisor.id);
+          .create(
+            DEMO_HOSPITAL.name,
+            'HOSPITAL',
+            supervisor.id,
+            'Demo staff seed (development only)',
+          );
         process.stdout.write('created Demo Hospital\n');
       }
       try {
@@ -123,7 +128,12 @@ async function main(): Promise<void> {
       if (!fleet) {
         fleet = await app
           .get(OrganizationsService)
-          .create(DEMO_FLEET.name, 'FLEET_PARTNER', supervisor.id);
+          .create(
+            DEMO_FLEET.name,
+            'FLEET_PARTNER',
+            supervisor.id,
+            'Demo staff seed (development only)',
+          );
         process.stdout.write('created Demo Fleet\n');
       }
       await dataSource.query(

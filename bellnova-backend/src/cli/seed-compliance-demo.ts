@@ -412,7 +412,12 @@ export async function seedComplianceDemo(app: INestApplicationContext): Promise<
       [demo.name],
     );
     if (!org) {
-      const created = await organizations.create(demo.name, 'FLEET_PARTNER', anil ?? '');
+      const created = await organizations.create(
+        demo.name,
+        'FLEET_PARTNER',
+        anil ?? '',
+        'Compliance demo seed (development only)',
+      );
       org = { id: created.id };
     }
     const organizationId = org.id;

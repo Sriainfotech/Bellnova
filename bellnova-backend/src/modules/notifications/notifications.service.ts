@@ -311,6 +311,7 @@ export class NotificationsService {
       language: Language;
       title: string | null;
       body: string;
+      reason: string;
     },
     actorUserId: string,
   ): Promise<NotificationTemplate> {
@@ -342,6 +343,7 @@ export class NotificationsService {
           entityType: 'notification_template',
           entityId: template.id,
           actorUserId,
+          reason: input.reason,
           metadata: {
             event: input.event,
             channel: input.channel,
@@ -425,7 +427,11 @@ export class NotificationsService {
     return adapter.name === 'dev-outbox' ? 'mock' : 'live';
   }
 
-  async activateTemplate(id: string, actorUserId: string): Promise<NotificationTemplate> {
+  async activateTemplate(
+    id: string,
+    actorUserId: string,
+    reason: string,
+  ): Promise<NotificationTemplate> {
     return this.dataSource.transaction(async (tx) => {
       const repo = tx.getRepository(NotificationTemplate);
       const template = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
@@ -451,6 +457,7 @@ export class NotificationsService {
           entityType: 'notification_template',
           entityId: id,
           actorUserId,
+          reason,
         },
         tx,
       );

@@ -141,8 +141,13 @@ describe('Compliance console (e2e)', () => {
     insider = await login(insiderPhone);
 
     const createOrg = async (name: string) =>
-      (await post('/organizations', superAdmin, { name, type: 'FLEET_PARTNER' }).expect(201)).body
-        .id as string;
+      (
+        await post('/organizations', superAdmin, {
+          name,
+          type: 'FLEET_PARTNER',
+          reason: 'E2E: set-up of a test organisation',
+        }).expect(201)
+      ).body.id as string;
     fleetA = await createOrg(nameA);
     fleetB = await createOrg(`E2E Console Bravo ${randomInt(1e5, 9e5)}`);
     const ownerAPhone = newPhone();
@@ -399,6 +404,7 @@ describe('Compliance console (e2e)', () => {
         await post('/organizations', superAdmin, {
           name: `E2E Console Charlie ${randomInt(1e5, 9e5)}`,
           type: 'FLEET_PARTNER',
+          reason: 'E2E: set-up of a test organisation',
         }).expect(201)
       ).body.id as string;
       const phone = newPhone();

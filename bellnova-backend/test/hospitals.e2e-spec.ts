@@ -77,6 +77,7 @@ describe('Hospitals (e2e)', () => {
       name: hospitalName,
       type: 'HOSPITAL',
       status: 'SETUP_PENDING',
+      reason: 'E2E: new hospital being set up',
     }).expect(201);
     expect(res.body).toMatchObject({
       name: hospitalName,
@@ -87,12 +88,24 @@ describe('Hospitals (e2e)', () => {
     hospitalId = res.body.id as string;
     const [audit] = await auditRows('organization.created', hospitalId);
     expect(audit.metadata).toMatchObject({ organizationType: 'HOSPITAL', status: 'SETUP_PENDING' });
+    expect(audit.reason).toBe('E2E: new hospital being set up');
+  });
+
+  it('needs a reason to create an organisation', async () => {
+    for (const reason of [undefined, '', '   ']) {
+      await post('/organizations', superAdmin, {
+        name: `E2E No Reason ${randomInt(1e5, 9e5)}`,
+        type: 'HOSPITAL',
+        reason,
+      }).expect(400);
+    }
   });
 
   it('still creates ACTIVE organisations when no status is sent (existing callers)', async () => {
     const res = await post('/organizations', superAdmin, {
       name: `E2E Plain Hospital ${randomInt(1e5, 9e5)}`,
       type: 'HOSPITAL',
+      reason: 'E2E: set-up of a test organisation',
     }).expect(201);
     expect(res.body.status).toBe('ACTIVE');
   });
@@ -102,6 +115,7 @@ describe('Hospitals (e2e)', () => {
       name: 'x',
       type: 'HOSPITAL',
       status: 'SUSPENDED',
+      reason: 'E2E: set-up of a test organisation',
     }).expect(400);
   });
 
@@ -143,6 +157,7 @@ describe('Hospitals (e2e)', () => {
       const fleet = await post('/organizations', superAdmin, {
         name: `E2E Fleet ${randomInt(1e5, 9e5)}`,
         type: 'FLEET_PARTNER',
+        reason: 'E2E: set-up of a test organisation',
       }).expect(201);
       await post(`/organizations/${fleet.body.id as string}/departments`, superAdmin, {
         name: 'Cardiology',
@@ -360,6 +375,7 @@ describe('Hospitals (e2e)', () => {
       const other = await post('/organizations', superAdmin, {
         name: `E2E Other Hospital ${randomInt(1e5, 9e5)}`,
         type: 'HOSPITAL',
+        reason: 'E2E: set-up of a test organisation',
       }).expect(201);
       const otherAdminPhone = newPhone();
       await post(`/organizations/${other.body.id as string}/memberships`, superAdmin, {

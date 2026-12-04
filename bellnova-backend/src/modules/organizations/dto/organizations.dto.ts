@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -36,6 +37,13 @@ export class CreateOrganizationDto {
   @IsOptional()
   @IsIn(['ACTIVE', 'SETUP_PENDING'])
   status?: 'ACTIVE' | 'SETUP_PENDING';
+
+  @ApiProperty({ description: 'Why this organisation is created. Stored in the audit log.' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
 }
 
 export class OrganizationResponse {

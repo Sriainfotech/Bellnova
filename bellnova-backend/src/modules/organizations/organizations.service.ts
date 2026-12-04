@@ -15,6 +15,7 @@ export class OrganizationsService {
     name: string,
     type: 'HOSPITAL' | 'FLEET_PARTNER',
     actorUserId: string,
+    reason: string,
     status: 'ACTIVE' | 'SETUP_PENDING' = 'ACTIVE',
   ): Promise<Organization> {
     return this.dataSource.transaction(async (tx) => {
@@ -27,6 +28,7 @@ export class OrganizationsService {
           entityId: organization.id,
           organizationId: organization.id,
           actorUserId,
+          reason,
           metadata: { organizationType: type, status },
         },
         tx,

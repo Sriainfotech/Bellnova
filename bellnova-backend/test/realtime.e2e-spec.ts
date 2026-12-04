@@ -145,7 +145,7 @@ describe('Notifications and real-time (e2e)', () => {
         await http()
           .post('/api/v1/organizations')
           .set(auth(superAdmin))
-          .send({ name, type })
+          .send({ name, type, reason: 'E2E: set-up of a test organisation' })
           .expect(201)
       ).body.id as string;
     const addMember = async (o: string, phone: string, roles: string[]) =>
@@ -506,6 +506,7 @@ describe('Notifications and real-time (e2e)', () => {
         language: 'te',
         title: 'ప్రయాణం పూర్తయింది',
         body: 'Booking {{reference}} complete (Telugu test text).',
+        reason: 'E2E: Telugu wording for a completed trip',
       };
       await http().post(path).set(auth(patient)).send(draft).expect(403);
       // Personal data variables are never allowed.
@@ -528,8 +529,16 @@ describe('Notifications and real-time (e2e)', () => {
       const created = (await http().post(path).set(auth(superAdmin)).send(draft).expect(201))
         .body as { id: string; version: number };
       expect(created.version).toBe(Number(max) + 1); // versions only ever increase
-      await http().post(`${path}/${created.id}/activate`).set(auth(superAdmin)).expect(200);
-      await http().post(`${path}/${created.id}/activate`).set(auth(superAdmin)).expect(409);
+      await http()
+        .post(`${path}/${created.id}/activate`)
+        .set(auth(superAdmin))
+        .send({ reason: 'E2E: template goes live' })
+        .expect(200);
+      await http()
+        .post(`${path}/${created.id}/activate`)
+        .set(auth(superAdmin))
+        .send({ reason: 'E2E: template goes live' })
+        .expect(409);
 
       // A Telugu speaker gets the Telugu text; others keep English.
       const teluguUser = await login(newPhone());
@@ -692,10 +701,62 @@ describe('Notifications and real-time (e2e)', () => {
         note: string | null;
       }
       const create = async (body: Record<string, unknown>) =>
-        (await http().post(path).set(auth(superAdmin)).send(body).expect(201)).body as Template;
+        (
+          await http()
+            .post(path)
+            .set(auth(superAdmin))
+            .send({ reason: 'E2E: template setup', ...body })
+            .expect(201)
+        ).body as Template;
       const testSend = (id: string, who: Tokens = superAdmin) =>
         http().post(`${path}/${id}/test`).set(auth(who));
       const contract = () => createContractValidator(app);
+
+      it('needs a reason to save or activate a version, and keeps it in the audit log', async () => {
+        const draft = {
+          event: 'BOOKING_CONFIRMED',
+          channel: 'SMS',
+          language: 'en',
+          body: 'Booking {{reference}} confirmed (reason test).',
+        };
+        for (const reason of [undefined, '', '   ']) {
+          await http()
+            .post(path)
+            .set(auth(superAdmin))
+            .send({ ...draft, reason })
+            .expect(400);
+        }
+        const created = await http()
+          .post(path)
+          .set(auth(superAdmin))
+          .send({ ...draft, reason: 'E2E: wording agreed with support' })
+          .expect(201);
+        const id = (created.body as Template).id;
+        for (const reason of [undefined, '', '   ']) {
+          await http()
+            .post(`${path}/${id}/activate`)
+            .set(auth(superAdmin))
+            .send({ reason })
+            .expect(400);
+        }
+        await http().post(`${path}/${id}/activate`).set(auth(superAdmin)).send({}).expect(400);
+        await http()
+          .post(`${path}/${id}/activate`)
+          .set(auth(superAdmin))
+          .send({ reason: 'E2E: approved by the support lead' })
+          .expect(200);
+        const rows = await db.query<{ action: string; reason: string }[]>(
+          `SELECT action, reason FROM audit_logs WHERE entity_id = $1 ORDER BY sequence`,
+          [id],
+        );
+        expect(rows).toEqual([
+          { action: 'notification_template.created', reason: 'E2E: wording agreed with support' },
+          {
+            action: 'notification_template.activated',
+            reason: 'E2E: approved by the support lead',
+          },
+        ]);
+      });
 
       it('creates and activates an EMAIL template, which needs a subject', async () => {
         const draft = {
@@ -704,6 +765,7 @@ describe('Notifications and real-time (e2e)', () => {
           language: 'en',
           title: 'Document expiring: {{documentType}}',
           body: '{{documentType}} for {{subjectLabel}} expires on {{expiryDate}}.',
+          reason: 'E2E: email wording for expiring documents',
         };
         await http()
           .post(path)
@@ -716,6 +778,7 @@ describe('Notifications and real-time (e2e)', () => {
         const activated = await http()
           .post(`${path}/${(created.body as Template).id}/activate`)
           .set(auth(superAdmin))
+          .send({ reason: 'E2E: template goes live' })
           .expect(200);
         expect(activated.body.status).toBe('ACTIVE');
         const list = await http().get(path).set(auth(superAdmin)).expect(200);
@@ -858,11 +921,16 @@ describe('Notifications and real-time (e2e)', () => {
           language: 'en',
           title: 'x',
           body: 'x {{reference}}',
+          reason: 'E2E: matrix',
         };
         for (const who of [patient, dispatcher, fleetOwner]) {
           await http().get(path).set(auth(who)).expect(403);
           await http().post(path).set(auth(who)).send(draft).expect(403);
-          await http().post(`${path}/${template.id}/activate`).set(auth(who)).expect(403);
+          await http()
+            .post(`${path}/${template.id}/activate`)
+            .set(auth(who))
+            .send({ reason: 'E2E: matrix' })
+            .expect(403);
           await testSend(template.id, who).expect(403);
           await http().get('/api/v1/admin/notifications').set(auth(who)).expect(403);
         }

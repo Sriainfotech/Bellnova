@@ -40,7 +40,11 @@ async function ensureOrganization(
   const db = app.get(DataSource);
   const existing = await db.getRepository(Organization).findOne({ where: { name, type } });
   if (existing) return existing.id;
-  return (await app.get(OrganizationsService).create(name, type, actorUserId)).id;
+  return (
+    await app
+      .get(OrganizationsService)
+      .create(name, type, actorUserId, 'Volume seed (development only)')
+  ).id;
 }
 
 async function main(): Promise<void> {

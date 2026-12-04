@@ -181,7 +181,11 @@ describe('Dispatch console (e2e)', () => {
       await http()
         .post('/api/v1/organizations')
         .set(auth(superAdmin))
-        .send({ name: 'E2E Console Fleet', type: 'FLEET_PARTNER' })
+        .send({
+          name: 'E2E Console Fleet',
+          type: 'FLEET_PARTNER',
+          reason: 'E2E: set-up of a test organisation',
+        })
         .expect(201)
     ).body.id as string;
     await db.query(

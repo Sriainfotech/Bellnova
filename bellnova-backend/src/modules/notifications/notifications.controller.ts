@@ -21,7 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -100,6 +100,22 @@ class TemplateDto {
   @IsNotEmpty()
   @MaxLength(1000)
   body!: string;
+
+  @ApiProperty({ description: 'Why this version is saved. Stored in the audit log.' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
+class ActivateTemplateDto {
+  @ApiProperty({ description: 'Why this version goes live. Stored in the audit log.' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
 }
 
 class OutboxQuery {
@@ -204,7 +220,7 @@ export class NotificationsAdminController {
   @ApiCreatedResponse({ type: TemplateResponse })
   createTemplate(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: TemplateDto) {
     return this.notifications.createTemplate(
-      { ...body, title: body.title ?? null },
+      { ...body, title: body.title ?? null, reason: body.reason.trim() },
       principal.userId,
     );
   }
@@ -217,8 +233,9 @@ export class NotificationsAdminController {
   activate(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ActivateTemplateDto,
   ) {
-    return this.notifications.activateTemplate(id, principal.userId);
+    return this.notifications.activateTemplate(id, principal.userId, body.reason.trim());
   }
 
   @Post('notification-templates/:id/test')

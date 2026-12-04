@@ -73,7 +73,13 @@ export async function seedOperationsDemo(app: INestApplicationContext): Promise<
       [demo.name],
     );
     if (!org) {
-      const created = await organizations.create(demo.name, 'HOSPITAL', priya.id, 'SETUP_PENDING');
+      const created = await organizations.create(
+        demo.name,
+        'HOSPITAL',
+        priya.id,
+        'Operations demo seed (development only)',
+        'SETUP_PENDING',
+      );
       org = { id: created.id, status: created.status };
       log(`created hospital ${demo.name}`);
     }

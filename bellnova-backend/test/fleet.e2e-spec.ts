@@ -115,7 +115,7 @@ describe('Fleet partners, vehicles, crew and compliance (e2e)', () => {
         await http()
           .post('/api/v1/organizations')
           .set(auth(superAdmin))
-          .send({ name, type })
+          .send({ name, type, reason: 'E2E: set-up of a test organisation' })
           .expect(201)
       ).body.id as string;
     fleetA = await createOrg('E2E Fleet Alpha', 'FLEET_PARTNER');
