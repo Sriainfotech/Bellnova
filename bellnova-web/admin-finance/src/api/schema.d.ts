@@ -1620,6 +1620,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Tariff plans with version label, sign-off reference, effective date and the new states (E4.03) */
         get: operations["FinanceController_listTariffs_v1"];
         put?: never;
         /** Create a DRAFT tariff plan (all values entered by finance) */
@@ -1638,8 +1639,43 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Edit a DRAFT plan */
         put: operations["FinanceController_updateTariff_v1"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tariffs/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a draft for the client sign-off: DRAFT to PENDING_SIGNOFF (E4.06) */
+        post: operations["FinanceController_submitTariff_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tariffs/{id}/signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the client's written sign-off (reference and effective date): PENDING_SIGNOFF to APPROVED (E4.07) */
+        post: operations["FinanceController_signOffTariff_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1655,7 +1691,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate a draft (retires the active plan of the same scope) */
+        /** Publish an APPROVED plan on or after its effective date; with maker-checker on, not its creator (E4.08) */
         post: operations["FinanceController_activateTariff_v1"];
         delete?: never;
         options?: never;
@@ -1672,7 +1708,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Retire a plan */
         post: operations["FinanceController_retireTariff_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/tariffs/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a plan, draft or active, would charge for a distance and waiting time (E4.10) */
+        post: operations["FinanceController_previewTariff_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1720,6 +1774,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Bill for one booking: quotes, adjustments, invoice, payments, refunds, credit notes and ledger entries (F-04.2) */
         get: operations["FinanceController_bill_v1"];
         put?: never;
         post?: never;
@@ -1806,7 +1861,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authorised manual refund (reason required) */
+        /** Authorised refund: reason and Idempotency-Key required, up to the refundable amount; issues a credit note and reversing entries (E4.20) */
         post: operations["FinanceController_refund_v1"];
         delete?: never;
         options?: never;
@@ -1890,6 +1945,313 @@ export interface paths {
         get: operations["FinanceController_reconciliation_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collections, awaiting capture, failed, partner payable, platform revenue, reconciliation exceptions and the needs-action list (E4.01) */
+        get: operations["FinanceConsoleController_summary_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cancellation rule, fixed numbering and rounding rules, tax per plan, partner agreements and placeholder flags with their open questions. Changes go through the change requests (E4.13) */
+        get: operations["FinanceConsoleController_settings_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One row per booking with its payment state; links to the booking, never copies it (E4.14) */
+        get: operations["FinanceConsoleController_listPayments_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/bookings/{bookingId}/payments/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture the authorised gateway payment of a booking through the gateway adapter (a mock until a gateway is configured). Idempotency-Key required (E4.17) */
+        post: operations["FinanceConsoleController_capture_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/bookings/{bookingId}/payments/retry-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell the person who booked that a payment failed, through the notification adapter (E4.18) */
+        post: operations["FinanceConsoleController_retryLink_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/bookings/{bookingId}/cancellation-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the signed-off cancellation rule to a cancelled booking. No signed-off rule means no charge (409). Reason required (E4.19) */
+        post: operations["FinanceConsoleController_cancellationCharge_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer invoices (E4.25) */
+        get: operations["FinanceConsoleController_listInvoices_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/invoices/{invoiceId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Printable invoice as an HTML page; PDF only after an ADR (E4.26, D-19) */
+        get: operations["FinanceConsoleController_document_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/invoices/{invoiceId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the invoice message again through the notification adapters (E4.27) */
+        post: operations["FinanceConsoleController_resend_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit notes, made by refunds (E4.28) */
+        get: operations["FinanceConsoleController_listCreditNotes_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/hospital-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hospital invoices by period (E4.29) */
+        get: operations["FinanceConsoleController_listHospitalInvoices_v1"];
+        put?: never;
+        /** Draft a hospital invoice for a period from the hospital's on-credit trips; each line refers to a booking id (E4.30) */
+        post: operations["FinanceConsoleController_draftHospitalInvoice_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/hospital-invoices/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hospitals with on-credit trips that are not on an invoice yet (E4.38) */
+        get: operations["FinanceConsoleController_hospitalCandidates_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/hospital-invoices/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a draft: DRAFT to ISSUED, number allocated (E4.31) */
+        post: operations["FinanceConsoleController_issueHospitalInvoice_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/hospital-invoices/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the hospital's bank payment for the whole invoice: ISSUED to PAID (E4.32) */
+        post: operations["FinanceConsoleController_payHospitalInvoice_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger entries with account balances; filters by booking, partner and account. Includes adjustments waiting for approval (E4.33) */
+        get: operations["FinanceConsoleController_readLedger_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledger/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manual adjustment as new balanced entries; reason required. With maker-checker on it waits for a second person; nothing existing is edited (E4.34) */
+        post: operations["FinanceConsoleController_createAdjustment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledger/adjustments/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a waiting adjustment; posts its entries. Not its maker (E4.36) */
+        post: operations["FinanceConsoleController_approveAdjustment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledger/adjustments/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a waiting adjustment; nothing is posted. Not its maker (E4.37) */
+        post: operations["FinanceConsoleController_rejectAdjustment_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2632,7 +2994,7 @@ export interface paths {
         /** Configuration change requests, pending first (E3.13) */
         get: operations["PlatformConfigController_requests_v1"];
         put?: never;
-        /** Propose a configuration change; reason and sign-off reference required (E3.14) */
+        /** Propose a configuration change; reason and sign-off reference required. Needs platform.config.propose, or platform.finance.manage for a finance setting (E3.14) */
         post: operations["PlatformConfigController_propose_v1"];
         delete?: never;
         options?: never;
@@ -2649,7 +3011,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve (applies the change atomically) or reject, with a reason. With maker-checker on, not the proposer (E3.15) */
+        /** Approve (applies the change atomically) or reject, with a reason. With maker-checker on, not the proposer. Needs platform.config.approve, or platform.finance.approve for a finance setting (E3.15) */
         post: operations["PlatformConfigController_decide_v1"];
         delete?: never;
         options?: never;
@@ -3989,9 +4351,47 @@ export interface components {
         CrewCashDto: {
             amountPaise: number;
         };
+        TariffPlanResponse: {
+            id: string;
+            name: string;
+            versionLabel: string | null;
+            serviceCategory: string;
+            /** @description PATIENT, HOSPITAL or null for all channels */
+            channel: string | null;
+            hospitalOrganizationId: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_SIGNOFF" | "APPROVED" | "ACTIVE" | "RETIRED";
+            baseFarePaise: number;
+            includedKm: number;
+            perKmPaise: number;
+            waitingFreeMinutes: number;
+            waitingPerMinutePaise: number;
+            categoryMultiplier: number;
+            crewEquipmentChargePaise: number;
+            nightSurchargePercent: number;
+            nightStart: string | null;
+            nightEnd: string | null;
+            taxPercent: number;
+            roadFactor: number;
+            signoffReference: string | null;
+            /** @example 2027-04-01 */
+            effectiveFrom: string | null;
+            signedOffAt: string | null;
+            createdByUserId: string | null;
+            activatedAt: string | null;
+            retiredAt: string | null;
+            /** @description True for values the local demo seed made up */
+            isPlaceholder: boolean;
+            createdAt: string;
+        };
         TariffDto: {
             /** @example BLS standard 2027 */
             name: string;
+            /**
+             * @description Plans that share a label are one version of the rate card
+             * @example FY2027-v1
+             */
+            versionLabel?: string;
             /** @example BLS */
             serviceCategory: string;
             /**
@@ -4018,6 +4418,40 @@ export interface components {
             /** @example 1.3 */
             roadFactor: number;
         };
+        OptionalReasonDto: {
+            /** @description Why, in a few words. Recorded in the audit log when given. */
+            reason?: string;
+        };
+        SignOffDto: {
+            /** @description Where the client's written sign-off is recorded (mail, minute, document) */
+            reference: string;
+            /**
+             * @description The date the rates take effect
+             * @example 2027-04-01
+             */
+            effectiveFrom: string;
+        };
+        TariffPreviewDto: {
+            /** @description Trip distance in kilometres */
+            distanceKm: number;
+            waitingMinutes: number;
+            /** @description Price the trip inside the plan night window */
+            night?: boolean;
+        };
+        FareLineResponse: {
+            code: string;
+            description: string;
+            amountPaise: number;
+        };
+        TariffPreviewResponse: {
+            lines: components["schemas"]["FareLineResponse"][];
+            taxablePaise: number;
+            taxPaise: number;
+            passThroughPaise: number;
+            roundingPaise: number;
+            totalPaise: number;
+            isNight: boolean;
+        };
         AgreementDto: {
             platformFeePercent: number;
             platformFeeFixedPaise: number;
@@ -4027,6 +4461,134 @@ export interface components {
             settlementDelayDays: number;
             /** @example 2026-12-01 */
             effectiveFrom: string;
+        };
+        QuoteLineResponse: {
+            code: string;
+            description: string;
+            amountPaise: number;
+        };
+        QuoteViewResponse: {
+            kind: string;
+            version: number;
+            isEstimate: boolean;
+            lines: components["schemas"]["QuoteLineResponse"][];
+            taxablePaise: number;
+            taxPaise: number;
+            passThroughPaise: number;
+            roundingPaise: number;
+            totalPaise: number;
+            currency: string;
+            distanceSource: string | null;
+            createdAt: string;
+        };
+        AdjustmentViewResponse: {
+            id: string;
+            kind: string;
+            amountPaise: number;
+            reason: string;
+            status: string;
+            createdAt: string;
+        };
+        InvoiceViewResponse: {
+            id: string;
+            number: string;
+            totalPaise: number;
+            taxPaise: number;
+            issuedAt: string;
+        };
+        FinanceBookingRefResponse: {
+            id: string;
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            status: string;
+            serviceCategory: string;
+            partnerName: string | null;
+            hospitalName: string | null;
+        };
+        TariffRefResponse: {
+            id: string;
+            name: string;
+            versionLabel: string | null;
+            isPlaceholder: boolean;
+        };
+        GatewayInfo: {
+            /** @enum {string} */
+            mode: "mock" | "live" | "not_configured";
+        };
+        BillPaymentResponse: {
+            id: string;
+            /** @enum {string} */
+            method: "CASH" | "BANK_TRANSFER" | "GATEWAY";
+            /** @enum {string} */
+            status: "AUTHORISED" | "SUCCEEDED" | "FAILED";
+            amountPaise: number;
+            refundedPaise: number;
+            providerReference: string | null;
+            failureReason: string | null;
+            /** @description CREW or PLATFORM */
+            collectedBy: string | null;
+            createdAt: string;
+            capturedAt: string | null;
+            retryLinkSentAt: string | null;
+        };
+        BillRefundResponse: {
+            id: string;
+            paymentId: string;
+            amountPaise: number;
+            reason: string;
+            createdAt: string;
+        };
+        CreditNoteResponse: {
+            id: string;
+            number: string;
+            bookingId: string;
+            bookingReference: string;
+            invoiceId: string;
+            invoiceNumber: string;
+            amountPaise: number;
+            reason: string;
+            issuedAt: string;
+        };
+        LedgerEntryResponse: {
+            id: string;
+            occurredAt: string;
+            bookingId: string | null;
+            bookingReference: string | null;
+            /** @enum {string} */
+            account: "CUSTOMER_RECEIVABLE" | "CASH_AND_BANK" | "PLATFORM_REVENUE" | "PARTNER_PAYABLE" | "TAX_PAYABLE";
+            entryType: string;
+            debitPaise: number | null;
+            creditPaise: number | null;
+            organizationId: string | null;
+            organizationName: string | null;
+            adjustmentId: string | null;
+        };
+        FinanceBillResponse: {
+            billingStatus: string;
+            paymentStatus: string;
+            needsReview: boolean;
+            reviewReason: string | null;
+            estimate: components["schemas"]["QuoteViewResponse"] | null;
+            current: components["schemas"]["QuoteViewResponse"] | null;
+            adjustments: components["schemas"]["AdjustmentViewResponse"][];
+            invoice: components["schemas"]["InvoiceViewResponse"] | null;
+            paidPaise: number;
+            balancePaise: number | null;
+            booking: components["schemas"]["FinanceBookingRefResponse"];
+            tariff: components["schemas"]["TariffRefResponse"] | null;
+            /** @enum {string} */
+            paymentState: "CAPTURED" | "AWAITING_CAPTURE" | "FAILED" | "RETRY_SENT" | "CANCELLED" | "REFUNDED" | "BILLED_TO_INSTITUTION" | "AWAITING_PAYMENT" | "NOT_BILLABLE";
+            capturable: boolean;
+            /** @description The booking is cancelled, has no invoice and a signed-off rule exists */
+            cancellationChargeAllowed: boolean;
+            /** @description Why no charge is possible, when the booking is cancelled */
+            cancellationChargeNote: string | null;
+            gateway: components["schemas"]["GatewayInfo"];
+            payments: components["schemas"]["BillPaymentResponse"][];
+            refunds: components["schemas"]["BillRefundResponse"][];
+            creditNotes: components["schemas"]["CreditNoteResponse"][];
+            ledger: components["schemas"]["LedgerEntryResponse"][];
         };
         FinanceAdjustmentDto: {
             /** @enum {string} */
@@ -4055,7 +4617,16 @@ export interface components {
         };
         RefundDto: {
             amountPaise: number;
+            /** @description Why. Required; recorded in the audit log and on the credit note. */
             reason: string;
+        };
+        RefundResponse: {
+            refundId: string;
+            amountPaise: number;
+            creditNoteId: string;
+            creditNoteNumber: string;
+            /** @enum {string} */
+            gatewayMode: "mock" | "live" | "not_used";
         };
         SettlementDto: {
             /** @example 2026-12-07 */
@@ -4064,6 +4635,325 @@ export interface components {
         PayoutDto: {
             /** @example UTR123456789 */
             payoutReference: string;
+        };
+        FinanceKpis: {
+            /** @description Captured money, net of refunds */
+            collectedPaise: number;
+            collectedCount: number;
+            awaitingCaptureCount: number;
+            awaitingCapturePaise: number;
+            failedCount: number;
+            /** @description Partner payable balance on the ledger */
+            openPartnerPayablePaise: number;
+            /** @description Platform revenue on the ledger */
+            platformRevenuePaise: number;
+            /** @description Null when the reconciliation read did not answer */
+            reconciliationExceptions: number | null;
+        };
+        NeedsActionItem: {
+            /** @enum {string} */
+            kind: "CAPTURE" | "FAILED_PAYMENT" | "CANCELLATION" | "FINANCE_DECISION" | "TARIFF_VERSION";
+            title: string;
+            bookingId: string | null;
+            /** @description Booking reference or tariff version label */
+            detail: string;
+        };
+        FinanceSummaryResponse: {
+            kpis: components["schemas"]["FinanceKpis"];
+            needsAction: components["schemas"]["NeedsActionItem"][];
+            gateway: components["schemas"]["GatewayInfo"];
+            /** @description True while any shown tariff or agreement holds seeded placeholder values */
+            hasPlaceholders: boolean;
+        };
+        FinanceSettingResponse: {
+            key: string;
+            label: string;
+            value?: number | {
+                [key: string]: number;
+            };
+            isPlaceholder: boolean;
+            openQuestion: string | null;
+            inEffect: boolean;
+        };
+        FixedRuleResponse: {
+            label: string;
+            value: string;
+            /** @description Why it is not a setting */
+            note: string;
+        };
+        PlanTaxResponse: {
+            planId: string;
+            name: string;
+            serviceCategory: string;
+            versionLabel: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_SIGNOFF" | "APPROVED" | "ACTIVE" | "RETIRED";
+            taxPercent: number;
+            isPlaceholder: boolean;
+        };
+        AgreementResponse: {
+            organizationId: string;
+            organizationName: string;
+            platformFeePercent: number | null;
+            platformFeeFixedPaise: number | null;
+            /** @description WEEKLY or DAYS_AFTER_TRIP */
+            settlementCycle: string | null;
+            settlementDelayDays: number | null;
+            effectiveFrom: string | null;
+            isPlaceholder: boolean;
+        };
+        PlaceholderResponse: {
+            /** @enum {string} */
+            kind: "SETTING" | "TARIFF" | "AGREEMENT";
+            label: string;
+            openQuestion: string | null;
+        };
+        PendingChangeResponse: {
+            /** @description Decide it with POST /config/change-requests/{id}/decision */
+            id: string;
+            key: string;
+            label: string;
+            /** @description The value that would apply if approved */
+            value: {
+                [key: string]: number;
+            };
+            reason: string;
+            signOffReference: string;
+            proposedByUserId: string;
+            proposedAt: string;
+        };
+        FinanceSettingsResponse: {
+            settings: components["schemas"]["FinanceSettingResponse"][];
+            fixed: components["schemas"]["FixedRuleResponse"][];
+            planTax: components["schemas"]["PlanTaxResponse"][];
+            agreements: components["schemas"]["AgreementResponse"][];
+            placeholders: components["schemas"]["PlaceholderResponse"][];
+            /** @description Finance setting changes waiting for a second person to decide */
+            pendingChanges: components["schemas"]["PendingChangeResponse"][];
+        };
+        PaymentRowResponse: {
+            bookingId: string;
+            reference: string;
+            /** @enum {string} */
+            channel: "PATIENT" | "HOSPITAL";
+            serviceCategory: string;
+            partnerName: string | null;
+            /** @description Invoice total, or the authorised amount before an invoice */
+            amountPaise: number | null;
+            /** @description CASH, BANK_TRANSFER or GATEWAY */
+            method: string | null;
+            /** @enum {string} */
+            state: "CAPTURED" | "AWAITING_CAPTURE" | "FAILED" | "RETRY_SENT" | "CANCELLED" | "REFUNDED" | "BILLED_TO_INSTITUTION" | "AWAITING_PAYMENT" | "NOT_BILLABLE";
+            /** @description Staff can capture an authorised payment now */
+            capturable: boolean;
+            updatedAt: string;
+        };
+        PaymentPageResponse: {
+            page: number;
+            pageSize: number;
+            total: number;
+            items: components["schemas"]["PaymentRowResponse"][];
+        };
+        CaptureDto: {
+            /** @description Why, in a few words. Recorded in the audit log when given. */
+            reason?: string;
+        };
+        CaptureResponse: {
+            paymentId: string;
+            bookingId: string;
+            amountPaise: number;
+            invoiceNumber: string;
+            /** @enum {string} */
+            gatewayMode: "mock" | "live" | "not_used";
+            gatewayReference: string;
+        };
+        RetryLinkResponse: {
+            paymentId: string;
+            retryLinkSentAt: string;
+            /**
+             * @description The notification adapter that delivers it
+             * @enum {string}
+             */
+            adapterMode: "mock" | "live" | "not_configured";
+        };
+        CancellationChargeDto: {
+            /** @description Why. Required; recorded in the audit log. */
+            reason: string;
+        };
+        InvoiceRowResponse: {
+            id: string;
+            number: string;
+            bookingId: string;
+            bookingReference: string;
+            /** @enum {string} */
+            payerType: "PATIENT" | "HOSPITAL";
+            hospitalName: string | null;
+            totalPaise: number;
+            paymentStatus: string;
+            issuedAt: string;
+        };
+        InvoicePageResponse: {
+            page: number;
+            pageSize: number;
+            total: number;
+            items: components["schemas"]["InvoiceRowResponse"][];
+        };
+        InvoiceResendResponse: {
+            /** @description Messages queued for the person who booked */
+            queued: number;
+            /**
+             * @description The email adapter
+             * @enum {string}
+             */
+            emailAdapterMode: "mock" | "live" | "not_configured";
+        };
+        CreditNotePageResponse: {
+            page: number;
+            pageSize: number;
+            total: number;
+            items: components["schemas"]["CreditNoteResponse"][];
+        };
+        HospitalInvoiceResponse: {
+            id: string;
+            number: string | null;
+            hospitalOrganizationId: string;
+            hospitalName: string;
+            /** @example 2027-01-01 */
+            periodStart: string;
+            /** @example 2027-01-31 */
+            periodEnd: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ISSUED" | "PAID";
+            totalPaise: number;
+            tripCount: number;
+            paidReference: string | null;
+            createdAt: string;
+            issuedAt: string | null;
+            paidAt: string | null;
+        };
+        HospitalInvoicePageResponse: {
+            page: number;
+            pageSize: number;
+            total: number;
+            items: components["schemas"]["HospitalInvoiceResponse"][];
+        };
+        HospitalCandidateResponse: {
+            hospitalOrganizationId: string;
+            hospitalName: string;
+            /** @description On-credit trips not yet on any hospital invoice */
+            tripCount: number;
+            totalPaise: number;
+            /**
+             * @description Date of the oldest of those trips
+             * @example 2027-01-01
+             */
+            firstInvoicedOn: string;
+            /**
+             * @description Date of the newest of those trips
+             * @example 2027-01-31
+             */
+            lastInvoicedOn: string;
+        };
+        HospitalInvoiceDraftDto: {
+            hospitalOrganizationId: string;
+            /** @example 2027-01-01 */
+            periodStart: string;
+            /** @example 2027-01-31 */
+            periodEnd: string;
+        };
+        HospitalInvoiceLineResponse: {
+            bookingId: string;
+            invoiceId: string;
+            amountPaise: number;
+        };
+        HospitalInvoiceDetailResponse: {
+            id: string;
+            number: string | null;
+            hospitalOrganizationId: string;
+            hospitalName: string;
+            /** @example 2027-01-01 */
+            periodStart: string;
+            /** @example 2027-01-31 */
+            periodEnd: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ISSUED" | "PAID";
+            totalPaise: number;
+            tripCount: number;
+            paidReference: string | null;
+            createdAt: string;
+            issuedAt: string | null;
+            paidAt: string | null;
+            lines: components["schemas"]["HospitalInvoiceLineResponse"][];
+        };
+        HospitalInvoicePaymentDto: {
+            /** @example UTR123456789 */
+            reference: string;
+            /** @description Must equal the invoice total, in paise */
+            amountPaise: number;
+            reason?: string;
+        };
+        AccountBalanceResponse: {
+            /** @enum {string} */
+            account: "CUSTOMER_RECEIVABLE" | "CASH_AND_BANK" | "PLATFORM_REVENUE" | "PARTNER_PAYABLE" | "TAX_PAYABLE";
+            /** @enum {string} */
+            side: "DEBIT" | "CREDIT";
+            balancePaise: number;
+        };
+        PendingAdjustmentLine: {
+            /** @enum {string} */
+            account: "CUSTOMER_RECEIVABLE" | "CASH_AND_BANK" | "PLATFORM_REVENUE" | "PARTNER_PAYABLE" | "TAX_PAYABLE";
+            amountPaise: number;
+        };
+        PendingAdjustmentResponse: {
+            id: string;
+            bookingId: string | null;
+            bookingReference: string | null;
+            reason: string;
+            lines: components["schemas"]["PendingAdjustmentLine"][];
+            createdByUserId: string;
+            createdAt: string;
+        };
+        LedgerResponse: {
+            page: number;
+            pageSize: number;
+            total: number;
+            items: components["schemas"]["LedgerEntryResponse"][];
+            /** @description Over the filtered entries */
+            balances: components["schemas"]["AccountBalanceResponse"][];
+            /** @description Debit-side and credit-side balances are equal for the filtered entries */
+            balanced: boolean;
+            pendingAdjustments: components["schemas"]["PendingAdjustmentResponse"][];
+        };
+        AdjustmentLineDto: {
+            /** @enum {string} */
+            account: "CUSTOMER_RECEIVABLE" | "CASH_AND_BANK" | "PLATFORM_REVENUE" | "PARTNER_PAYABLE" | "TAX_PAYABLE";
+            /** @description Signed whole paise; not zero */
+            amountPaise: number;
+            /** @description The partner or hospital the line belongs to */
+            organizationId?: string;
+        };
+        LedgerAdjustmentDto: {
+            /** @description The booking this is about, if any */
+            bookingId?: string;
+            reason: string;
+            /** @description At least two lines that balance */
+            lines: components["schemas"]["AdjustmentLineDto"][];
+        };
+        AdjustmentResponse: {
+            id: string;
+            /**
+             * @description PENDING waits for a second person (maker-checker)
+             * @enum {string}
+             */
+            outcome: "PENDING" | "POSTED";
+        };
+        DecideAdjustmentDto: {
+            reason: string;
+        };
+        AdjustmentDecisionResponse: {
+            id: string;
+            /** @enum {string} */
+            status: "APPROVED" | "REJECTED";
         };
         LanguageDto: {
             /** @enum {string} */
@@ -4080,7 +4970,7 @@ export interface components {
         TemplateResponse: {
             id: string;
             /** @enum {string} */
-            eventCode: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
+            eventCode: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "PAYMENT_RETRY_LINK" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
             /** @enum {string} */
             channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
             /** @enum {string} */
@@ -4097,7 +4987,7 @@ export interface components {
         };
         TemplateDto: {
             /** @enum {string} */
-            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
+            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "PAYMENT_RETRY_LINK" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
             /** @enum {string} */
             channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
             /** @enum {string} */
@@ -4136,7 +5026,7 @@ export interface components {
         OutboxItemResponse: {
             id: string;
             /** @enum {string} */
-            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
+            event: "BOOKING_CONFIRMED" | "OFFER_RECEIVED" | "AMBULANCE_ASSIGNED" | "AMBULANCE_ARRIVED" | "TRIP_STARTED" | "TRIP_COMPLETED" | "BOOKING_CANCELLED" | "BOOKING_NOT_FULFILLED" | "INVOICE_ISSUED" | "PAYMENT_RECEIVED" | "PAYMENT_RETRY_LINK" | "DOCUMENT_EXPIRING" | "INCIDENT_ALERT" | "INCIDENT_ESCALATED" | "COMPLAINT_RECEIVED" | "LOW_RATING_ALERT" | "STAFF_INVITED";
             recipientUserId: string;
             /** @enum {string} */
             channel: "SMS" | "PUSH" | "IN_APP" | "EMAIL";
@@ -6857,7 +7747,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"][];
+                };
             };
         };
     };
@@ -6878,7 +7770,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
             };
         };
     };
@@ -6901,7 +7795,59 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
+            };
+        };
+    };
+    FinanceController_submitTariff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
+            };
+        };
+    };
+    FinanceController_signOffTariff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOffDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
             };
         };
     };
@@ -6920,7 +7866,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
             };
         };
     };
@@ -6933,13 +7881,44 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TariffPlanResponse"];
+                };
+            };
+        };
+    };
+    FinanceController_previewTariff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffPreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffPreviewResponse"];
+                };
             };
         };
     };
@@ -7017,7 +7996,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
             };
         };
     };
@@ -7040,7 +8021,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
             };
         };
     };
@@ -7063,7 +8046,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
             };
         };
     };
@@ -7082,7 +8067,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
             };
         };
     };
@@ -7105,14 +8092,19 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
             };
         };
     };
     FinanceController_refund_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never refunds twice. */
+                "Idempotency-Key": string;
+            };
             path: {
                 paymentId: string;
             };
@@ -7128,7 +8120,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RefundResponse"];
+                };
             };
         };
     };
@@ -7232,6 +8226,448 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FinanceConsoleController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSummaryResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_settings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSettingsResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_listPayments_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                filter?: "ALL" | "NEEDS_ACTION" | "CAPTURED" | "FAILED" | "REFUNDS";
+                /** @description Booking reference or partner name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPageResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_capture_v1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the money movement. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_retryLink_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryLinkResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_cancellationCharge_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationChargeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBillResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_listInvoices_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Document number or booking reference */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePageResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_document_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An HTML document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    FinanceConsoleController_resend_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResendResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_listCreditNotes_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Document number or booking reference */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNotePageResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_listHospitalInvoices_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "DRAFT" | "ISSUED" | "PAID";
+                hospitalOrganizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalInvoicePageResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_draftHospitalInvoice_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HospitalInvoiceDraftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalInvoiceDetailResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_hospitalCandidates_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalCandidateResponse"][];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_issueHospitalInvoice_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalInvoiceDetailResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_payHospitalInvoice_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HospitalInvoicePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HospitalInvoiceDetailResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_readLedger_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                bookingId?: string;
+                organizationId?: string;
+                account?: "CUSTOMER_RECEIVABLE" | "CASH_AND_BANK" | "PLATFORM_REVENUE" | "PARTNER_PAYABLE" | "TAX_PAYABLE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_createAdjustment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerAdjustmentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_approveAdjustment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideAdjustmentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentDecisionResponse"];
+                };
+            };
+        };
+    };
+    FinanceConsoleController_rejectAdjustment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideAdjustmentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentDecisionResponse"];
+                };
             };
         };
     };
