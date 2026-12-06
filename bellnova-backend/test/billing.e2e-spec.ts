@@ -877,15 +877,19 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
       await http()
         .post(`/api/v1/finance/settlements/${batch.id}/paid`)
         .set(auth(finance))
+        .set('Idempotency-Key', `e2e-${randomUUID()}`)
         .send({ payoutReference: 'UTR-EARLY' })
         .expect(409);
       await http()
         .post(`/api/v1/finance/settlements/${batch.id}/approve`)
         .set(auth(finance))
+        .set('Idempotency-Key', `e2e-${randomUUID()}`)
+        .send({})
         .expect(200);
       await http()
         .post(`/api/v1/finance/settlements/${batch.id}/paid`)
         .set(auth(finance))
+        .set('Idempotency-Key', `e2e-${randomUUID()}`)
         .send({ payoutReference: `UTR-${randomInt(1e6, 9e6)}` })
         .expect(200);
 
@@ -898,6 +902,23 @@ describe('Fares, invoices, payments, ledger and settlements (e2e)', () => {
       expect(after.balancePaise).toBe(0);
       expect(after.unsettled).toEqual([]);
       expect(after.batches[0]).toMatchObject({ status: 'PAID' });
+      // E5.12 (Fleet Portal contract): Phase 5 only ADDED fields. Every earlier one is still here, unchanged.
+      expect(Object.keys(after).sort()).toEqual(
+        ['adjustments', 'balancePaise', 'batches', 'cycles', 'organizationId', 'unsettled'].sort(),
+      );
+      for (const earlier of [
+        'id',
+        'cutoffDate',
+        'status',
+        'totalPayablePaise',
+        'entryCount',
+        'payoutReference',
+        'createdAt',
+        'paidAt',
+      ]) {
+        expect(after.batches[0]).toHaveProperty(earlier);
+      }
+      expect(after.batches[0]).toMatchObject({ held: false, adjustmentPaise: 0, cycleId: null });
     });
 
     it('reconciles: the ledger balances and this run has no exceptions', async () => {

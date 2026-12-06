@@ -65,11 +65,26 @@ import {
   TariffPreviewResponse,
 } from './dto/finance-console.dto';
 import { FinanceConsoleService, toTariffResponse } from './finance-console.service';
+import {
+  BatchAdjustmentDto,
+  HoldBatchDto,
+  SettlementBatchLine,
+  SettlementStatementResponse,
+} from './dto/settlement.dto';
+import { ReconciliationSummaryResponse } from './dto/reconciliation.dto';
 import { PaymentsService, TEST_SIGNATURE_HEADER } from './payments.service';
+import { SettlementCyclesService } from './settlement-cycles.service';
 import { SettlementsService } from './settlements.service';
 import { TariffsService } from './tariffs.service';
 
 const org = (access: AccessContext) => access.organizationId as string;
+
+const settlementKeyHeader = ApiHeader({
+  name: 'Idempotency-Key',
+  required: true,
+  description:
+    'Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the action.',
+});
 
 /** Patient App: estimates and own bills. */
 @ApiTags('Billing (patient)')
@@ -232,8 +247,10 @@ export class PartnerBillingController {
   @Get('settlements/statement')
   @RequireOrganizationPermission('fleet.read', { platformPermission: 'platform.finance.read' })
   @ApiOperation({
-    summary: 'Fleet owner: partner ledger balance, unsettled trips and payout batches',
+    summary:
+      'Fleet owner: partner ledger balance, unsettled trips, payout batches, cycles, holds and adjustments (read-only, E5.12)',
   })
+  @ApiOkResponse({ type: SettlementStatementResponse })
   statement(@CurrentAccess() access: AccessContext) {
     return this.settlements.statement(org(access));
   }
@@ -251,6 +268,7 @@ export class FinanceController {
     private readonly payments: PaymentsService,
     private readonly settlements: SettlementsService,
     private readonly console: FinanceConsoleService,
+    private readonly cycles: SettlementCyclesService,
   ) {}
 
   // --- Tariffs and agreements -------------------------------------------------------
@@ -566,36 +584,108 @@ export class FinanceController {
   }
 
   @Post('settlements/:batchId/approve')
-  @RequirePlatformPermission('platform.finance.manage')
+  @RequirePlatformPermission('platform.finance.approve')
   @HttpCode(HttpStatus.OK)
-  approve(
+  @ApiOperation({
+    summary:
+      'Approve one settlement batch. Idempotency-Key required. The person who created the batch cannot approve it when maker-checker is on. A batch on hold is refused (E5.08)',
+  })
+  @settlementKeyHeader
+  async approve(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('batchId', new ParseUUIDPipe()) batchId: string,
+    @Body() body: OptionalReasonDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.settlements.approve(batchId, principal.userId);
+    if (!key) throw new BadRequestException('The Idempotency-Key header is required');
+    const { value, replayed } = await this.settlements.approve(
+      batchId,
+      principal.userId,
+      key,
+      body.reason ?? null,
+    );
+    if (replayed) res.setHeader('Idempotent-Replay', 'true');
+    return value;
   }
 
   @Post('settlements/:batchId/paid')
   @RequirePlatformPermission('platform.finance.manage')
   @HttpCode(HttpStatus.OK)
-  paid(
+  @ApiOperation({
+    summary:
+      'Mark one approved batch paid with the bank reference finance typed. Idempotency-Key required. A batch on hold is refused (E5.10)',
+  })
+  @settlementKeyHeader
+  async paid(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('batchId', new ParseUUIDPipe()) batchId: string,
     @Body() body: PayoutDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.settlements.markPaid(batchId, body.payoutReference, principal.userId);
+    if (!key) throw new BadRequestException('The Idempotency-Key header is required');
+    const { value, replayed } = await this.settlements.markPaid(
+      batchId,
+      body.payoutReference,
+      principal.userId,
+      key,
+      body.reason?.trim() || null,
+    );
+    if (replayed) res.setHeader('Idempotent-Replay', 'true');
+    return value;
+  }
+
+  @Post('settlements/:batchId/hold')
+  @RequirePlatformPermission('platform.finance.manage')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Put a batch on hold, or release it. A reason is required both ways. A held batch is left out of approval and payout (E5.06)',
+  })
+  @ApiOkResponse({ type: SettlementBatchLine })
+  async hold(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('batchId', new ParseUUIDPipe()) batchId: string,
+    @Body() body: HoldBatchDto,
+  ): Promise<SettlementBatchLine> {
+    await this.settlements.setHold(batchId, body.held, body.reason, principal.userId);
+    return this.cycles.batchLine(batchId);
+  }
+
+  @Post('settlements/:batchId/adjustments')
+  @RequirePlatformPermission('platform.finance.manage')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Add a signed adjustment to a DRAFT batch. A reason is required. It becomes new ledger entries when the batch is approved (E5.05)',
+  })
+  @ApiOkResponse({ type: SettlementBatchLine })
+  async adjustBatch(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('batchId', new ParseUUIDPipe()) batchId: string,
+    @Body() body: BatchAdjustmentDto,
+  ): Promise<SettlementBatchLine> {
+    await this.settlements.addAdjustment(batchId, body.amountPaise, body.reason, principal.userId);
+    return this.cycles.batchLine(batchId);
   }
 
   @Get('partners/:organizationId/statement')
   @RequirePlatformPermission('platform.finance.read')
+  @ApiOperation({ summary: 'A partner statement as finance sees it (E5.11)' })
+  @ApiOkResponse({ type: SettlementStatementResponse })
   statement(@Param('organizationId', new ParseUUIDPipe()) organizationId: string) {
     return this.settlements.statement(organizationId);
   }
 
   @Get('reconciliation')
   @RequirePlatformPermission('platform.finance.read')
-  @ApiOperation({ summary: 'Invoices vs payments vs ledger; exceptions queue' })
-  reconciliation(@Query() query: ReconciliationQuery) {
+  @ApiOperation({
+    summary:
+      'Invoices vs payments vs ledger, with the ones that disagree and whether the ledger balances (E5.13)',
+  })
+  @ApiOkResponse({ type: ReconciliationSummaryResponse })
+  reconciliation(@Query() query: ReconciliationQuery): Promise<ReconciliationSummaryResponse> {
     return this.settlements.reconciliation(query.onlyExceptions ?? false);
   }
 }

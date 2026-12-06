@@ -12,6 +12,7 @@ import { CreateMfaAndAccessRequests1796300000000 } from './1796300000000-CreateM
 import { ExtendComplianceForConsole1796400000000 } from './1796400000000-ExtendComplianceForConsole';
 import { CreatePlatformConfigAndHospitals1796500000000 } from './1796500000000-CreatePlatformConfigAndHospitals';
 import { ExtendFinanceConsole1796600000000 } from './1796600000000-ExtendFinanceConsole';
+import { CreateSettlementCyclesAndReconciliation1796700000000 } from './1796700000000-CreateSettlementCyclesAndReconciliation';
 
 /**
  * Explicit, ordered registry of every migration.
@@ -36,4 +37,5 @@ export const MIGRATIONS: MixedList<Function> = [
   ExtendComplianceForConsole1796400000000,
   CreatePlatformConfigAndHospitals1796500000000,
   ExtendFinanceConsole1796600000000,
+  CreateSettlementCyclesAndReconciliation1796700000000,
 ];

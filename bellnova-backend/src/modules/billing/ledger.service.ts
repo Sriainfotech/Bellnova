@@ -47,12 +47,16 @@ export class LedgerService {
   async create(
     input: AdjustmentInput,
     actorUserId: string,
+    /** Run inside the caller's transaction (a reconciliation resolution), so both commit or neither does. */
+    manager?: EntityManager,
   ): Promise<{ id: string; outcome: AdjustmentOutcome }> {
     const reason = input.reason.trim();
     const problem = adjustmentProblem(input.lines, reason);
     if (problem) throw new BadRequestException(problem);
 
-    return this.dataSource.transaction(async (tx) => {
+    const run = <T>(work: (tx: EntityManager) => Promise<T>): Promise<T> =>
+      manager ? work(manager) : this.dataSource.transaction(work);
+    return run(async (tx) => {
       const lines = await this.resolveLines(tx, input);
       const repo = tx.getRepository(LedgerAdjustment);
       const adjustment = await repo.save(

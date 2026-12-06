@@ -274,13 +274,19 @@ export async function seedFinanceDemo(app: INestApplicationContext): Promise<voi
     if (!quote) throw new Error('No quote for the demo booking');
     return quote.totalPaise;
   };
+  const bookingReference = async (bookingId: string): Promise<string> =>
+    (
+      await db.query<{ reference: string }[]>('SELECT reference FROM bookings WHERE id = $1', [
+        bookingId,
+      ])
+    )[0].reference;
   const authorise = async (bookingId: string, status: 'AUTHORISED' | 'FAILED') => {
     await db.query(
       `INSERT INTO payments (booking_id, method, provider, provider_reference, amount_paise, status, failure_reason)
        VALUES ($1, 'GATEWAY', 'test', $2, $3, $4, $5)`,
       [
         bookingId,
-        `pay_demo_${randomUUID().slice(0, 12)}`,
+        `pay_demo_${(await bookingReference(bookingId)).toLowerCase()}`,
         await totalOf(bookingId),
         status,
         status === 'FAILED' ? 'Declined by the bank (demo)' : null,
@@ -381,12 +387,23 @@ export async function seedFinanceDemo(app: INestApplicationContext): Promise<voi
   // A cancelled booking nobody has charged: no rule is signed off, so the console says why it cannot be.
   await makeBooking({ kind: 'CANCELLED', channel: 'PATIENT', category: 'BLS', minutesAgo: 60 });
 
+  // A second captured gateway payment, so the gateway-file demo (F-08) has one to match and one to disagree
+  // about. It comes last so the booking numbers above do not move.
+  const capturedAgain = await makeBooking({
+    kind: 'COMPLETED',
+    channel: 'PATIENT',
+    category: 'BLS',
+    minutesAgo: 55,
+  });
+  await authorise(capturedAgain, 'AUTHORISED');
+  await payments.capture(capturedAgain, meera, `seed-${randomUUID()}`, 'Demo seed capture');
+
   // The booking history above is background, not news: skip it for notifications and live events.
   await db.query(
     `UPDATE event_cursors SET last_id = (SELECT COALESCE(max(id), 0) FROM booking_status_history), updated_at = now()
       WHERE name = 'booking_status_history'`,
   );
   log(
-    `seeded finance demo: ${counter} bookings (${awaitingCapture.length} awaiting capture, 1 failed, 1 captured with refund, 2 on credit, 1 cancelled)`,
+    `seeded finance demo: ${counter} bookings (${awaitingCapture.length} awaiting capture, 1 failed, 2 captured (one with a refund), 2 on credit, 1 cancelled)`,
   );
 }

@@ -183,6 +183,12 @@ export class PayoutDto {
   @ApiProperty({ example: 'UTR123456789' })
   @Matches(/^[A-Za-z0-9/._-]{4,100}$/)
   payoutReference!: string;
+
+  @ApiPropertyOptional({ description: 'A note recorded in the audit log.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
 }
 
 export class ReconciliationQuery {

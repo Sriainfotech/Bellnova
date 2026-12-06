@@ -9,7 +9,10 @@ export interface IdempotentRun {
   actorUserId: string;
   key: string | undefined;
   action: string;
-  bookingId: string;
+  /** The booking the action is about. Settlement actions have none and use `subjectId`. */
+  bookingId?: string | null;
+  /** What else an action can be about (a settlement cycle or batch). One of the two is required. */
+  subjectId?: string | null;
   /** What the caller asked for (reason, vehicle...). The same key with other content is refused. */
   payload: unknown;
 }
@@ -42,18 +45,26 @@ export class ActionIdempotencyService {
       .update(
         JSON.stringify({
           action: options.action,
-          bookingId: options.bookingId,
+          bookingId: options.bookingId ?? undefined,
+          s: options.subjectId ?? undefined,
           p: options.payload,
         }),
       )
       .digest('hex');
 
     const claimed = await this.dataSource.query<{ id: string }[]>(
-      `INSERT INTO idempotent_actions (actor_user_id, idempotency_key, action, booking_id, request_hash)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO idempotent_actions (actor_user_id, idempotency_key, action, booking_id, subject_id, request_hash)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (actor_user_id, idempotency_key) DO NOTHING
        RETURNING id`,
-      [options.actorUserId, options.key, options.action, options.bookingId, hash],
+      [
+        options.actorUserId,
+        options.key,
+        options.action,
+        options.bookingId ?? null,
+        options.subjectId ?? null,
+        hash,
+      ],
     );
 
     if (claimed.length === 0) {

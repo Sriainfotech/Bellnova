@@ -1,23 +1,40 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import type { AppConfigService } from '../../config/config.helpers';
 import { AuditService } from '../audit/audit.service';
+import { ActionIdempotencyService } from '../dispatch/action-idempotency.service';
 import { addDays, todayIn } from '../fleet/compliance-rules';
-import { LedgerEntry, SettlementBatch } from './billing.entities';
+import { LedgerEntry, SettlementAdjustment, SettlementBatch } from './billing.entities';
+import type { ReconciliationSummaryResponse } from './dto/reconciliation.dto';
+import {
+  adjustmentProblem,
+  approvalDecision,
+  FOUR_EYES_MESSAGE,
+  payoutOf,
+} from './settlement-rules';
 import { TariffsService } from './tariffs.service';
 
+export interface CreateBatchOptions {
+  /** The settlement cycle this batch belongs to (E5.03). */
+  cycleId?: string | null;
+  /** When set, the batch is created on hold for this reason (a suspended partner, P5-D3). */
+  holdReason?: string | null;
+}
+
 /**
- * Partner settlements (DRD §7): batches of due, unsettled partner-payable
- * entries, DRAFT → APPROVED → PAID. A ledger entry can be in one batch only
- * (primary key on settlement_items).
+ * Partner settlements (DRD §7, D-21): batches of due, unsettled partner-payable entries, DRAFT → APPROVED →
+ * PAID, optionally inside a settlement cycle. A ledger entry can be in one batch only (primary key on
+ * settlement_items). Approve and paid are money-moving: they take an Idempotency-Key (rule 11), approval
+ * follows the four-eyes rule (D-14), and a batch on hold is never approved or paid.
  */
 @Injectable()
 export class SettlementsService {
@@ -26,10 +43,15 @@ export class SettlementsService {
     @Inject(ConfigService) private readonly config: AppConfigService,
     private readonly tariffs: TariffsService,
     private readonly audit: AuditService,
+    private readonly idempotency: ActionIdempotencyService,
   ) {}
 
   private get timeZone(): string {
     return this.config.get('COMPLIANCE_TIMEZONE', { infer: true });
+  }
+
+  private get makerChecker(): boolean {
+    return this.config.get('MAKER_CHECKER_ENABLED', { infer: true });
   }
 
   /** Creates a DRAFT batch of entries due on or before `cutoffDate` under the agreement. */
@@ -37,6 +59,7 @@ export class SettlementsService {
     organizationId: string,
     cutoffDate: string,
     actorUserId: string,
+    options: CreateBatchOptions = {},
   ): Promise<SettlementBatch> {
     const today = todayIn(this.timeZone);
     if (cutoffDate > today) throw new BadRequestException('cutoffDate cannot be in the future');
@@ -64,6 +87,7 @@ export class SettlementsService {
       if (due.length === 0) throw new ConflictException('Nothing is due for settlement');
       const total = due.reduce((sum, e) => sum + Number(e.amount_paise), 0);
 
+      const holdReason = options.holdReason ?? null;
       const repo = tx.getRepository(SettlementBatch);
       const batch = await repo.save(
         repo.create({
@@ -73,6 +97,10 @@ export class SettlementsService {
           totalPayablePaise: total,
           entryCount: due.length,
           createdByUserId: actorUserId,
+          cycleId: options.cycleId ?? null,
+          held: holdReason !== null,
+          holdReason,
+          adjustmentPaise: 0,
         }),
       );
       await tx.query(
@@ -87,7 +115,14 @@ export class SettlementsService {
           entityId: batch.id,
           organizationId,
           actorUserId,
-          metadata: { cutoffDate, entryCount: due.length, totalPayablePaise: total },
+          reason: holdReason,
+          metadata: {
+            cutoffDate,
+            entryCount: due.length,
+            totalPayablePaise: total,
+            cycleId: options.cycleId ?? null,
+            heldOnCreation: holdReason !== null,
+          },
         },
         tx,
       );
@@ -95,65 +130,210 @@ export class SettlementsService {
     });
   }
 
-  async approve(batchId: string, actorUserId: string): Promise<SettlementBatch> {
-    return this.dataSource.transaction(async (tx) => {
-      const batch = await this.lock(tx.getRepository(SettlementBatch), batchId);
-      if (batch.status !== 'DRAFT') throw new ConflictException(`Batch is already ${batch.status}`);
-      batch.status = 'APPROVED';
-      batch.approvedByUserId = actorUserId;
-      batch.approvedAt = new Date();
-      await tx.getRepository(SettlementBatch).save(batch);
-      await this.audit.record(
-        {
-          action: 'settlement.approved',
-          entityType: 'settlement_batch',
-          entityId: batchId,
-          organizationId: batch.organizationId,
-          actorUserId,
-        },
-        tx,
-      );
-      return batch;
-    });
+  /** E5.08: approve one batch. Idempotency-Key required; the person who created it cannot approve it. */
+  approve(
+    batchId: string,
+    actorUserId: string,
+    key: string,
+    note: string | null,
+  ): Promise<{ value: SettlementBatch; replayed: boolean }> {
+    return this.idempotency.run(
+      {
+        actorUserId,
+        key,
+        action: 'settlement.approve',
+        subjectId: batchId,
+        payload: { note },
+      },
+      () =>
+        this.dataSource.transaction(async (tx) => {
+          const batch = await this.lock(tx, batchId);
+          return this.approveInTx(tx, batch, actorUserId, note, null);
+        }),
+    );
   }
 
-  /** Records the payout (bank details and payout rails come later, M2-D4). */
-  async markPaid(
+  /**
+   * Approves a locked batch inside the caller's transaction (also used by the cycle approval). Posts the
+   * adjustments as NEW ledger entries (P5-D4). `cycleDecision` is the cycle-level four-eyes verdict, if any.
+   */
+  async approveInTx(
+    tx: EntityManager,
+    batch: SettlementBatch,
+    actorUserId: string,
+    note: string | null,
+    cycleMakerUserId: string | null,
+  ): Promise<SettlementBatch> {
+    if (batch.status !== 'DRAFT') throw new ConflictException(`Batch is already ${batch.status}`);
+    if (batch.held) {
+      throw new ConflictException(
+        `This batch is on hold (${batch.holdReason ?? 'no reason recorded'}); release it first.`,
+      );
+    }
+    const decisions = [
+      approvalDecision(this.makerChecker, actorUserId, batch.createdByUserId),
+      approvalDecision(this.makerChecker, actorUserId, cycleMakerUserId),
+    ];
+    if (decisions.includes('REFUSED')) throw new ForbiddenException(FOUR_EYES_MESSAGE);
+    const selfDecided = decisions.includes('SELF_DECIDED');
+
+    if (batch.adjustmentPaise !== 0) await this.postAdjustmentEntries(tx, batch);
+    batch.status = 'APPROVED';
+    batch.approvedByUserId = actorUserId;
+    batch.approvedAt = new Date();
+    await tx.getRepository(SettlementBatch).save(batch);
+    await this.audit.record(
+      {
+        action: 'settlement.approved',
+        entityType: 'settlement_batch',
+        entityId: batch.id,
+        organizationId: batch.organizationId,
+        actorUserId,
+        reason: note,
+        metadata: {
+          cycleId: batch.cycleId,
+          totalPayablePaise: batch.totalPayablePaise,
+          adjustmentPaise: batch.adjustmentPaise,
+          ...(selfDecided ? { selfDecided: true } : {}),
+        },
+      },
+      tx,
+    );
+    return batch;
+  }
+
+  /** The adjustments become new, balanced ledger entries and are linked to the batch like its trips. */
+  private async postAdjustmentEntries(tx: EntityManager, batch: SettlementBatch): Promise<void> {
+    const amount = batch.adjustmentPaise;
+    const posted = await tx.query<{ id: string; account: string }[]>(
+      `INSERT INTO ledger_entries (organization_id, account, amount_paise, entry_type)
+       VALUES ($1, 'PARTNER_PAYABLE', $2, 'SETTLEMENT_ADJUSTMENT'),
+              (NULL, 'PLATFORM_REVENUE', $3, 'SETTLEMENT_ADJUSTMENT')
+       RETURNING id, account`,
+      [batch.organizationId, amount, -amount],
+    );
+    const payable = posted.find((e) => e.account === 'PARTNER_PAYABLE');
+    if (payable) {
+      await tx.query(`INSERT INTO settlement_items (ledger_entry_id, batch_id) VALUES ($1, $2)`, [
+        payable.id,
+        batch.id,
+      ]);
+    }
+  }
+
+  /**
+   * E5.10: mark one batch paid with the bank reference finance typed (the payment was made outside the
+   * payout adapter). Idempotency-Key required.
+   */
+  markPaid(
     batchId: string,
     payoutReference: string,
     actorUserId: string,
+    key: string,
+    note: string | null,
+  ): Promise<{ value: SettlementBatch; replayed: boolean }> {
+    return this.idempotency.run(
+      {
+        actorUserId,
+        key,
+        action: 'settlement.paid',
+        subjectId: batchId,
+        payload: { payoutReference: payoutReference.trim(), note },
+      },
+      () =>
+        this.dataSource.transaction(async (tx) => {
+          const batch = await this.lock(tx, batchId);
+          return this.payInTx(tx, batch, payoutReference.trim(), actorUserId, note, null);
+        }),
+    );
+  }
+
+  /** Pays a locked, approved batch inside the caller's transaction (also used by the cycle payout). */
+  async payInTx(
+    tx: EntityManager,
+    batch: SettlementBatch,
+    payoutReference: string,
+    actorUserId: string,
+    note: string | null,
+    cycleId: string | null,
   ): Promise<SettlementBatch> {
+    if (batch.status !== 'APPROVED') {
+      throw new ConflictException('Only APPROVED batches can be marked paid');
+    }
+    if (batch.held) {
+      throw new ConflictException(
+        `This batch is on hold (${batch.holdReason ?? 'no reason recorded'}); release it first.`,
+      );
+    }
+    const payout = payoutOf(batch.totalPayablePaise, batch.adjustmentPaise);
+    batch.status = 'PAID';
+    batch.paidByUserId = actorUserId;
+    batch.paidAt = new Date();
+    batch.payoutReference = payoutReference;
+    await tx.getRepository(SettlementBatch).save(batch);
+    await tx.getRepository(LedgerEntry).insert([
+      {
+        organizationId: batch.organizationId,
+        account: 'PARTNER_PAYABLE',
+        amountPaise: -payout,
+        entryType: 'SETTLEMENT_PAYOUT',
+      },
+      {
+        organizationId: null,
+        account: 'CASH_AND_BANK',
+        amountPaise: -payout,
+        entryType: 'SETTLEMENT_PAYOUT',
+      },
+    ]);
+    await this.audit.record(
+      {
+        action: 'settlement.paid',
+        entityType: 'settlement_batch',
+        entityId: batch.id,
+        organizationId: batch.organizationId,
+        actorUserId,
+        reason: note,
+        metadata: {
+          cycleId: cycleId ?? batch.cycleId,
+          totalPayablePaise: batch.totalPayablePaise,
+          adjustmentPaise: batch.adjustmentPaise,
+          payoutPaise: payout,
+        },
+      },
+      tx,
+    );
+    return batch;
+  }
+
+  /** E5.06: put a batch on hold, or release it. A reason is required either way. */
+  async setHold(
+    batchId: string,
+    held: boolean,
+    reason: string,
+    actorUserId: string,
+  ): Promise<SettlementBatch> {
+    const why = reason.trim();
+    if (why === '') throw new BadRequestException('A reason is required');
     return this.dataSource.transaction(async (tx) => {
-      const batch = await this.lock(tx.getRepository(SettlementBatch), batchId);
-      if (batch.status !== 'APPROVED')
-        throw new ConflictException('Only APPROVED batches can be marked paid');
-      batch.status = 'PAID';
-      batch.paidByUserId = actorUserId;
-      batch.paidAt = new Date();
-      batch.payoutReference = payoutReference.trim();
+      const batch = await this.lock(tx, batchId);
+      if (batch.status === 'PAID') throw new ConflictException('A paid batch cannot be held');
+      if (batch.held === held) {
+        throw new ConflictException(
+          held ? 'The batch is already on hold' : 'The batch is not on hold',
+        );
+      }
+      batch.held = held;
+      batch.holdReason = held ? why : null;
       await tx.getRepository(SettlementBatch).save(batch);
-      await tx.getRepository(LedgerEntry).insert([
-        {
-          organizationId: batch.organizationId,
-          account: 'PARTNER_PAYABLE',
-          amountPaise: -batch.totalPayablePaise,
-          entryType: 'SETTLEMENT_PAYOUT',
-        },
-        {
-          organizationId: null,
-          account: 'CASH_AND_BANK',
-          amountPaise: -batch.totalPayablePaise,
-          entryType: 'SETTLEMENT_PAYOUT',
-        },
-      ]);
       await this.audit.record(
         {
-          action: 'settlement.paid',
+          action: held ? 'settlement.held' : 'settlement.released',
           entityType: 'settlement_batch',
-          entityId: batchId,
+          entityId: batch.id,
           organizationId: batch.organizationId,
           actorUserId,
-          metadata: { totalPayablePaise: batch.totalPayablePaise },
+          reason: why,
+          metadata: { cycleId: batch.cycleId },
         },
         tx,
       );
@@ -161,7 +341,52 @@ export class SettlementsService {
     });
   }
 
-  /** Partner statement: balance, unsettled entries and batches (fleet portal). */
+  /** E5.05: add a signed adjustment to a DRAFT batch. It becomes ledger entries when the batch is approved. */
+  async addAdjustment(
+    batchId: string,
+    amountPaise: number,
+    reason: string,
+    actorUserId: string,
+  ): Promise<{ batch: SettlementBatch; adjustment: SettlementAdjustment }> {
+    const why = reason.trim();
+    if (why === '') throw new BadRequestException('A reason is required');
+    return this.dataSource.transaction(async (tx) => {
+      const batch = await this.lock(tx, batchId);
+      if (batch.status !== 'DRAFT') {
+        throw new ConflictException('Adjustments can only be added to a DRAFT batch');
+      }
+      const problem = adjustmentProblem(
+        batch.totalPayablePaise,
+        batch.adjustmentPaise,
+        amountPaise,
+      );
+      if (problem) throw new BadRequestException(problem);
+      const repo = tx.getRepository(SettlementAdjustment);
+      const adjustment = await repo.save(
+        repo.create({ batchId: batch.id, amountPaise, reason: why, createdByUserId: actorUserId }),
+      );
+      batch.adjustmentPaise += amountPaise;
+      await tx.getRepository(SettlementBatch).save(batch);
+      await this.audit.record(
+        {
+          action: 'settlement.adjusted',
+          entityType: 'settlement_batch',
+          entityId: batch.id,
+          organizationId: batch.organizationId,
+          actorUserId,
+          reason: why,
+          metadata: { amountPaise, adjustmentPaise: batch.adjustmentPaise, cycleId: batch.cycleId },
+        },
+        tx,
+      );
+      return { batch, adjustment };
+    });
+  }
+
+  /**
+   * Partner statement: balance, unsettled entries, batches, cycles and adjustments (E5.11 and the Fleet
+   * Portal's E5.12). Phase 5 only ADDED fields; every earlier field keeps its name and meaning (P5-D8).
+   */
   async statement(organizationId: string) {
     const [{ balance }] = await this.dataSource.query<{ balance: string }[]>(
       `SELECT COALESCE(sum(amount_paise), 0)::text AS balance FROM ledger_entries
@@ -187,6 +412,29 @@ export class SettlementsService {
     const batches = await this.dataSource
       .getRepository(SettlementBatch)
       .find({ where: { organizationId }, order: { createdAt: 'DESC' } });
+    const cycleIds = [...new Set(batches.map((b) => b.cycleId).filter((id): id is string => !!id))];
+    const cycles = cycleIds.length
+      ? await this.dataSource.query<
+          {
+            id: string;
+            period_start: string;
+            period_end: string;
+            payout_date: string;
+            status: string;
+            bank_reference: string | null;
+          }[]
+        >(
+          `SELECT id, period_start::text, period_end::text, payout_date::text, status, bank_reference
+             FROM settlement_cycles WHERE id = ANY($1::uuid[]) ORDER BY created_at DESC`,
+          [cycleIds],
+        )
+      : [];
+    const adjustments = batches.length
+      ? await this.dataSource.getRepository(SettlementAdjustment).find({
+          where: batches.map((b) => ({ batchId: b.id })),
+          order: { createdAt: 'ASC' },
+        })
+      : [];
     return {
       organizationId,
       balancePaise: Number(balance),
@@ -206,6 +454,26 @@ export class SettlementsService {
         payoutReference: b.payoutReference,
         createdAt: b.createdAt.toISOString(),
         paidAt: b.paidAt?.toISOString() ?? null,
+        cycleId: b.cycleId,
+        held: b.held,
+        holdReason: b.holdReason,
+        adjustmentPaise: b.adjustmentPaise,
+        payoutPaise: payoutOf(b.totalPayablePaise, b.adjustmentPaise),
+      })),
+      cycles: cycles.map((c) => ({
+        id: c.id,
+        periodStart: c.period_start,
+        periodEnd: c.period_end,
+        payoutDate: c.payout_date,
+        status: c.status,
+        bankReference: c.bank_reference,
+      })),
+      adjustments: adjustments.map((a) => ({
+        id: a.id,
+        batchId: a.batchId,
+        amountPaise: a.amountPaise,
+        reason: a.reason,
+        createdAt: a.createdAt.toISOString(),
       })),
     };
   }
@@ -214,7 +482,7 @@ export class SettlementsService {
    * Reconciliation (DRD §13): per invoice, invoice total vs net payments vs the
    * customer-receivable ledger balance. Rows that do not agree are exceptions.
    */
-  async reconciliation(onlyExceptions: boolean) {
+  async reconciliation(onlyExceptions: boolean): Promise<ReconciliationSummaryResponse> {
     const rows = await this.dataSource.query<
       {
         number: string;
@@ -266,14 +534,12 @@ export class SettlementsService {
     };
   }
 
-  private async lock(
-    repo: ReturnType<DataSource['getRepository']>,
-    id: string,
-  ): Promise<SettlementBatch> {
-    const batch = (await repo.findOne({
+  /** Loads a batch and locks its row for the rest of the transaction. */
+  async lock(tx: EntityManager, id: string): Promise<SettlementBatch> {
+    const batch = await tx.getRepository(SettlementBatch).findOne({
       where: { id },
       lock: { mode: 'pessimistic_write' },
-    })) as SettlementBatch | null;
+    });
     if (!batch) throw new NotFoundException('Settlement batch not found');
     return batch;
   }

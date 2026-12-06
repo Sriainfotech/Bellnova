@@ -33,6 +33,8 @@ export type NotificationProviderName = (typeof NOTIFICATION_PROVIDERS)[number];
 
 export const PAYMENT_PROVIDERS = ['none', 'test'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
+export const PAYOUT_PROVIDERS = ['none', 'test'] as const;
+export type PayoutProviderName = (typeof PAYOUT_PROVIDERS)[number];
 
 export const OTP_PROVIDERS = ['development'] as const;
 export type OtpProviderName = (typeof OTP_PROVIDERS)[number];
@@ -331,6 +333,13 @@ export class EnvironmentVariables {
   @IsIn(PAYMENT_PROVIDERS)
   PAYMENT_PROVIDER: PaymentProviderName = 'none';
 
+  /**
+   * Bank payout adapter for settlement cycles (D-21, P5-D7). `none` means a cycle cannot be paid through the
+   * adapter; `test` is a development-only mock, refused in staging/production.
+   */
+  @IsIn(PAYOUT_PROVIDERS)
+  PAYOUT_PROVIDER: PayoutProviderName = 'none';
+
   @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
@@ -501,6 +510,11 @@ export function validateEnvironment(raw: Record<string, unknown>): EnvironmentVa
     if (config.PAYMENT_PROVIDER === 'test') {
       problems.push(
         'PAYMENT_PROVIDER: the test payment provider is not allowed in staging/production',
+      );
+    }
+    if (config.PAYOUT_PROVIDER === 'test') {
+      problems.push(
+        'PAYOUT_PROVIDER: the test bank payout provider is not allowed in staging/production',
       );
     }
     if (config.DEV_OTP_CODE !== undefined) {

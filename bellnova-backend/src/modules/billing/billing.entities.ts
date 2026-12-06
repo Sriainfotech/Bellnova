@@ -253,6 +253,85 @@ export class SettlementBatch {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @Column({ name: 'approved_at', type: 'timestamptz', nullable: true }) approvedAt!: Date | null;
   @Column({ name: 'paid_at', type: 'timestamptz', nullable: true }) paidAt!: Date | null;
+  @Column({ name: 'cycle_id', type: 'uuid', nullable: true }) cycleId!: string | null;
+  @Column({ type: 'boolean', default: false }) held!: boolean;
+  @Column({ name: 'hold_reason', type: 'varchar', length: 500, nullable: true })
+  holdReason!: string | null;
+  @Column({ name: 'adjustment_paise', ...paise, default: 0 }) adjustmentPaise!: number;
+}
+
+export type PayoutCycleStatus = 'OPEN' | 'CALCULATED' | 'APPROVED' | 'PAID';
+
+@Entity({ name: 'settlement_cycles' })
+export class PayoutCycle {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'period_start', type: 'date' }) periodStart!: string;
+  @Column({ name: 'period_end', type: 'date' }) periodEnd!: string;
+  @Column({ name: 'payout_date', type: 'date' }) payoutDate!: string;
+  @Column({ type: 'varchar', length: 16, default: 'OPEN' }) status!: PayoutCycleStatus;
+  @Column({ name: 'created_by_user_id', type: 'uuid' }) createdByUserId!: string;
+  @Column({ name: 'calculated_by_user_id', type: 'uuid', nullable: true })
+  calculatedByUserId!: string | null;
+  @Column({ name: 'approved_by_user_id', type: 'uuid', nullable: true })
+  approvedByUserId!: string | null;
+  @Column({ name: 'paid_by_user_id', type: 'uuid', nullable: true }) paidByUserId!: string | null;
+  @Column({ name: 'bank_reference', type: 'varchar', length: 100, nullable: true })
+  bankReference!: string | null;
+  @Column({ name: 'bank_adapter', type: 'varchar', length: 40, nullable: true })
+  bankAdapter!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @Column({ name: 'calculated_at', type: 'timestamptz', nullable: true })
+  calculatedAt!: Date | null;
+  @Column({ name: 'approved_at', type: 'timestamptz', nullable: true }) approvedAt!: Date | null;
+  @Column({ name: 'paid_at', type: 'timestamptz', nullable: true }) paidAt!: Date | null;
+}
+
+@Entity({ name: 'settlement_adjustments' })
+export class SettlementAdjustment {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'batch_id', type: 'uuid' }) batchId!: string;
+  @Column({ name: 'amount_paise', ...paise }) amountPaise!: number;
+  @Column({ type: 'varchar', length: 500 }) reason!: string;
+  @Column({ name: 'created_by_user_id', type: 'uuid' }) createdByUserId!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'recon_imports' })
+export class ReconImport {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'file_name', type: 'varchar', length: 200 }) fileName!: string;
+  @Column({ type: 'char', length: 64 }) sha256!: string;
+  @Column({ name: 'row_count', type: 'integer' }) rowCount!: number;
+  @Column({ name: 'matched_count', type: 'integer' }) matchedCount!: number;
+  @Column({ name: 'exception_count', type: 'integer' }) exceptionCount!: number;
+  @Column({ name: 'imported_by_user_id', type: 'uuid' }) importedByUserId!: string;
+  @CreateDateColumn({ name: 'imported_at', type: 'timestamptz' }) importedAt!: Date;
+}
+
+export type ReconExceptionKind = 'UNKNOWN_REFERENCE' | 'AMOUNT_MISMATCH' | 'NOT_CAPTURED';
+
+@Entity({ name: 'recon_exceptions' })
+export class ReconException {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'import_id', type: 'uuid' }) importId!: string;
+  @Column({ type: 'varchar', length: 24 }) kind!: ReconExceptionKind;
+  @Column({ name: 'provider_reference', type: 'varchar', length: 100 }) providerReference!: string;
+  @Column({ name: 'booking_id', type: 'uuid', nullable: true }) bookingId!: string | null;
+  @Column({ name: 'file_amount_paise', ...paise }) fileAmountPaise!: number;
+  @Column({ name: 'payment_amount_paise', ...paise, nullable: true }) paymentAmountPaise!:
+    number | null;
+  @Column({ type: 'varchar', length: 300 }) details!: string;
+  @Column({ type: 'varchar', length: 12, default: 'OPEN' }) status!: 'OPEN' | 'RESOLVED';
+  @Column({ name: 'resolution_action', type: 'varchar', length: 30, nullable: true })
+  resolutionAction!: string | null;
+  @Column({ name: 'resolution_reason', type: 'varchar', length: 500, nullable: true })
+  resolutionReason!: string | null;
+  @Column({ name: 'resolution_adjustment_id', type: 'uuid', nullable: true })
+  resolutionAdjustmentId!: string | null;
+  @Column({ name: 'resolved_by_user_id', type: 'uuid', nullable: true })
+  resolvedByUserId!: string | null;
+  @Column({ name: 'resolved_at', type: 'timestamptz', nullable: true }) resolvedAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
 @Entity({ name: 'credit_notes' })
@@ -338,4 +417,8 @@ export const BILLING_ENTITIES = [
   HospitalInvoice,
   HospitalInvoiceLine,
   LedgerAdjustment,
+  PayoutCycle,
+  SettlementAdjustment,
+  ReconImport,
+  ReconException,
 ];
