@@ -299,7 +299,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/settlements',
     permissions: [p.financeRead],
     phase: 5,
-    built: false,
+    built: true,
   },
   {
     id: 'F-08',
@@ -308,7 +308,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/reconciliation',
     permissions: [p.financeRead],
     phase: 5,
-    built: false,
+    built: true,
   },
   {
     id: 'F-09',
@@ -317,7 +317,7 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/finance/reports',
     permissions: [p.financeRead],
     phase: 5,
-    built: false,
+    built: true,
   },
 
   // Analytics
