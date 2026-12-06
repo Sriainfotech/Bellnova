@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BELNOVA Admin Console Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an internal operations console, calm, exact, nothing decorative
+   IDEA a control room's case files: warm sand folders laid on a euphoria-blue desk
+   PICTURE auth: the blue field carries the city network with one route travelling; inside, the working console is the picture
+   COLOUR euphoria blue leads (actions, focus, active), warm sand supports (ground, sidebar, folders), coral only for trouble
+   TYPE Plus Jakarta Sans 800 for titles and figures, Plus Jakarta Sans 400-600 for text
+   LAYOUT laptop: top bar, sand module rail, white working sheet, build notes drawer; phone: modules become a scroll strip */
+:root{color-scheme:light dark;
+--blue:light-dark(#2F4CF5,#7B90FF);--blue-d:light-dark(#1E31B5,#B3C0FF);--blue-s:light-dark(#E6EAFE,#1D2970);--on-blue:#fff;
+--hero:light-dark(#2F4CF5,#18248A);
+--bg:light-dark(#F3EADA,#0C1130);--sand:light-dark(#E8DAC0,#171E4C);--sand-d:light-dark(#C9AE82,#3C467A);--sand-s:light-dark(#F8F1E5,#121940);
+--card:light-dark(#FFFCF7,#131A45);--ink:light-dark(#1A1D2B,#F0E8DA);--mute:light-dark(#5E6072,#A9AAC2);--line:light-dark(#E2D3B9,#27306A);
+--ok:light-dark(#11764D,#5DD8A3);--warn:light-dark(#8F5B00,#F4BF5A);--bad:light-dark(#C22E39,#FF8890);
+--r:12px;--sh:0 1px 0 rgba(60,40,10,.06),0 2px 10px rgba(60,40,10,.05)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.1}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mute{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--blue-d);border-color:var(--blue-d)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:var(--sand-s);border-color:var(--sand-d)}
+.btn.bad{background:transparent;color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.btn.bad:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;padding:0;color:var(--blue);font-weight:600;cursor:pointer;text-align:left}
+.link:hover{text-decoration:underline}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--sand-d);border-radius:10px;background:var(--card);font-size:16px}
+textarea{min-height:90px;resize:vertical}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--blue)}
+label.f{display:block;font-weight:600;font-size:13px;margin:14px 0 6px}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.err{color:var(--bad);font-size:13px;font-weight:600;margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,currentColor 12%,transparent)}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.t-ok{color:var(--ok)}.t-warn{color:var(--warn)}.t-bad{color:var(--bad)}.t-info{color:var(--blue)}.t-mute{color:var(--mute)}
+/* auth */
+.auth{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:100%}
+.hero{position:relative;background:var(--hero);color:#fff;overflow:hidden;display:flex;flex-direction:column;padding:40px clamp(24px,4vw,56px)}
+.hero svg.net{position:absolute;inset:0;width:100%;height:100%}
+.hero .brand,.hero h2,.hero p,.hero .apps{position:relative}
+.hero h2{font-size:clamp(34px,4vw,50px);font-weight:800;margin:56px 0 14px;max-width:11ch}
+.hero p{max-width:40ch;font-size:16px;color:#E8DAC0;margin:0}
+.hero .apps{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+.hero .apps span{background:#E8DAC0;color:#1A1D2B;border-radius:8px;padding:6px 12px;font-weight:600;font-size:13px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em;font-size:17px}
+.side{display:flex;align-items:center;justify-content:center;padding:32px 16px;background:var(--bg)}
+.acard{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:var(--sh)}
+.acard h1{font-size:30px;font-weight:800;margin-bottom:6px}
+.acard .sub{color:var(--mute);margin:0 0 6px}
+.acard .btn.wide{width:100%;margin-top:20px;min-height:46px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.demo{margin-top:22px;padding-top:18px;border-top:1px dashed var(--sand-d)}
+.demo h4{margin:0 0 8px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--sand-s);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.chip:hover,.chip.on{border-color:var(--blue);color:var(--blue)}
+.code{letter-spacing:.5em;font-size:24px;text-align:center;font-weight:700}
+.rules{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;font-size:13px}
+.rules li::before{content:"○ ";color:var(--mute)}
+.rules li.ok{color:var(--ok)}.rules li.ok::before{content:"● "}
+.meter{height:6px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--blue);transition:width .2s}
+.qr{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;margin-top:14px;padding:14px;border-radius:12px;background:var(--sand-s);border:1px solid var(--line)}
+.qr svg{width:120px;height:120px;background:#fff;border-radius:8px;padding:6px}
+.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:10px}
+.codes span{background:var(--sand-s);border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-align:center}
+.big-ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--blue-s);color:var(--blue);margin-bottom:16px}
+.big-ic.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.pbar{position:sticky;top:0;z-index:30;background:var(--warn);color:#fff;padding:8px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+/* shell */
+.shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .brand{color:var(--blue)}
+.switch{display:flex;gap:4px;background:var(--sand-s);border:1px solid var(--line);border-radius:12px;padding:4px;flex-wrap:wrap}
+.switch button{border:0;background:none;padding:7px 12px;border-radius:9px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--mute)}
+.switch button.on{background:var(--blue);color:#fff}
+.switch button[disabled]{opacity:.45;cursor:not-allowed}
+.top .sp{flex:1}
+.ib{position:relative;min-height:40px;min-width:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;font-weight:600;font-size:13.5px}
+.ib .dot{position:absolute;top:-5px;right:-5px;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;padding:1px 6px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--sand);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:12px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:290px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(20,20,60,.18);padding:8px;text-align:left}
+.menu .mi{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:500}
+.menu .mi:hover{background:var(--sand-s)}
+.menu .mh{padding:10px 12px 6px;font-size:12px;color:var(--mute);font-weight:700}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.body{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:0}
+.rail{background:var(--sand);border-right:1px solid var(--line);padding:16px 10px;overflow-y:auto}
+.rail h5{margin:6px 10px 10px;font-size:12px;color:var(--mute)}
+.rail button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink)}
+.rail button:hover{background:color-mix(in srgb,var(--card) 60%,transparent)}
+.rail button.on{background:var(--card);color:var(--blue);box-shadow:var(--sh)}
+.rail button.lock{color:var(--mute);font-weight:500}
+.rail .cnt{background:var(--blue);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 8px}
+.rail .foot{margin:16px 10px 0;font-size:12.5px;color:var(--mute)}
+.main{overflow-y:auto;padding:24px clamp(16px,3vw,36px) 120px}
+.ph{margin-bottom:20px}
+.crumb{font-size:13px;color:var(--mute);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.phrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-top:6px}
+.ph h1{font-size:clamp(26px,3vw,34px);font-weight:800}
+.ph .sub{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.sid{display:inline-block;font-size:12px;font-weight:700;color:var(--blue-d);background:var(--blue-s);border-radius:6px;padding:2px 8px}
+.pha{display:flex;gap:8px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;text-align:left;cursor:pointer;box-shadow:var(--sh)}
+.kpi:hover{border-color:var(--blue)}
+.kpi b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute);font-weight:600}
+.kpi.static{cursor:default}
+.kpi.static:hover{border-color:var(--line)}
+.kpi small{display:block;font-size:12.5px;margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh);margin-bottom:16px}
+.card>h3{font-size:17px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.wide{grid-column:1/-1}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;color:var(--mute);font-weight:700;background:var(--sand-s);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--sand-s)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;flex:none}
+.tabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.tools input,.tools select{max-width:280px;min-height:40px;font-size:15px}
+.dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;margin:0}
+.dl dt{color:var(--mute);font-size:13.5px}
+.dl dd{margin:0;font-weight:600}
+.note{border-left:4px solid var(--blue);background:var(--blue-s);border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 16px;font-size:14px}
+.note.sand{border-color:var(--sand-d);background:var(--sand-s)}
+.note.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.steps{display:flex;gap:0;margin:4px 0 18px;flex-wrap:wrap}
+.steps div{flex:1 1 120px;padding:10px 12px 10px 0;border-top:4px solid var(--line);font-size:13px;font-weight:600;color:var(--mute)}
+.steps div.done{border-color:var(--blue);color:var(--ink)}
+.steps div.cur{border-color:var(--blue);color:var(--blue)}
+.steps div.badst{border-color:var(--bad);color:var(--bad)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 14px 22px;font-size:14px}
+.tl li::before{content:"";position:absolute;left:4px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--blue)}
+.tl li::after{content:"";position:absolute;left:8px;top:18px;bottom:2px;width:1px;background:var(--line)}
+.tl li:last-child::after{display:none}
+.tl small{display:block;color:var(--mute)}
+.ql{list-style:none;margin:0;padding:0}
+.ql li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ql li:last-child{border-bottom:0}
+.empty{padding:22px;text-align:center;color:var(--mute);font-size:14px}
+.prog{display:flex;align-items:center;gap:8px;font-size:13px}
+.prog i{flex:1;min-width:60px;height:6px;border-radius:9px;background:var(--line);overflow:hidden;display:block}
+.prog i b{display:block;height:100%;background:var(--blue)}
+.hbar{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr) max-content;gap:6px 12px;align-items:center;font-size:14px}
+.hbar i{height:14px;border-radius:4px;background:var(--sand);display:block;overflow:hidden}
+.hbar i b{display:block;height:100%;background:var(--blue);border-radius:4px}
+.hbar i b.s{background:var(--sand-d)}
+.fig{position:relative;min-height:260px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.leg span::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.matrix td,.matrix th{text-align:center}
+.matrix td:first-child,.matrix th:first-child{text-align:left}
+.doc{background:#fff;color:#1a1d2b;border-radius:10px;border:1px solid #ddd;padding:22px;font-size:13.5px}
+.doc h4{margin:0 0 4px;font-size:18px}
+.doc table td,.doc table th{border-bottom:1px solid #eee;padding:7px 4px;background:none;color:#1a1d2b}
+.mask{letter-spacing:.06em}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input{max-width:110px;min-height:38px;font-size:15px;text-align:right}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(12,17,48,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:var(--card);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg.w{max-width:760px}
+.dlg h2{font-size:22px;font-weight:800;margin-bottom:6px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--card);border-left:1px solid var(--line);z-index:50;overflow-y:auto;padding:22px;box-shadow:-10px 0 40px rgba(20,20,60,.12)}
+.drawer h2{font-size:20px;font-weight:800}
+.drawer h4{margin:18px 0 6px;font-size:13px;color:var(--mute)}
+.drawer p,.drawer li{font-size:14px;margin:0}
+.drawer ul{padding-left:18px;margin:0;display:grid;gap:4px}
+.drawer code{background:var(--sand-s);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12.5px;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;max-width:min(560px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.tour{position:fixed;left:16px;bottom:16px;z-index:45;width:min(330px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(20,20,60,.18)}
+.tour header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--blue);color:#fff;border-radius:15px 15px 0 0;cursor:pointer;gap:8px}
+.tour.closed header{border-radius:15px}
+.tour ol{list-style:none;margin:0;padding:8px;max-height:46vh;overflow:auto}
+.tour li button{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer}
+.tour li button:hover{background:var(--sand-s)}
+.tour li b{font-size:13.5px;display:block}
+.tour li small{color:var(--mute);font-size:12.5px}
+.tour .ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--sand-d);display:grid;place-items:center;font-size:12px;color:#fff}
+.tour .ck.y{background:var(--ok);border-color:var(--ok)}
+.mapg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.mapg .card ul{list-style:none;padding:0;margin:0}
+.mapg li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.mapg li:last-child{border-bottom:0}
+@media(max-width:1000px){.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+.body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.rail{display:flex;gap:4px;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+.rail h5,.rail .foot{display:none}
+.rail button{flex:none;width:auto;white-space:nowrap}
+.cols,.cols3{grid-template-columns:minmax(0,1fr)}
+.auth{grid-template-columns:minmax(0,1fr)}
+.hero{min-height:300px;padding:24px 20px}
+.hero h2{margin-top:24px;font-size:32px}
+.hero .apps{margin-top:24px}
+}
+@media(max-width:600px){
+.top{padding:8px 12px;gap:8px}
+.switch{order:5;width:100%}
+.switch button{flex:1}
+.acard{padding:22px}
+table{font-size:13px}
+th,td{padding:8px 8px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 10px;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px;font-weight:600;text-align:left}
+.dl{grid-template-columns:minmax(0,1fr)}
+.dl dd{margin-bottom:6px}
+.qr{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the BELNOVA console prototype…</p></div>
+<div id="ovl"></div>
+<script>
+(()=>{
+/* ------------------------------------------------------------------ constants */
+const TODAY=new Date('2026-12-02T12:00:00');
+const ROLES={
+ super:{n:'Super Admin',apps:['admin','finance','analytics'],user:'Priya S.'},
+ business:{n:'Business Admin',apps:['admin','analytics'],user:'Kiran R.'},
+ compliance:{n:'Compliance Officer',apps:['admin'],user:'Anil M.'},
+ quality:{n:'Quality / Audit Officer',apps:['admin','analytics'],user:'Farah N.'},
+ finance:{n:'Finance Officer',apps:['finance','analytics'],user:'Meera J.'},
+ analyst:{n:'Analytics Viewer',apps:['analytics'],user:'Dev T.'}};
+const APPS={admin:'Admin & Compliance',finance:'Finance & Settlement',analytics:'Analytics'};
+const PW='Demo@2026', OTP='123456';
+const ACCTS=Object.keys(ROLES).map(r=>({email:r+'@belnova.demo',role:r}));
+ACCTS.push({email:'expired@belnova.demo',role:'compliance',expired:true});
+const PERM={
+ 'org.decide':'super business','comp.decide':'super compliance','hosp':'super business','policy':'super compliance',
+ 'iam':'super','config.edit':'super business','config.approve':'super','tpl':'super business','quality':'super quality',
+ 'fin':'super finance','fin.approve':'super finance'};
+const PERM_LABEL={'org.decide':'Approve / reject organizations','comp.decide':'Decide vehicle & crew compliance','hosp':'Manage hospital organizations','policy':'Edit compliance policy','iam':'Manage users, roles & permissions','config.edit':'Propose configuration changes','config.approve':'Approve configuration changes','tpl':'Edit notification templates','quality':'Update complaints & quality cases','fin':'Operate payments, invoices, ledger','fin.approve':'Approve tariffs & payout batches'};
+
+/* ------------------------------------------------------------------ helpers */
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const fd=iso=>iso?new Date(iso+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const days=iso=>iso?Math.round((new Date(iso+'T12:00:00')-TODAY)/864e5):null;
+const stamp=()=>{const d=new Date();return '02 Dec '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const rid=p=>p+Math.random().toString(36).slice(2,6).toUpperCase();
+function tone(s){s=String(s);
+ if(/^(Superseded|Draft|Archived|Not started)$/.test(s))return'mute';
+ if(/^(Approved|Eligible|Active|Published|Paid|Captured|Matched|Verified|Ready|Issued|Resolved|Enabled|Done|Refunded|Billed to institution)$/.test(s))return'ok';
+ if(/Reject|Ineligible|Fail|Expired|Block|Suspend|Lock|Exception|Deactivated|not configured|Hold/i.test(s))return'bad';
+ return'warn'}
+const badge=s=>`<span class="badge t-${tone(s)}">${esc(s)}</span>`;
+const can=p=>S.user&&PERM[p].split(' ').includes(S.user.role);
+function btn(label,act,id,perm,cls){const no=perm&&!can(perm);
+ return `<button class="btn ${cls||''}" data-act="${act}" data-id="${esc(id==null?'':id)}" ${no?'disabled title="Your role can view this but not change it"':''}>${label}</button>`}
+const kpi=(label,val,go,sel,sub)=>`<button class="kpi${go?'':' static'}" ${go?`data-go="${go}" data-sel="${esc(sel||'')}"`:''}><b>${val}</b><span>${esc(label)}</span>${sub?`<small>${sub}</small>`:''}</button>`;
+const card=(t,b,extra)=>`<section class="card"><h3>${t}${extra||''}</h3>${b}</section>`;
+const empty=t=>`<div class="empty">${esc(t)}</div>`;
+function table(cols,rows,opt={}){if(!rows.length)return `<div class="tbl">${empty(opt.empty||'Nothing here yet.')}</div>`;
+ return `<div class="tbl"><table class="${opt.stack?'stack':''} ${opt.cls||''}"><thead><tr>${cols.map(c=>`<th class="${c.r?'r':''}">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr ${r.go?`class="click" data-go="${r.go}" data-sel="${esc(r.sel||'')}"`:''}>${r.c.map((v,i)=>`<td class="${cols[i].r?'r num':''}" data-l="${esc(cols[i].h)}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+const tabs=(key,list)=>{const cur=S.tab[key]||list[0][0];return `<div class="tabs">${list.map(([k,l])=>`<button class="${cur===k?'on':''}" data-act="tab" data-id="${key}|${k}">${esc(l)}</button>`).join('')}</div>`};
+const curTab=(key,def)=>S.tab[key]||def;
+const steps=(list,idx,bad)=>`<div class="steps">${list.map((s,i)=>`<div class="${bad&&i===idx?'badst':i<idx?'done':i===idx?'cur':''}">${esc(s)}</div>`).join('')}</div>`;
+const note=(t,c)=>`<p class="note ${c||''}">${t}</p>`;
+const dl=pairs=>`<dl class="dl">${pairs.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+
+/* ------------------------------------------------------------------ seed data (illustrative) */
+function seed(){
+ const d={};
+ d.orgs=[
+  {id:'o1',name:'ABC Ambulance Services',city:'Hyderabad',status:'Submitted',submitted:'2026-12-01',source:'Fleet Portal self-signup',fleet:{BLS:8,PT:5,ALS:2},contact:'Owner · +91 98xxxxxx21',gst:'36XXXXX1234X1ZX',
+   docs:[{n:'Certificate of incorporation',ok:false},{n:'GST registration',ok:false},{n:'Bank account proof',ok:false},{n:'Owner ID proof (masked)',ok:false}],
+   hist:[['01 Dec 18:20','Submitted for review','Provider via Fleet Portal','']]},
+  {id:'o2',name:'LifeLine Medical Transport',city:'Hyderabad',status:'Approved',submitted:'2026-10-12',source:'Admin-created',fleet:{BLS:6,PT:4,ALS:3},contact:'Owner · +91 99xxxxxx08',gst:'36XXXXX8812X1ZQ',
+   docs:[{n:'Certificate of incorporation',ok:true},{n:'GST registration',ok:true},{n:'Bank account proof',ok:true},{n:'Owner ID proof (masked)',ok:true}],
+   hist:[['12 Oct 11:02','Submitted for review','Admin-created',''],['14 Oct 15:40','Approved','Kiran R.','All documents verified']]},
+  {id:'o3',name:'Swift Care EMS',city:'Secunderabad',status:'Corrections requested',submitted:'2026-11-27',source:'Fleet Portal self-signup',fleet:{BLS:3,PT:2,ALS:0},contact:'Owner · +91 97xxxxxx55',gst:'36XXXXX4471X1ZB',
+   docs:[{n:'Certificate of incorporation',ok:true},{n:'GST registration',ok:true},{n:'Bank account proof',ok:false},{n:'Owner ID proof (masked)',ok:true}],
+   hist:[['27 Nov 09:15','Submitted for review','Provider via Fleet Portal',''],['28 Nov 12:30','Corrections requested','Kiran R.','Bank proof unreadable; upload a clear cancelled cheque']]},
+  {id:'o4',name:'MediRide Patient Transport',city:'Hyderabad',status:'Suspended',submitted:'2026-08-03',source:'Admin-created',fleet:{BLS:0,PT:7,ALS:0},contact:'Owner · +91 90xxxxxx73',gst:'36XXXXX0098X1ZK',
+   docs:[{n:'Certificate of incorporation',ok:true},{n:'GST registration',ok:true},{n:'Bank account proof',ok:true},{n:'Owner ID proof (masked)',ok:true}],
+   hist:[['05 Aug 10:00','Approved','Priya S.',''],['20 Nov 17:45','Suspended','Priya S.','Repeated permit lapses under investigation']]},
+  {id:'o5',name:'Green Cross Ambulance',city:'Hyderabad',status:'Under review',submitted:'2026-11-30',source:'Fleet Portal self-signup',fleet:{BLS:4,PT:0,ALS:1},contact:'Owner · +91 96xxxxxx40',gst:'36XXXXX7720X1ZM',
+   docs:[{n:'Certificate of incorporation',ok:true},{n:'GST registration',ok:false},{n:'Bank account proof',ok:false},{n:'Owner ID proof (masked)',ok:false}],
+   hist:[['30 Nov 14:05','Submitted for review','Provider via Fleet Portal',''],['01 Dec 10:12','Review started','Anil M.','']]}];
+ const D=(t,no,exp,s,extra)=>Object.assign({t,no,exp,s},extra||{});
+ d.veh=[
+  {id:'v1',reg:'TS 09 AB 1234',org:'o1',cat:'BLS',make:'Force Traveller 3350',cap:'1 patient + 2 crew',driver:'Ravi K.',blocked:null,
+   docs:[D('RC','RC ••••4471',null,'Pending'),D('Insurance','POL ••••8820','2027-11-14','Pending'),D('Permit','PMT ••••1102','2027-06-30','Pending'),D('Fitness','FC ••••5531','2027-03-09','Pending'),D('Equipment checklist (BLS)','5 items',null,'Pending')]},
+  {id:'v2',reg:'TS 09 CD 5678',org:'o1',cat:'PT',make:'Maruti Eeco Ambulance',cap:'1 patient + 1 crew',driver:'—',blocked:null,
+   docs:[D('RC','RC ••••9034',null,'Pending'),D('Insurance','POL ••••1176','2027-08-02','Pending'),D('Permit','PMT ••••7781','2027-05-12','Pending'),D('Fitness','FC ••••2240','2027-01-20','Pending'),D('Equipment checklist (PT)','3 items',null,'Pending')]},
+  {id:'v3',reg:'TS 08 EF 2211',org:'o2',cat:'ALS',make:'Tata Winger ALS',cap:'1 patient + 3 crew',driver:'Imran P.',blocked:null,
+   docs:[D('RC','RC ••••6612',null,'Approved'),D('Insurance','POL ••••3390','2026-12-22','Approved',{ren:{no:'POL ••••4410',exp:'2027-12-21',s:'Pending'}}),D('Permit','PMT ••••4471','2027-09-30','Approved'),D('Fitness','FC ••••8810','2027-04-18','Approved'),D('Equipment checklist (ALS)','8 items',null,'Approved')]},
+  {id:'v4',reg:'TS 07 GH 9090',org:'o2',cat:'BLS',make:'Force Traveller 3350',cap:'1 patient + 2 crew',driver:'Suresh B.',blocked:null,
+   docs:[D('RC','RC ••••1209',null,'Approved'),D('Insurance','POL ••••7765','2027-07-01','Approved'),D('Permit','PMT ••••3321','2027-02-14','Approved'),D('Fitness','FC ••••0098','2026-11-28','Approved'),D('Equipment checklist (BLS)','5 items',null,'Approved')]},
+  {id:'v5',reg:'TS 10 JK 3344',org:'o3',cat:'BLS',make:'Mahindra Supro Ambulance',cap:'1 patient + 2 crew',driver:'—',blocked:null,
+   docs:[D('RC','RC ••••5560',null,'Approved'),D('Insurance','POL ••••2201','2027-03-10','Rejected',{why:'Policy holder name does not match RC'}),D('Permit','PMT ••••9912','2027-01-05','Approved'),D('Fitness','FC ••••7713','2027-02-28','Approved'),D('Equipment checklist (BLS)','5 items',null,'Pending')]},
+  {id:'v6',reg:'TS 08 LM 7788',org:'o2',cat:'PT',make:'Maruti Eeco Ambulance',cap:'1 patient + 1 crew',driver:'Naveen G.',blocked:null,
+   docs:[D('RC','RC ••••3398',null,'Approved'),D('Insurance','POL ••••5521','2027-12-30','Approved'),D('Permit','PMT ••••6670','2026-12-09','Approved'),D('Fitness','FC ••••1180','2027-06-11','Approved'),D('Equipment checklist (PT)','3 items',null,'Approved')]}];
+ d.crew=[
+  {id:'c1',name:'Ravi K.',org:'o1',role:'Driver',veh:'TS 09 AB 1234',creds:[D('Driving licence (transport)','TS•••••••2291','2029-05-17','Pending'),D('Government ID','XXXX XXXX 4410',null,'Pending',{sens:true}),D('Police verification','PV ••••771','2027-01-31','Pending'),D('Basic life support training','BLS ••••32','2027-08-01','Pending')]},
+  {id:'c2',name:'Attendant S.',org:'o1',role:'EMT / attendant',veh:'TS 09 AB 1234',creds:[D('Government ID','XXXX XXXX 9021',null,'Pending',{sens:true}),D('EMT certification','EMT ••••18','2027-10-15','Pending')]},
+  {id:'c3',name:'Imran P.',org:'o2',role:'Driver',veh:'TS 08 EF 2211',creds:[D('Driving licence (transport)','TS•••••••8812','2028-02-02','Approved'),D('Government ID','XXXX XXXX 1187',null,'Approved',{sens:true}),D('Police verification','PV ••••204','2027-04-30','Approved'),D('Basic life support training','BLS ••••77','2026-12-18','Approved')]},
+  {id:'c4',name:'Suresh B.',org:'o2',role:'Driver',veh:'TS 07 GH 9090',creds:[D('Driving licence (transport)','TS•••••••3304','2026-12-01','Approved'),D('Government ID','XXXX XXXX 6652',null,'Approved',{sens:true}),D('Police verification','PV ••••118','2027-03-01','Approved')]}];
+ d.hosp=[
+  {id:'h1',name:'Apollo Hospital, Jubilee Hills',status:'Active',depts:['Emergency','Discharge desk','Referral & transfers'],admins:[{n:'Transport desk lead',e:'transport.lead@hospital.example',s:'Active'},{n:'Discharge coordinator',e:'discharge@hospital.example',s:'Active'}],contract:'Monthly institutional billing (terms pending sign-off)'},
+  {id:'h2',name:'City Care Hospital, Banjara Hills',status:'Setup pending',depts:['Emergency'],admins:[],contract:'Not set'}];
+ d.users=[
+  {id:'u1',n:'Priya S.',e:'priya.s@belnova.demo',role:'super',s:'Active',mfa:true,last:'Today 16:02'},
+  {id:'u2',n:'Kiran R.',e:'kiran.r@belnova.demo',role:'business',s:'Active',mfa:true,last:'Today 11:40'},
+  {id:'u3',n:'Anil M.',e:'anil.m@belnova.demo',role:'compliance',s:'Active',mfa:true,last:'Today 15:18'},
+  {id:'u4',n:'Farah N.',e:'farah.n@belnova.demo',role:'quality',s:'Active',mfa:true,last:'Yesterday'},
+  {id:'u5',n:'Meera J.',e:'meera.j@belnova.demo',role:'finance',s:'Active',mfa:true,last:'Today 14:55'},
+  {id:'u6',n:'Dev T.',e:'dev.t@belnova.demo',role:'analyst',s:'Invited',mfa:false,last:'—'},
+  {id:'u7',n:'Rohit V.',e:'rohit.v@belnova.demo',role:'compliance',s:'Deactivated',mfa:true,last:'14 Nov'}];
+ d.matrix=JSON.parse(JSON.stringify(PERM));
+ d.reqs=[];
+ d.audit=[
+  {t:'01 Dec 18:20',who:'Provider (ABC)',role:'External',app:'Fleet Portal',a:'Organization submitted',e:'ABC Ambulance Services',why:''},
+  {t:'01 Dec 10:12',who:'Anil M.',role:'Compliance Officer',app:'Admin',a:'Review started',e:'Green Cross Ambulance',why:''},
+  {t:'30 Nov 09:00',who:'System',role:'Scheduler',app:'Admin',a:'Expiry reminder sent',e:'TS 08 EF 2211 · Insurance',why:'30-day rule'},
+  {t:'28 Nov 12:30',who:'Kiran R.',role:'Business Admin',app:'Admin',a:'Corrections requested',e:'Swift Care EMS',why:'Bank proof unreadable'},
+  {t:'20 Nov 17:45',who:'Priya S.',role:'Super Admin',app:'Admin',a:'Organization suspended',e:'MediRide Patient Transport',why:'Repeated permit lapses'}];
+ d.config={
+  zones:[{n:'Hyderabad West (Madhapur, Jubilee Hills, Kondapur)',s:'Published'},{n:'Hyderabad Central (Banjara Hills, Ameerpet)',s:'Published'},{n:'Secunderabad',s:'Draft'}],
+  cats:[{k:'BLS',n:'Basic Life Support',s:'Published'},{k:'ALS',n:'Advanced Life Support',s:'Published'},{k:'PT',n:'Patient Transport',s:'Published'},{k:'NEO',n:'Neonatal transport',s:'Draft'}],
+  settings:[{k:'Offer response timeout',v:'Pending sign-off',ref:'OQ-020'},{k:'Dispatch ranking weights',v:'Pending sign-off',ref:'OQ-020'},{k:'Document expiry reminders',v:'30, 15, 7 days before',ref:''},{k:'Session idle timeout',v:'30 minutes',ref:''},{k:'Pickup OTP',v:'Off (not implemented in backend)',ref:''}],
+  changes:[{id:'CR-031',what:'Publish zone: Secunderabad',by:'Kiran R.',s:'Pending approval',t:'01 Dec 16:10'}]};
+ d.policy={ver:3,pub:'14 Nov 2026',dirty:false,
+  docs:['RC','Insurance','Permit','Fitness','Equipment checklist','Pollution certificate'],
+  req:{BLS:[1,1,1,1,1,0],ALS:[1,1,1,1,1,0],PT:[1,1,1,1,1,0]},
+  crew:{roles:['Driver','EMT / attendant'],creds:['Driving licence (transport)','Government ID','Police verification','Basic life support training','EMT certification'],req:{'Driver':[1,1,1,1,0],'EMT / attendant':[0,1,0,0,1]}},
+  equip:{BLS:['Oxygen cylinder with regulator','Stretcher with straps','First-aid kit','BP monitor & pulse oximeter','Suction unit'],ALS:['Defibrillator','Ventilator','Cardiac monitor','Infusion pump','Oxygen cylinder','Stretcher','Suction unit','Drug kit (sealed)'],PT:['Stretcher with straps','First-aid kit','Wheelchair']},
+  remind:[30,15,7]};
+ d.tpl=[
+  {k:'org.approved',n:'Organization approved',ch:'Email',s:'Ready',body:'Hi {{org_name}}, your organization has been approved on BELNOVA. Your vehicles become dispatch-eligible once their documents are approved.'},
+  {k:'org.corrections',n:'Corrections requested',ch:'Email',s:'Ready',body:'Hi {{org_name}}, we need a few corrections before approval: {{reason}}. Please update them in the Fleet Portal.'},
+  {k:'doc.rejected',n:'Document rejected',ch:'Email + SMS',s:'SMS provider not configured',body:'{{vehicle_reg}}: {{doc_type}} was rejected ({{reason}}). The vehicle is not dispatch-eligible until a valid document is approved.'},
+  {k:'doc.expiring',n:'Document expiring',ch:'Email + SMS',s:'SMS provider not configured',body:'{{vehicle_reg}}: {{doc_type}} expires on {{expiry_date}}. Upload the renewal to stay eligible.'},
+  {k:'user.invite',n:'Staff invite',ch:'Email',s:'Ready',body:'You have been invited to the BELNOVA Console as {{role}}. This link expires in 72 hours: {{invite_link}}'},
+  {k:'auth.reset',n:'Password reset',ch:'Email',s:'Ready',body:'Use this link to reset your BELNOVA Console password. It expires in 30 minutes: {{reset_link}}'}];
+ d.inc=[{id:'INC-207',bk:'BK-1031',type:'Vehicle breakdown',s:'Reassigned',by:'Shift supervisor',t:'29 Nov 21:14'},{id:'INC-209',bk:'BK-1036',type:'Offer timeout, escalated',s:'Resolved',by:'Dispatcher',t:'01 Dec 08:02'}];
+ d.cmp=[{id:'CMP-088',bk:'BK-1029',src:'Patient App',topic:'Late arrival',s:'Open',t:'29 Nov'},{id:'CMP-090',bk:'BK-1035',src:'Hospital Portal',topic:'Invoice query',s:'Investigating',t:'01 Dec'}];
+ d.tariffs=[
+  {id:'v1',s:'Published',eff:'2026-11-01',by:'Meera J.',ref:'Client email 28 Oct',rows:{BLS:{base:1200,km:25,wait:5,night:15},ALS:{base:2500,km:40,wait:8,night:15},PT:{base:800,km:18,wait:4,night:10}}},
+  {id:'v2',s:'Draft',eff:'2026-12-15',by:'Meera J.',ref:'',rows:{BLS:{base:1250,km:26,wait:5,night:15},ALS:{base:2600,km:42,wait:8,night:15},PT:{base:850,km:18,wait:4,night:10}}}];
+ d.tax={gst:5,fee:12,round:'Nearest rupee',prefix:'INV-2026-'};
+ d.pays=[
+  {bk:'BK-1042',ch:'Patient App',cust:'Rahul (masked)',org:'o1',cat:'BLS',route:'Madhapur → Apollo Hospital, Jubilee Hills',km:9,s:'Awaiting capture',method:'UPI',t:'02 Dec 10:55'},
+  {bk:'BK-1039',ch:'Patient App',cust:'Customer (masked)',org:'o2',cat:'PT',route:'Kondapur → Care Hospital, Banjara Hills',km:11,s:'Failed',method:'UPI',t:'01 Dec 19:30',fail:'UPI collect request timed out'},
+  {bk:'BK-1040',ch:'Patient App',cust:'Customer (masked)',org:'o2',cat:'BLS',route:'Ameerpet → KIMS, Secunderabad',km:8,s:'Cancellation requested',method:'Card',t:'02 Dec 08:40',cancel:'Customer cancelled after assignment (vehicle en route)'},
+  {bk:'BK-1037',ch:'Patient App',cust:'Customer (masked)',org:'o2',cat:'ALS',route:'Gachibowli → Apollo Hospital, Jubilee Hills',km:14,s:'Awaiting capture',method:'Card',t:'30 Nov 22:10'},
+  {bk:'BK-1033',ch:'Patient App',cust:'Customer (masked)',org:'o2',cat:'BLS',route:'Kukatpally → Yashoda, Somajiguda',km:12,s:'Awaiting capture',method:'UPI',t:'28 Nov 07:45'},
+  {bk:'BK-1021',ch:'Patient App',cust:'Customer (masked)',org:'o4',cat:'PT',route:'Begumpet → Sunshine, Secunderabad',km:8,s:'Awaiting capture',method:'UPI',t:'27 Nov 13:20'},
+  {bk:'BK-1035',ch:'Hospital Portal',cust:'Apollo Hospital (institutional)',org:'o2',cat:'PT',route:'Apollo Jubilee Hills → Patient home, Manikonda',km:13,s:'Billed to institution',method:'Hospital account',t:'01 Dec 15:00'}];
+ d.inv=[];d.cn=[];d.ledger=[];d.invSeq=137;
+ d.hinv=[{no:'HINV-2026-11',to:'Apollo Hospital, Jubilee Hills',period:'Nov 2026',trips:14,amount:21480,s:'Draft'}];
+ d.cycle={id:'SC-49',period:'26 Nov – 02 Dec 2026',payout:'04 Dec 2026',s:'Open',lines:[],utr:''};
+ d.past=[{id:'SC-48',period:'19 – 25 Nov 2026',amt:184200,s:'Paid'},{id:'SC-47',period:'12 – 18 Nov 2026',amt:171950,s:'Paid'}];
+ d.recon={run:false,file:'',rows:[],ex:[]};
+ d.cvt=d.tariffs[0];
+ ['BK-1037','BK-1033','BK-1021'].forEach(b=>capture(d,d.pays.find(p=>p.bk===b),true));
+ d.notifs=[['Organization submitted: ABC Ambulance Services','a-orgs','o1'],['Insurance renewal uploaded: TS 08 EF 2211','a-veh','v3'],['Config change awaiting approval: CR-031','a-config','']];
+ delete d.cvt;
+ return d}
+
+/* ------------------------------------------------------------------ domain logic */
+const org=id=>S.data.orgs.find(o=>o.id===id);
+const orgName=id=>(S.data.orgs.find(o=>o.id===id)||{}).name||'—';
+function elig(v){const o=org(v.org),why=[];
+ if(v.blocked)why.push('Blocked by admin: '+v.blocked);
+ if(!o||o.status!=='Approved')why.push(`Organization not approved (${o?o.status:'unknown'})`);
+ v.docs.forEach(x=>{if(x.s==='Rejected')why.push(x.t+' rejected');else if(x.s==='Expired')why.push(x.t+' expired');else if(x.s!=='Approved')why.push(x.t+' awaiting review')});
+ let s='Eligible';
+ if(v.blocked)s='Blocked';
+ else if(v.docs.some(x=>x.s==='Rejected'||x.s==='Expired'))s='Ineligible';
+ else if(v.docs.some(x=>x.s!=='Approved'))s='Pending review';
+ else if(!o||o.status!=='Approved')s='Ineligible';
+ return{s,why}}
+function crewStatus(c){if(c.creds.some(x=>x.s==='Rejected'||x.s==='Expired'))return'Action needed';if(c.creds.every(x=>x.s==='Approved'))return'Verified';return'Pending review'}
+function pubTariff(d){d=d||S.data;return d.cvt||d.tariffs.find(t=>t.s==='Published')}
+function fare(d,cat,km){const r=pubTariff(d).rows[cat];return r.base+Math.max(0,km-5)*r.km}
+function capture(d,p,quiet){
+ const f=fare(d,p.cat,p.km),g=Math.round(f*d.tax.gst/100),fee=Math.round(f*d.tax.fee/100);
+ Object.assign(p,{fare:f,gst:g,total:f+g,fee,payable:f-fee,s:'Captured',ref:'pay_'+Math.random().toString(36).slice(2,7).toUpperCase(),tariff:pubTariff(d).id});
+ const no=d.tax.prefix+String(++d.invSeq).padStart(4,'0');p.inv=no;
+ d.inv.unshift({no,bk:p.bk,to:p.cust,date:p.t.slice(0,6),fare:f,gst:g,total:f+g,s:'Issued'});
+ const dt=p.t.slice(0,6);
+ d.ledger.push({dt,bk:p.bk,acct:'Customer receipts (gateway)',dr:f+g,cr:0,org:p.org},{dt,bk:p.bk,acct:'GST payable',dr:0,cr:g,org:p.org},{dt,bk:p.bk,acct:'Platform fee revenue',dr:0,cr:fee,org:p.org},{dt,bk:p.bk,acct:'Partner payable',dr:0,cr:f-fee,org:p.org,open:true});
+ return p}
+function expiring(){const out=[];
+ S.data.veh.forEach(v=>v.docs.forEach(x=>{if(x.exp)out.push({kind:'Vehicle',who:v.reg,org:v.org,doc:x.t,exp:x.exp,days:days(x.exp),s:x.s,ren:x.ren,go:'a-veh',sel:v.id})}));
+ S.data.crew.forEach(c=>c.creds.forEach(x=>{if(x.exp)out.push({kind:'Crew',who:c.name,org:c.org,doc:x.t,exp:x.exp,days:days(x.exp),s:x.s,go:'a-crew',sel:c.id})}));
+ return out.sort((a,b)=>a.days-b.days)}
+function audit(a,e,why,who){S.data.audit.unshift({t:stamp(),who:who||S.user.name,role:who?'Scheduler':ROLES[S.user.role].n,app:APPS[S.app]||'Console',a,e,why:why||''})}
+function tour(k){if(!S.tour[k]){S.tour[k]=true;const st=TOUR.find(t=>t[0]===k);if(st)setTimeout(()=>toast('Guided flow: “'+st[1]+'” done'),900)}}
+
+/* ------------------------------------------------------------------ module registry + build notes */
+const M=[
+ {id:'a-dash',app:'admin',l:'Dashboard',sid:'A-01',r:'super business compliance quality',v:vAdminDash,
+  sp:{p:'Landing page for admin roles: work queues across onboarding, compliance, expiry and configuration.',st:['Counts per queue','Empty queue state','Read-only for Quality role'],ac:['Open a queue item'],api:['GET /admin/summary','GET /admin/queues?type=org|vehicle|crew|expiry'],ru:['Counts respect the signed-in role scope.','“Approved” means eligible, not available.']}},
+ {id:'a-orgs',app:'admin',l:'Partner organizations',sid:'A-02',r:'super business compliance quality',v:vOrgs,cnt:()=>S.data.orgs.filter(o=>/Submitted|Under review/.test(o.status)).length,
+  sp:{p:'Review and decide on provider organizations (supply side).',st:['Submitted','Under review','Corrections requested','Approved','Rejected','Suspended'],ac:['Start review','Verify organization documents','Approve','Request corrections (reason)','Reject (reason)','Suspend / Reactivate (reason)'],api:['GET /orgs?type=provider&status=','GET /orgs/{id}','POST /orgs/{id}/decision {action, reason}','PATCH /orgs/{id}/documents/{docId}'],ru:['Approve stays disabled until every organization document is verified.','Every decision writes an audit entry with actor, role and reason.','Onboarding entry point (self-signup vs admin-created) is an open decision.']}},
+ {id:'a-hosp',app:'admin',l:'Hospital organizations',sid:'A-03',r:'super business',v:vHosp,
+  sp:{p:'Set up hospital organizations, their departments and the hospital admins who use the Hospital Portal.',st:['Setup pending','Active','Suspended'],ac:['Add department','Invite hospital admin','Activate'],api:['GET /orgs?type=hospital','POST /orgs/{id}/departments','POST /orgs/{id}/admins/invite'],ru:['Hospital bookings use the same Command Centre dispatch flow.','Hospital users are scoped to their organization and department.','Assumption: hospital org setup lives in this console (confirm).']}},
+ {id:'a-veh',app:'admin',l:'Vehicle compliance',sid:'A-04',r:'super compliance quality',v:vVeh,cnt:()=>S.data.veh.reduce((n,v)=>n+v.docs.filter(x=>x.s==='Pending'||(x.ren&&x.ren.s==='Pending')).length,0),
+  sp:{p:'Decide on each vehicle document (RC, insurance, permit, fitness, equipment) and see the resulting dispatch eligibility.',st:['Pending review','Eligible','Ineligible','Blocked'],ac:['View document','Approve document','Reject document (reason)','Approve renewal','Block / Unblock vehicle (reason)'],api:['GET /compliance/vehicles?status=','GET /vehicles/{id}/eligibility','POST /vehicles/{id}/documents/{docId}/decision','POST /vehicles/{id}/block'],ru:['Eligible = org approved + every required document approved + not blocked.','Command Centre only reads eligibility; Fleet Portal submits documents.','Online status and driver assignment are checked separately at dispatch.']}},
+ {id:'a-crew',app:'admin',l:'Driver & crew compliance',sid:'A-05',r:'super compliance quality',v:vCrew,cnt:()=>S.data.crew.filter(c=>crewStatus(c)==='Pending review').length,
+  sp:{p:'Verify driver and crew credentials per person and per credential.',st:['Pending review','Verified','Action needed'],ac:['Approve credential','Reject credential (reason)','Reveal sensitive document (reason, audited)'],api:['GET /compliance/crew','POST /crew/{id}/credentials/{credId}/decision','POST /crew/{id}/credentials/{credId}/reveal'],ru:['Government ID is masked by default; reveal requires a reason and is audited.','Whether EMTs get their own app accounts is still open.']}},
+ {id:'a-exp',app:'admin',l:'Expiry & renewals',sid:'A-06',r:'super compliance',v:vExp,
+  sp:{p:'Track expiring documents and re-review renewals.',st:['Expired','Within 7 / 15 / 30 days','Renewal submitted'],ac:['Run expiry check (nightly job, simulated)','Open renewal for review'],api:['GET /compliance/expiring?within=30','Job: compliance.expiry.nightly'],ru:['An expired document makes the vehicle ineligible automatically.','Reminder offsets come from Compliance policy.']}},
+ {id:'a-policy',app:'admin',l:'Compliance policy',sid:'A-07',r:'super compliance business',v:vPolicy,
+  sp:{p:'Which documents and equipment each category requires, and which credentials each crew role needs.',st:['Published version','Unpublished changes'],ac:['Toggle requirement','Publish new version (reason)'],api:['GET /compliance/policy','PUT /compliance/policy (versioned)'],ru:['Policy is versioned; changes apply to new reviews after publishing.','Values need client sign-off.']}},
+ {id:'a-iam',app:'admin',l:'Users & access',sid:'A-08',r:'super business',v:vIAM,
+  sp:{p:'Internal staff accounts, roles, the permission matrix and access requests.',st:['Invited','Active','Deactivated','Locked'],ac:['Invite user','Change role','Reset MFA','Deactivate / Reactivate','Edit permission matrix (reason)','Approve access request'],api:['GET /iam/users','POST /iam/users/invite','PATCH /iam/users/{id}','GET/PUT /iam/roles/{role}/permissions'],ru:['Invite-only; no public sign-up.','Business Admin can view; only Super Admin changes access.','Permission changes apply on the user’s next request.']}},
+ {id:'a-config',app:'admin',l:'Master configuration',sid:'A-09',r:'super business',v:vConfig,cnt:()=>S.data.config.changes.filter(c=>c.s==='Pending approval').length,
+  sp:{p:'Service zones, service categories and platform settings, changed through approval.',st:['Draft','Pending approval','Published','Rejected'],ac:['Propose change','Approve / Reject change (maker-checker)'],api:['GET /config/zones|categories|settings','POST /config/change-requests','POST /config/change-requests/{id}/decision'],ru:['Maker-checker is a suggestion to confirm.','Dispatch weights and offer timeout need sign-off (OQ-020).']}},
+ {id:'a-audit',app:'admin',l:'Quality & audit',sid:'A-10',r:'super quality business',v:vAudit,
+  sp:{p:'Audit log explorer plus incident and complaint review.',st:['Audit entries','Incidents (read-only from Command Centre)','Complaints: Open, Investigating, Resolved'],ac:['Filter / search audit','Open entry detail','Update complaint status (note)'],api:['GET /audit?actor=&entity=&q=','GET /incidents','PATCH /complaints/{id}'],ru:['Audit is append-only.','Incidents are owned by Command Centre; shown read-only here.']}},
+ {id:'a-notif',app:'admin',l:'Notification templates',sid:'A-11',r:'super business',v:vNotif,
+  sp:{p:'Email and SMS templates for approvals, rejections, expiry, invites and resets.',st:['Ready','Provider not configured'],ac:['Edit template','Preview with sample data','Send test'],api:['GET /notifications/templates','PUT /notifications/templates/{key}'],ru:['SMS/OTP and push are not live until providers are configured.']}},
+ {id:'f-dash',app:'finance',l:'Dashboard',sid:'F-01',r:'super finance',v:vFinDash,
+  sp:{p:'Collections, payables, failures and exceptions at a glance.',st:['Counts and totals','Needs action list'],ac:['Open any item'],api:['GET /finance/summary'],ru:['All amounts are illustrative until tariffs, GST and fees are signed off.']}},
+ {id:'f-tariff',app:'finance',l:'Tariffs & pricing',sid:'F-02',r:'super finance',v:vTariff,
+  sp:{p:'Versioned rate cards per category: base fare, per-km, waiting, night surcharge.',st:['Draft','Pending sign-off','Approved','Published','Superseded'],ac:['Edit draft','Submit for sign-off','Record client sign-off (reference)','Publish with effective date','Estimate preview'],api:['GET /tariffs','PUT /tariffs/{v}','POST /tariffs/{v}/submit|signoff|publish'],ru:['Never invent fare values; placeholders shown.','A booking keeps the tariff version used when it was priced.']}},
+ {id:'f-tax',app:'finance',l:'Tax & platform fee',sid:'F-03',r:'super finance',v:vTax,
+  sp:{p:'GST rate, platform fee and invoice numbering.',st:['Placeholder (needs sign-off)','Confirmed'],ac:['Propose change (reason)'],api:['GET/PUT /finance/settings'],ru:['GST, commission and cancellation fees need business approval (OQ-019, OQ-022).','Not tax advice; confirm with a tax professional.']}},
+ {id:'f-pay',app:'finance',l:'Payments',sid:'F-04',r:'super finance',v:vPay,cnt:()=>S.data.pays.filter(p=>/Awaiting|Failed|Cancellation/.test(p.s)).length,
+  sp:{p:'Every booking’s payment: capture, failure handling, cancellation and refunds.',st:['Awaiting capture','Captured','Failed','Cancellation requested','Refunded','Billed to institution'],ac:['Capture (simulated gateway)','Send retry link','Process cancellation','Refund (reason)'],api:['GET /payments?status=','POST /payments/{bk}/capture','POST /payments/{bk}/refund','Webhook: gateway.payment.*'],ru:['One booking record: payment links to BK id, never a copy.','Capture creates the invoice and ledger entries.','Payment gateway is not live until configured.']}},
+ {id:'f-inv',app:'finance',l:'Invoices',sid:'F-05',r:'super finance',v:vInv,
+  sp:{p:'Customer invoices, hospital institutional invoices and credit notes.',st:['Issued','Draft','Paid','Credit note'],ac:['Preview invoice','Resend','Finalize hospital invoice','Record hospital payment'],api:['GET /invoices','GET /invoices/{no}/pdf','POST /hospital-invoices/{no}/issue'],ru:['Invoice numbers are sequential and never reused.']}},
+ {id:'f-ledger',app:'finance',l:'Ledger',sid:'F-06',r:'super finance',v:vLedger,
+  sp:{p:'Double-entry view per booking: receipts, GST, platform fee, partner payable, payouts.',st:['Open payable','Settled'],ac:['Filter by booking / partner','Manual adjustment (reason, approval)'],api:['GET /ledger?bk=&org=','POST /ledger/adjustments'],ru:['Ledger is append-only; corrections are new entries.','Fleet Portal shows the statement; Finance owns the ledger.']}},
+ {id:'f-settle',app:'finance',l:'Settlements',sid:'F-07',r:'super finance',v:vSettle,
+  sp:{p:'Weekly settlement cycle: calculate partner payables, approve the payout batch, confirm payment.',st:['Open','Calculated','Approved','Paid'],ac:['Calculate','Add adjustment','Hold / release line','Approve batch (maker-checker)','Mark paid (bank reference)','Preview partner statement'],api:['POST /settlements/{id}/calculate','POST /settlements/{id}/approve','POST /settlements/{id}/paid','GET /orgs/{id}/statements'],ru:['Suspended partners go on hold automatically.','Payout cycle needs business approval.']}},
+ {id:'f-recon',app:'finance',l:'Reconciliation',sid:'F-08',r:'super finance',v:vRecon,cnt:()=>S.data.recon.ex.filter(x=>x.s!=='Resolved').length,
+  sp:{p:'Match gateway settlement files and bank payouts against the ledger.',st:['Not run','Matched','Exception','Resolved'],ac:['Import gateway file (simulated)','Resolve exception (action + reason)'],api:['POST /recon/imports','GET /recon/exceptions','POST /recon/exceptions/{id}/resolve'],ru:['Every resolution is audited with a reason.']}},
+ {id:'f-reports',app:'finance',l:'Finance reports',sid:'F-09',r:'super finance',v:vReports,
+  sp:{p:'Standard finance exports.',st:['Report list','Generated preview'],ac:['Generate','Copy CSV'],api:['GET /finance/reports/{key}?from=&to='],ru:['Downloads are disabled inside this preview; Copy is used instead.']}},
+ {id:'n-over',app:'analytics',l:'Overview',sid:'N-01',r:'super business quality finance analyst',v:()=>vAn('over'),sp:anSpec('Executive overview: bookings, completion, revenue, partners.')},
+ {id:'n-ops',app:'analytics',l:'Operations',sid:'N-02',r:'super business quality analyst',v:()=>vAn('ops'),sp:anSpec('Response time, offer acceptance, reassignments, cancellations.')},
+ {id:'n-supply',app:'analytics',l:'Supply & fleet',sid:'N-03',r:'super business quality analyst',v:()=>vAn('supply'),sp:anSpec('Eligibility and compliance health (live from this prototype’s state) plus utilization.')},
+ {id:'n-partner',app:'analytics',l:'Partner performance',sid:'N-04',r:'super business quality finance analyst',v:()=>vAn('partner'),sp:anSpec('Per-organization trips, acceptance, ratings and payouts.')},
+ {id:'n-channel',app:'analytics',l:'Channel & hospitals',sid:'N-05',r:'super business analyst',v:()=>vAn('channel'),sp:anSpec('Patient App vs Hospital Portal volume and hospital SLAs.')},
+ {id:'n-fin',app:'analytics',l:'Finance analytics',sid:'N-06',r:'super finance business',v:()=>vAn('fin'),sp:anSpec('Collections, platform fee and partner payable trends.')},
+ {id:'n-quality',app:'analytics',l:'Quality',sid:'N-07',r:'super quality business analyst',v:()=>vAn('quality'),sp:anSpec('Complaints and incidents by type and turnaround.')},
+ {id:'n-reports',app:'analytics',l:'Reports & exports',sid:'N-08',r:'super business quality finance analyst',v:()=>vAn('reports'),sp:anSpec('Saved views and scheduled exports.')},
+ {id:'s-profile',app:'*',l:'Profile & security',sid:'S-01',r:'super business compliance quality finance analyst',v:vProfile,
+  sp:{p:'The signed-in user’s password, MFA devices, backup codes and sessions.',st:['MFA on','Backup codes remaining','Active sessions'],ac:['Change password','Regenerate backup codes','Sign out other sessions'],api:['POST /auth/password','POST /auth/mfa/backup-codes','GET/DELETE /auth/sessions'],ru:['Changing password signs out other sessions.']}},
+ {id:'map',app:'*',l:'Screen map',sid:'S-03',r:'super business compliance quality finance analyst',v:vMap,
+  sp:{p:'Every screen in this prototype, with IDs to reference in build prompts.',st:[],ac:['Open any screen'],api:[],ru:['Screen IDs stay stable across revisions.']}}];
+function anSpec(p){return{p,st:['Loading','Data','No data for filter'],ac:['Change date range / zone','Export (Copy CSV)'],api:['GET /analytics/kpis?range=&zone= (not built yet)'],ru:['Mock data until backend KPI endpoints exist.','Scope follows role.']}}
+const mod=id=>M.find(m=>m.id===id);
+const allowed=m=>m&&m.r.split(' ').includes(S.user.role);
+
+const AUTH={
+ login:{sid:'AU-01',l:'Sign in',sp:{p:'Staff sign-in for all three apps. Invite-only, no public sign-up.',st:['Default','Invalid credentials (generic message)','Locked after 5 failures'],ac:['Sign in','Forgot password','Open invite'],api:['POST /auth/login → {mfa_required, challenge_id}'],ru:['Never reveal whether an email exists.','Rate-limit and lock after 5 failed attempts.']}},
+ mfa:{sid:'AU-02',l:'Two-step verification',sp:{p:'Second factor via authenticator app (TOTP) or backup code.',st:['Code entry','Wrong code','Backup code mode'],ac:['Verify','Use a backup code','Back to sign in'],api:['POST /auth/mfa/verify {challenge_id, code}'],ru:['SMS OTP is not live yet, so TOTP is the suggested factor.']}},
+ forgot:{sid:'AU-03',l:'Forgot password',sp:{p:'Request a password reset link.',st:['Default','Submitted'],ac:['Send reset link'],api:['POST /auth/password/forgot'],ru:['Always show the same confirmation, whether or not the email exists.']}},
+ sent:{sid:'AU-04',l:'Check your email',sp:{p:'Confirmation after a reset request.',st:['Sent','Resend cooldown'],ac:['Open reset link (demo)','Back to sign in'],api:[],ru:['Link expires in 30 minutes.']}},
+ reset:{sid:'AU-05',l:'Set a new password',sp:{p:'Choose a new password from the emailed link.',st:['Valid link','Expired link','Rules unmet'],ac:['Save password'],api:['POST /auth/password/reset {token, password}'],ru:['12+ characters with upper, lower, number and symbol.','Signs out all other sessions.']}},
+ resetok:{sid:'AU-06',l:'Password updated',sp:{p:'Success after reset.',st:[],ac:['Back to sign in'],api:[],ru:[]}},
+ invite:{sid:'AU-07',l:'Accept invite',sp:{p:'First login from an invite email: confirm name and set a password.',st:['Valid invite','Expired invite (ask admin to resend)'],ac:['Continue to MFA setup'],api:['GET /auth/invites/{token}','POST /auth/invites/{token}/accept'],ru:['Invite expires after 72 hours.']}},
+ mfasetup:{sid:'AU-08',l:'Set up two-step verification',sp:{p:'Enrol an authenticator app and save backup codes.',st:['Scan QR','Confirm code','Backup codes shown once'],ac:['Verify','Continue'],api:['POST /auth/mfa/enrol','POST /auth/mfa/confirm'],ru:['MFA is mandatory for every BELNOVA staff account (suggested).']}},
+ force:{sid:'AU-09',l:'Change your password',sp:{p:'Shown when the password expired or was set by an admin.',st:['Rules unmet','Saved'],ac:['Update password'],api:['POST /auth/password/change'],ru:['Password expiry policy to confirm (e.g. 90 days).']}},
+ locked:{sid:'AU-10',l:'Account locked',sp:{p:'After repeated failed attempts.',st:['Locked with timer'],ac:['Reset password','Back to sign in'],api:[],ru:['Unlock after 15 minutes or through a password reset; a Super Admin can also unlock.']}},
+ expired:{sid:'AU-11',l:'Session expired',sp:{p:'After idle timeout; returns the user to the page they were on.',st:['Expired'],ac:['Sign in again'],api:['401 → refresh fails → this screen'],ru:['Idle timeout 30 minutes (configurable).']}},
+ forbidden:{sid:'AU-12',l:'Access denied (403)',sp:{p:'Shown inside the console when the role does not include the module.',st:['403'],ac:['Request access','Go to my dashboard'],api:['POST /iam/access-requests'],ru:['Hide modules a role cannot use; this page covers direct links.']}}};
+
+const TOUR=[
+ ['login','Sign in with two-step verification','Use the Super Admin demo account, code 123456','au'],
+ ['org','Approve ABC Ambulance Services','Admin › Partner organizations: verify 4 documents, approve','a-orgs','o1'],
+ ['veh','Make TS 09 AB 1234 dispatch-eligible','Admin › Vehicle compliance: approve 5 documents','a-veh','v1'],
+ ['crew','Verify driver Ravi K.','Admin › Driver & crew: approve 4 credentials','a-crew','c1'],
+ ['tariff','Publish tariff v2','Finance › Tariffs: submit, record sign-off, publish','f-tariff',''],
+ ['pay','Capture the BK-1042 payment','Finance › Payments › BK-1042','f-pay','BK-1042'],
+ ['settle','Pay out settlement SC-49','Finance › Settlements: calculate, approve, mark paid','f-settle',''],
+ ['recon','Clear reconciliation exceptions','Finance › Reconciliation: import, resolve both','f-recon',''],
+ ['analytics','Check the analytics','Analytics › Overview and Supply','n-over','']];
+
+/* ------------------------------------------------------------------ state */
+let S, CB=null, TOAST=null;
+function fresh(){return{user:null,auth:{view:'login',email:'',fails:0,acct:null,redirect:null,err:'',backup:false,codes:null,invite:{name:'Dev T.',email:'dev.t@belnova.demo',role:'analyst'}},preview:null,app:'admin',route:'a-dash',sel:null,tab:{},q:{},spec:false,tourOpen:true,menu:null,modal:null,tour:{},an:{range:30,zone:'All zones'},sessions:2,codesLeft:8,data:seed()}}
+
+/* ------------------------------------------------------------------ render */
+function render(){
+ const a=document.activeElement,fid=a&&a.id,pos=a&&a.selectionStart;
+ const app=document.getElementById('app');
+ if(!S.user||S.preview)app.innerHTML=(S.preview?`<div class="pbar"><span>Previewing ${esc(AUTH[S.preview].sid)} · ${esc(AUTH[S.preview].l)}</span><button class="btn sm ghost" style="background:#fff;color:#1a1d2b" data-act="endPreview">Back to the console</button></div>`:'')+vAuth(S.preview||S.auth.view);
+ else app.innerHTML=vShell();
+ renderOverlays();
+ if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(pos!=null)el.setSelectionRange(pos,pos)}catch(e){}}}
+ drawCharts();
+ const h=S.user&&!S.preview?S.route:'au-'+(S.preview||S.auth.view);
+ if(location.hash.slice(1)!==h){try{history.replaceState(null,'','#'+h)}catch(e){}}
+}
+function renderOverlays(){
+ let h='';
+ if(S.spec){const sp=specFor();h+=`<aside class="drawer" aria-label="Build notes"><div class="between"><span class="sid">${esc(sp.sid)}</span><button class="btn sm ghost" data-act="spec">Close</button></div><h2 style="margin-top:10px">${esc(sp.l)}</h2>
+  <h4>Route</h4><p><code>#${esc(sp.route)}</code></p>
+  ${sp.roles?`<h4>Roles with access</h4><p>${esc(sp.roles)}</p>`:''}
+  <h4>Purpose</h4><p>${esc(sp.p)}</p>
+  ${sp.st.length?`<h4>States to design</h4><ul>${sp.st.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  ${sp.ac.length?`<h4>Actions</h4><ul>${sp.ac.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  ${sp.api.length?`<h4>Suggested API (to confirm with backend)</h4><ul>${sp.api.map(x=>`<li><code>${esc(x)}</code></li>`).join('')}</ul>`:''}
+  ${sp.ru.length?`<h4>Rules</h4><ul>${sp.ru.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  <h4>For Claude Code</h4><p>“Build screen ${esc(sp.sid)} (${esc(sp.l)}) as shown in the BELNOVA console prototype, with the states, actions and rules above.”</p></aside>`}
+ if(S.modal){const m=S.modal;h+=`<div class="ov" data-act="ovclose"><form class="dlg ${m.wide?'w':''}" data-form="modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><h2>${esc(m.title)}</h2>${m.text?`<p class="mute" style="margin:0">${m.text}</p>`:''}${m.html||''}
+  ${(m.fields||[]).map(f=>`<label class="f" for="mf-${f.id}">${esc(f.label)}${f.req?' *':''}</label>${f.type==='select'?`<select id="mf-${f.id}" name="${f.id}">${f.opts.map(o=>`<option ${o===f.val?'selected':''}>${esc(o)}</option>`).join('')}</select>`:f.type==='textarea'?`<textarea id="mf-${f.id}" name="${f.id}" placeholder="${esc(f.ph||'')}">${esc(f.val||'')}</textarea>`:`<input id="mf-${f.id}" name="${f.id}" type="${f.type||'text'}" value="${esc(f.val||'')}" placeholder="${esc(f.ph||'')}">`}${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`).join('')}
+  <div class="err" id="mf-err"></div><div class="acts">${m.ok===null?'':`<button type="button" class="btn ghost" data-act="mclose">${m.cancel||'Cancel'}</button>`}<button class="btn ${m.tone||''}" type="submit">${esc(m.ok||'Close')}</button></div></form></div>`}
+ if(S.user&&!S.preview){const done=TOUR.filter(t=>S.tour[t[0]]).length;
+  h+=`<div class="tour ${S.tourOpen?'':'closed'}"><header data-act="tourToggle"><b>Guided flow · ${done}/${TOUR.length}</b><span>${S.tourOpen?'Hide':'Show'}</span></header>${S.tourOpen?`<ol>${TOUR.map(t=>`<li><button data-act="tourGo" data-id="${t[0]}"><span class="ck ${S.tour[t[0]]?'y':''}">${S.tour[t[0]]?'✓':''}</span><span><b>${esc(t[1])}</b><small>${esc(t[2])}</small></span></button></li>`).join('')}</ol>`:''}</div>`}
+ if(TOAST)h+=`<div class="toast" role="status">${esc(TOAST)}</div>`;
+ document.getElementById('ovl').innerHTML=h}
+function specFor(){
+ if(!S.user||S.preview){const v=S.preview||S.auth.view,a=AUTH[v];return Object.assign({sid:a.sid,l:a.l,route:'au-'+v,roles:'Public (signed out)'},a.sp)}
+ const m=mod(S.route);if(!allowed(m)){const a=AUTH.forbidden;return Object.assign({sid:a.sid,l:a.l,route:S.route,roles:'Any signed-in user'},a.sp)}
+ const det=S.sel&&!['f-tariff','f-settle','f-recon','a-notif'].includes(m.id);
+ return Object.assign({sid:m.sid+(det?'.2':''),l:m.l+(det?' › detail':''),route:m.id,roles:m.r.split(' ').map(r=>ROLES[r].n).join(', ')},m.sp)}
+function toast(t){TOAST=t;renderOverlays();clearTimeout(toast.h);toast.h=setTimeout(()=>{TOAST=null;renderOverlays()},3600)}
+function ask(o,cb){S.modal=o;CB=cb;renderOverlays();setTimeout(()=>{const f=document.querySelector('.dlg input,.dlg textarea,.dlg select');if(f)f.focus()},30)}
+const reasonField=(label,ph)=>({id:'why',label:label||'Reason',type:'textarea',req:true,ph:ph||'Visible in the audit log'});
+
+/* ------------------------------------------------------------------ auth screens */
+function heroSVG(){
+ let roads='',nodes='',s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<9;i++){const y=260+i*60;roads+=`<path d="M-20 ${y} C 160 ${y-40+r()*80}, 360 ${y+40-r()*80}, 640 ${y-20+r()*40}" stroke="rgba(255,255,255,.10)" stroke-width="${i%3?1.5:6}" fill="none"/>`}
+ for(let i=0;i<7;i++){const x=40+i*90;roads+=`<path d="M${x} 220 C ${x+40} 400, ${x-40} 560, ${x+20} 760" stroke="rgba(255,255,255,.08)" stroke-width="${i%2?1.5:5}" fill="none"/>`}
+ for(let i=0;i<26;i++){nodes+=`<circle cx="${30+r()*560}" cy="${280+r()*420}" r="${3+r()*3}" fill="rgba(232,218,192,${.35+r()*.4})"/>`}
+ const hosp=[[470,330],[150,610],[520,640]].map(([x,y])=>`<g transform="translate(${x} ${y})"><rect x="-20" y="-20" width="40" height="40" rx="10" fill="#E8DAC0"/><rect x="-20" y="12" width="40" height="8" rx="4" fill="#C9AE82"/><path d="M-3 -11h6v8h8v6h-8v8h-6v-8h-8v-6h8z" fill="#2F4CF5"/></g>`).join('');
+ return `<svg class="net" viewBox="0 0 600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${roads}${nodes}
+ <path id="rt" d="M90 420 C 180 400, 230 470, 300 455 S 420 350, 470 345" stroke="#E8DAC0" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round" fill="none"/>
+ <circle cx="90" cy="420" r="10" fill="none" stroke="#E8DAC0" stroke-width="3"/>${hosp}
+ <g><circle r="11" fill="#fff"/><circle r="5" fill="#FF6B57"/><animateMotion dur="7s" repeatCount="indefinite" rotate="0"><mpath href="#rt"/></animateMotion></g></svg>`}
+function pwRules(v){v=v||'';return[['12 or more characters',v.length>=12],['An uppercase letter',/[A-Z]/.test(v)],['A lowercase letter',/[a-z]/.test(v)],['A number',/\d/.test(v)],['A symbol',/[^A-Za-z0-9]/.test(v)]]}
+function pwBlock(id){return `<label class="f" for="${id}">New password *</label><input id="${id}" name="pw" type="password" autocomplete="new-password" data-pw="1"><div class="meter"><i id="pwm" style="width:0"></i></div><ul class="rules" id="pwr">${pwRules('').map(r=>`<li>${r[0]}</li>`).join('')}</ul><label class="f" for="${id}2">Confirm password *</label><input id="${id}2" name="pw2" type="password" autocomplete="new-password">`}
+function qrSVG(){let s=11,c='';const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let y=0;y<25;y++)for(let x=0;x<25;x++){const f=(x<7&&y<7)||(x>17&&y<7)||(x<7&&y>17);if(f)continue;if(r()>.52)c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+ const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;
+ return `<svg viewBox="0 0 25 25" aria-label="QR code (illustrative)"><g fill="#1a1d2b">${c}${fin(0,0)}${fin(18,0)}${fin(0,18)}</g></svg>`}
+function vAuth(v){
+ const A=S.auth,err=A.err?`<div class="err" role="alert">${esc(A.err)}</div>`:'';
+ const sid=`<div class="between" style="margin-bottom:18px"><span class="sid">${AUTH[v].sid}</span><button class="link" data-act="spec">Build notes</button></div>`;
+ let b='';
+ if(v==='login')b=`${sid}<h1>Sign in</h1><p class="sub">BELNOVA staff only. Accounts are created by invite.</p>
+  <form data-form="login" novalidate><label class="f" for="lg-email">Work email</label><input id="lg-email" name="email" type="email" autocomplete="username" value="${esc(A.email)}" placeholder="name@belnova.demo">
+  <div class="between"><label class="f" for="lg-pw">Password</label><button type="button" class="link" style="font-size:13px;margin-top:8px" data-act="authgo" data-id="forgot">Forgot password?</button></div>
+  <input id="lg-pw" name="pw" type="password" autocomplete="current-password">${err}${A.fails?`<div class="hint">${5-A.fails} attempts left before the account locks.</div>`:''}
+  <button class="btn wide" type="submit">Continue</button></form>
+  <div class="demo"><h4>Demo accounts · password ${PW}</h4><div class="chips">${Object.keys(ROLES).map(r=>`<button class="chip" data-act="fill" data-id="${r}@belnova.demo">${ROLES[r].n}</button>`).join('')}</div>
+  <h4 style="margin-top:14px">Try other auth paths</h4><div class="chips"><button class="chip" data-act="authgo" data-id="invite">Accept an invite</button><button class="chip" data-act="fill" data-id="expired@belnova.demo">Password expired</button><button class="chip" data-act="lockdemo">Locked account</button><button class="chip" data-act="authgo" data-id="forgot">Reset password</button><button class="chip" data-act="publicmap">Screen map</button></div></div>`;
+ if(v==='mfa')b=`${sid}<div class="big-ic">${lockIc()}</div><h1>Two-step verification</h1><p class="sub">${A.backup?'Enter one of your saved backup codes.':'Enter the 6-digit code from your authenticator app.'} Signing in as ${esc(A.acct?A.acct.email:'')}.</p>
+  <form data-form="mfa" novalidate><label class="f" for="mfa-code">${A.backup?'Backup code':'Verification code'}</label><input id="mfa-code" name="code" class="${A.backup?'':'code'}" inputmode="${A.backup?'text':'numeric'}" maxlength="${A.backup?12:6}" autocomplete="one-time-code" placeholder="${A.backup?'BKUP-XXXX':'••••••'}">${err}
+  <div class="hint">Demo: ${A.backup?'BKUP-2026':'code '+OTP}</div><button class="btn wide" type="submit">Verify</button></form>
+  <div class="between" style="margin-top:16px"><button class="link" data-act="toggleBackup">${A.backup?'Use authenticator code':'Use a backup code'}</button><button class="link" data-act="authgo" data-id="login">Back to sign in</button></div>`;
+ if(v==='forgot')b=`${sid}<h1>Forgot password</h1><p class="sub">We’ll email a reset link if this address has a BELNOVA account.</p><form data-form="forgot" novalidate><label class="f" for="fg-email">Work email</label><input id="fg-email" name="email" type="email" value="${esc(A.email)}">${err}<button class="btn wide" type="submit">Send reset link</button></form><button class="link" style="margin-top:16px" data-act="authgo" data-id="login">Back to sign in</button>`;
+ if(v==='sent')b=`${sid}<div class="big-ic">${mailIc()}</div><h1>Check your email</h1><p class="sub">If ${esc(A.email||'that address')} has an account, a reset link is on its way. It expires in 30 minutes.</p><div class="note sand">Email delivery needs a configured provider. In this prototype, open the link directly.</div><button class="btn wide" data-act="authgo" data-id="reset">Open reset link (demo)</button><button class="btn wide ghost" style="margin-top:10px" data-act="authgo" data-id="login">Back to sign in</button>`;
+ if(v==='reset')b=`${sid}<h1>Set a new password</h1><p class="sub">For ${esc(A.email||'your account')}. All other sessions will be signed out.</p><form data-form="reset" novalidate>${pwBlock('rs-pw')}${err}<button class="btn wide" type="submit">Save password</button></form>`;
+ if(v==='resetok')b=`${sid}<div class="big-ic">${checkIc()}</div><h1>Password updated</h1><p class="sub">Sign in with your new password. Other sessions were signed out.</p><button class="btn wide" data-act="authgo" data-id="login">Back to sign in</button>`;
+ if(v==='invite'){const i=A.invite;b=`${sid}<h1>Join the BELNOVA Console</h1><p class="sub">You were invited as <b>${esc(ROLES[i.role].n)}</b>. The invite expires in 72 hours.</p><form data-form="invite" novalidate>${dl([['Email',esc(i.email)],['Invited by','Priya S. (Super Admin)']])}<label class="f" for="iv-name">Full name *</label><input id="iv-name" name="name" value="${esc(i.name)}">${pwBlock('iv-pw')}${err}<button class="btn wide" type="submit">Continue to two-step setup</button></form>`}
+ if(v==='mfasetup'){b=A.codes?`${sid}<div class="big-ic">${checkIc()}</div><h1>Save your backup codes</h1><p class="sub">Each code works once if you lose your phone. They won’t be shown again.</p><div class="codes">${A.codes.map(c=>`<span>${c}</span>`).join('')}</div><button class="btn wide ghost" style="margin-top:14px" data-act="copyCodes">Copy codes</button><button class="btn wide" data-act="finishSetup">I’ve saved them, continue</button>`
+  :`${sid}<h1>Set up two-step verification</h1><p class="sub">Required for every staff account.</p><div class="qr">${qrSVG()}<div><b>1. Scan with an authenticator app</b><p class="hint">Or enter this key manually:</p><p style="font-weight:700;letter-spacing:.08em;margin:4px 0 0">JBSW Y3DP EHPK 3PXP</p></div></div><form data-form="mfasetup" novalidate><label class="f" for="ms-code">2. Enter the 6-digit code it shows</label><input id="ms-code" name="code" class="code" inputmode="numeric" maxlength="6" placeholder="••••••">${err}<div class="hint">Demo: code ${OTP}</div><button class="btn wide" type="submit">Verify and continue</button></form>`}
+ if(v==='force')b=`${sid}<h1>Change your password</h1><p class="sub">Your password is older than 90 days. Choose a new one to continue.</p><form data-form="force" novalidate><label class="f" for="fc-cur">Current password *</label><input id="fc-cur" name="cur" type="password">${pwBlock('fc-pw')}${err}<button class="btn wide" type="submit">Update password</button></form>`;
+ if(v==='locked')b=`${sid}<div class="big-ic bad">${lockIc()}</div><h1>Account locked</h1><p class="sub">Too many failed sign-in attempts. Try again in 15 minutes, reset your password, or ask a Super Admin to unlock it.</p><button class="btn wide" data-act="authgo" data-id="forgot">Reset password</button><button class="btn wide ghost" style="margin-top:10px" data-act="unlockdemo">Back to sign in (demo unlock)</button>`;
+ if(v==='expired')b=`${sid}<div class="big-ic">${clockIc()}</div><h1>Your session expired</h1><p class="sub">You were signed out after 30 minutes without activity. Sign in again to return to <b>${esc((mod(A.redirect)||{l:'the console'}).l)}</b>.</p><button class="btn wide" data-act="authgo" data-id="login">Sign in again</button>`;
+ if(v==='forbidden')b=`${sid}${forbiddenBody()}`;
+ return `<div class="auth"><section class="hero"><div class="brand">${logo('#fff')} BELNOVA</div><h2>One console for the people who run the network</h2><p>Approve partners, keep vehicles compliant, price trips and settle payouts. BELNOVA staff only.</p><div class="apps"><span>Admin &amp; Compliance</span><span>Finance &amp; Settlement</span><span>Analytics</span></div>${heroSVG()}</section><section class="side"><div class="acard">${b}</div></section></div>`}
+const ic=p=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const lockIc=()=>ic('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>');
+const mailIc=()=>ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>');
+const checkIc=()=>ic('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>');
+const clockIc=()=>ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
+const logo=c=>`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="8" fill="${c}"/><path d="M10.5 6h5v4.5H20v5h-4.5V20h-5v-4.5H6v-5h4.5z" fill="${c==='#fff'?'#2F4CF5':'#fff'}"/></svg>`;
+function forbiddenBody(){return `<div class="big-ic bad">${lockIc()}</div><h1>You don’t have access to this page</h1><p class="sub" style="max-width:52ch">Your role (${esc(S.user?ROLES[S.user.role].n:'')}) doesn’t include this module. Ask a Super Admin if you need it for your work.</p><div class="row" style="margin-top:18px"><button class="btn" data-act="reqAccess">Request access</button><button class="btn ghost" data-act="home">Go to my dashboard</button></div>`}
+
+/* ------------------------------------------------------------------ shell */
+function vShell(){
+ const u=S.user,m=mod(S.route),appMods=M.filter(x=>x.app===S.app);
+ const ok=allowed(m);
+ const menu=S.menu==='user'?`<div class="menu"><div class="mh">${esc(u.name)} · ${esc(ROLES[u.role].n)}</div><button class="mi" data-go="s-profile">Profile &amp; security</button><button class="mi" data-go="map">Screen map</button><hr><div class="mh">Demo: switch role</div>${Object.keys(ROLES).map(r=>`<button class="mi" data-act="switchRole" data-id="${r}">${r===u.role?'● ':''}${ROLES[r].n}</button>`).join('')}<hr><button class="mi" data-act="preview" data-id="forbidden">Preview 403 page</button><button class="mi" data-act="expire">Simulate session expiry</button><button class="mi" data-act="resetAll">Reset prototype data</button><hr><button class="mi" data-act="signout">Sign out</button></div>`
+  :S.menu==='notif'?`<div class="menu"><div class="mh">Notifications</div>${S.data.notifs.length?S.data.notifs.map((n,i)=>`<button class="mi" data-act="notif" data-id="${i}">${esc(n[0])}</button>`).join(''):'<div class="empty">You’re all caught up.</div>'}</div>`:'';
+ const rail=appMods.map(x=>{const a=allowed(x),c=a&&x.cnt?x.cnt():0;return `<button class="${x.id===S.route?'on':''} ${a?'':'lock'}" data-go="${x.id}" ${a?'':'title="Not included in your role"'}><span>${esc(x.l)}</span>${a?(c?`<span class="cnt">${c}</span>`:''):'<span aria-label="locked">'+ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>').replace('width="26" height="26"','width="14" height="14"')+'</span>'}</button>`}).join('');
+ return `<div class="shell"><header class="top"><div class="brand">${logo('#2F4CF5')} BELNOVA</div>
+ <nav class="switch" aria-label="Apps">${Object.keys(APPS).map(k=>`<button class="${S.app===k?'on':''}" data-act="app" data-id="${k}" ${ROLES[u.role].apps.includes(k)?'':'disabled title="Not available for your role"'}>${APPS[k]}</button>`).join('')}</nav><span class="sp"></span>
+ <button class="ib" data-go="map">Screen map</button>
+ <span style="position:relative"><button class="ib" data-act="menu" data-id="notif" aria-label="Notifications">${ic('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>').replace('width="26" height="26"','width="18" height="18"')}${S.data.notifs.length?`<span class="dot">${S.data.notifs.length}</span>`:''}</button>${S.menu==='notif'?menu:''}</span>
+ <span style="position:relative"><button class="ib" data-act="menu" data-id="user"><span class="av">${esc(u.name.split(' ').map(w=>w[0]).join(''))}</span><span>${esc(ROLES[u.role].n)}</span></button>${S.menu==='user'?menu:''}</span></header>
+ <div class="body"><nav class="rail" aria-label="Modules"><h5>${APPS[S.app]}</h5>${rail}<p class="foot">Locked items are outside your role. Opening one shows the 403 page (AU-12).</p></nav>
+ <main class="main" id="main">${ok?m.v():`<div class="card" style="max-width:640px">${`<span class="sid">AU-12</span><div style="margin-top:12px">${forbiddenBody()}</div>`}</div>`}</main></div></div>`}
+function page(o,body){const m=mod(S.route);const det=o.detail;
+ return `<div class="ph"><div class="crumb"><span>${m.app==='*'?'Console':APPS[m.app]}</span><span>/</span>${det?`<button class="link" data-go="${m.id}">${esc(m.l)}</button><span>/</span><span>${esc(det)}</span>`:`<span>${esc(m.l)}</span>`}</div>
+ <div class="phrow"><div><div class="row" style="gap:8px;margin-bottom:6px"><span class="sid">${m.sid}${det?'.2':''}</span></div><h1>${esc(o.title||det||m.l)}</h1>${o.sub?`<p class="sub">${o.sub}</p>`:''}</div><div class="pha">${o.actions||''}<button class="btn ghost" data-act="spec">Build notes</button></div></div></div>${body}`}
+
+/* ------------------------------------------------------------------ ADMIN views */
+function vAdminDash(){const d=S.data;
+ const orgQ=d.orgs.filter(o=>/Submitted|Under review/.test(o.status));
+ const docQ=[];d.veh.forEach(v=>v.docs.forEach(x=>{if(x.s==='Pending')docQ.push([v,x.t]);if(x.ren&&x.ren.s==='Pending')docQ.push([v,x.t+' renewal'])}));
+ const crewQ=d.crew.filter(c=>crewStatus(c)==='Pending review');
+ const ex=expiring().filter(e=>e.days<=30&&e.s!=='Expired');
+ const inel=d.veh.filter(v=>/Ineligible|Blocked/.test(elig(v).s));
+ const cr=d.config.changes.filter(c=>c.s==='Pending approval');
+ const q=(arr)=>arr.length?`<ul class="ql">${arr.join('')}</ul>`:empty('Queue is clear.');
+ return page({sub:`Good afternoon, ${esc(S.user.name.split(' ')[0])}. Here’s what is waiting for a decision.`},
+ `<div class="kpis">${kpi('Organizations to review',orgQ.length,'a-orgs')}${kpi('Vehicle documents pending',docQ.length,'a-veh')}${kpi('Crew awaiting verification',crewQ.length,'a-crew')}${kpi('Expiring within 30 days',ex.length,'a-exp')}${kpi('Ineligible or blocked vehicles',inel.length,'a-veh')}${kpi('Config changes to approve',cr.length,'a-config')}</div>
+ ${note('<b>Approved means eligible, not available.</b> Command Centre still checks online status, driver assignment and live conditions before it offers a booking.')}
+ <div class="cols">${card('Organization reviews',q(orgQ.map(o=>`<li><div><button class="link" data-go="a-orgs" data-sel="${o.id}">${esc(o.name)}</button><div class="mute" style="font-size:13px">Submitted ${fd(o.submitted)}</div></div>${badge(o.status)}</li>`)))}
+ ${card('Compliance queue',q(docQ.slice(0,6).map(([v,t])=>`<li><div><button class="link" data-go="a-veh" data-sel="${v.id}">${esc(v.reg)}</button><div class="mute" style="font-size:13px">${esc(t)} · ${esc(orgName(v.org))}</div></div>${badge('Pending')}</li>`).concat(crewQ.map(c=>`<li><div><button class="link" data-go="a-crew" data-sel="${c.id}">${esc(c.name)}</button><div class="mute" style="font-size:13px">${esc(c.role)} · ${esc(orgName(c.org))}</div></div>${badge('Pending review')}</li>`))))}
+ ${card('Expiring soon',q(ex.slice(0,5).map(e=>`<li><div><button class="link" data-go="${e.go}" data-sel="${e.sel}">${esc(e.who)}</button><div class="mute" style="font-size:13px">${esc(e.doc)} · ${fd(e.exp)}</div></div><span class="badge t-${e.days<=7?'bad':'warn'}">${e.days<0?'Expired':e.days+' days'}</span></li>`)))}
+ ${card('Recent activity',`<ul class="tl">${d.audit.slice(0,5).map(a=>`<li>${esc(a.a)}: ${esc(a.e)}<small>${esc(a.t)} · ${esc(a.who)}</small></li>`).join('')}</ul>`)}</div>`)}
+
+function vOrgs(){const d=S.data;
+ if(S.sel){const o=org(S.sel);if(o)return orgDetail(o)}
+ const f=curTab('orgs','all'),q=(S.q.orgs||'').toLowerCase();
+ const list=d.orgs.filter(o=>(f==='all'||(f==='review'&&/Submitted|Under review/.test(o.status))||o.status===f)&&o.name.toLowerCase().includes(q));
+ return page({sub:'Provider organizations that supply ambulances to the network.'},
+ `${tabs('orgs',[['all','All'],['review','To review'],['Corrections requested','Corrections'],['Approved','Approved'],['Suspended','Suspended'],['Rejected','Rejected']])}
+ <div class="tools"><input id="q-orgs" data-q="orgs" placeholder="Search organizations" value="${esc(S.q.orgs||'')}" aria-label="Search organizations"></div>
+ ${table([{h:'Organization'},{h:'City'},{h:'Fleet'},{h:'Source'},{h:'Submitted'},{h:'Status'}],list.map(o=>({go:'a-orgs',sel:o.id,c:[`<b>${esc(o.name)}</b>`,esc(o.city),`${o.fleet.BLS} BLS · ${o.fleet.ALS} ALS · ${o.fleet.PT} PT`,esc(o.source),`<span class="num">${fd(o.submitted)}</span>`,badge(o.status)]})),{stack:true,empty:'No organizations match.'})}
+ ${note('Open decision: does a provider sign itself up in the Fleet Portal, or does an admin create it? This screen works for both; the “Source” column shows which.','sand')}`)}
+function orgDetail(o){
+ const flow=['Submitted','Under review','Approved'];
+ let idx=flow.indexOf(o.status),bad=false;if(o.status==='Corrections requested'){idx=1;bad=true}if(o.status==='Rejected'){idx=2;bad=true}if(o.status==='Suspended'){idx=2;bad=true}
+ const allOk=o.docs.every(x=>x.ok);
+ let acts='';
+ if(o.status==='Submitted')acts=btn('Start review','orgStart',o.id,'org.decide');
+ if(o.status==='Under review')acts=btn('Request corrections','orgCorr',o.id,'org.decide','ghost')+btn('Reject','orgReject',o.id,'org.decide','bad')+`<button class="btn" data-act="orgApprove" data-id="${o.id}" ${!can('org.decide')||!allOk?'disabled':''} title="${allOk?'':'Verify every organization document first'}">Approve</button>`;
+ if(o.status==='Corrections requested')acts=`<button class="btn ghost" data-act="orgResubmit" data-id="${o.id}">Simulate provider resubmission</button>`;
+ if(o.status==='Approved')acts=btn('Suspend','orgSuspend',o.id,'org.decide','bad');
+ if(o.status==='Suspended')acts=btn('Reactivate','orgReactivate',o.id,'org.decide');
+ const vs=S.data.veh.filter(v=>v.org===o.id);
+ return page({detail:o.name,sub:`${esc(o.city)} · ${esc(o.source)}`,actions:badge(o.status)+acts},
+ `${steps(['Submitted','Under review',o.status==='Rejected'?'Rejected':o.status==='Suspended'?'Suspended':'Approved'],idx,bad)}
+ ${o.status==='Under review'&&!allOk?note('Verify each organization document below. <b>Approve</b> unlocks once all four are verified.'):''}
+ ${o.status==='Approved'?note('Approved. Its vehicles become dispatch-eligible only when their own documents are approved in Vehicle compliance.','sand'):''}
+ <div class="cols"><div>${card('Profile',dl([['Legal name',esc(o.name)],['City',esc(o.city)],['GSTIN',`<span class="mask">${esc(o.gst)}</span>`],['Primary contact',esc(o.contact)],['Declared fleet',`${o.fleet.BLS} BLS, ${o.fleet.ALS} ALS, ${o.fleet.PT} Patient Transport`],['Onboarding source',esc(o.source)]]))}
+ ${card('Organization documents',`<ul class="ql">${o.docs.map((x,i)=>`<li><div><b>${esc(x.n)}</b><div><button class="link" style="font-size:13px" data-act="viewOrgDoc" data-id="${o.id}|${i}">View document</button></div></div>${o.status==='Under review'&&can('org.decide')?`<label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-act="orgDocToggle" data-id="${o.id}|${i}" ${x.ok?'checked':''}> Verified</label>`:badge(x.ok?'Verified':'Not verified')}</li>`).join('')}</ul>`)}</div>
+ <div>${card('Vehicles submitted',vs.length?table([{h:'Vehicle'},{h:'Category'},{h:'Eligibility'}],vs.map(v=>({go:'a-veh',sel:v.id,c:[esc(v.reg),esc(v.cat),badge(elig(v).s)]}))):empty('No vehicles submitted yet.'))}
+ ${card('Status history',`<ul class="tl">${o.hist.slice().reverse().map(h=>`<li><b>${esc(h[1])}</b> by ${esc(h[2])}${h[3]?`<small>Reason: ${esc(h[3])}</small>`:''}<small>${esc(h[0])}</small></li>`).join('')}</ul>`)}</div></div>`)}
+
+function vHosp(){const d=S.data;
+ if(S.sel){const h=d.hosp.find(x=>x.id===S.sel);if(h)return page({detail:h.name,actions:badge(h.status)+(h.status!=='Active'?btn('Activate','hospActivate',h.id,'hosp'):btn('Suspend','hospSuspend',h.id,'hosp','bad'))},
+  `${note('Hospital bookings land in the same Command Centre queue, tagged with the hospital channel. Hospitals don’t allocate vehicles.')}
+  <div class="cols">${card('Departments',`<div class="chips">${h.depts.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div><div style="margin-top:14px">${btn('Add department','hospDept',h.id,'hosp','ghost sm')}</div>`)}
+  ${card('Contract & billing',dl([['Billing',esc(h.contract)],['Channel tag','hospital_portal'],['Data scope','Own organization and departments only']]))}
+  <div class="wide">${card('Hospital Portal admins',table([{h:'Name'},{h:'Email'},{h:'Status'}],h.admins.map(a=>({c:[esc(a.n),esc(a.e),badge(a.s)]})),{empty:'No hospital admins yet. Invite one so the hospital can sign in.'}),btn('Invite hospital admin','hospInvite',h.id,'hosp','sm'))}</div></div>`)}
+ return page({sub:'Hospitals that book transfers through the Hospital Portal.',actions:btn('Add hospital','hospAdd','', 'hosp')},
+ table([{h:'Hospital'},{h:'Departments'},{h:'Portal admins'},{h:'Status'}],d.hosp.map(h=>({go:'a-hosp',sel:h.id,c:[`<b>${esc(h.name)}</b>`,h.depts.length,h.admins.length,badge(h.status)]})),{stack:true}))}
+
+function docProg(v){const n=v.docs.filter(x=>x.s==='Approved').length;return `<span class="prog"><i><b style="width:${n/v.docs.length*100}%"></b></i><span class="num">${n}/${v.docs.length}</span></span>`}
+function vVeh(){const d=S.data;
+ if(S.sel){const v=d.veh.find(x=>x.id===S.sel);if(v)return vehDetail(v)}
+ const f=curTab('veh','Pending review'),q=(S.q.veh||'').toLowerCase();
+ const list=d.veh.filter(v=>(f==='all'||elig(v).s===f)&&(v.reg+orgName(v.org)).toLowerCase().includes(q));
+ return page({sub:'Each vehicle’s documents and the dispatch eligibility they produce.'},
+ `${tabs('veh',[['Pending review','Pending review'],['Eligible','Eligible'],['Ineligible','Ineligible'],['Blocked','Blocked'],['all','All']])}
+ <div class="tools"><input id="q-veh" data-q="veh" placeholder="Search registration or organization" value="${esc(S.q.veh||'')}" aria-label="Search vehicles"></div>
+ ${table([{h:'Registration'},{h:'Organization'},{h:'Category'},{h:'Documents approved'},{h:'Eligibility'}],list.map(v=>({go:'a-veh',sel:v.id,c:[`<b>${esc(v.reg)}</b>`,esc(orgName(v.org)),esc(v.cat),docProg(v),badge(elig(v).s)]})),{stack:true,empty:'No vehicles in this state.'})}`)}
+function vehDetail(v){const e=elig(v),cd=can('comp.decide');
+ const rows=v.docs.map((x,i)=>{const dl_=days(x.exp);
+  let a=`<button class="btn sm ghost" data-act="viewDoc" data-id="${v.id}|${i}">View</button>`;
+  if(x.s==='Pending'&&cd)a+=`<button class="btn sm" data-act="docApprove" data-id="${v.id}|${i}">Approve</button><button class="btn sm bad" data-act="docReject" data-id="${v.id}|${i}">Reject</button>`;
+  if(x.ren&&x.ren.s==='Pending'&&cd)a+=`<button class="btn sm" data-act="renApprove" data-id="${v.id}|${i}">Approve renewal</button>`;
+  return{c:[`<b>${esc(x.t)}</b>${x.why?`<div class="mute" style="font-size:12.5px">Reason: ${esc(x.why)}</div>`:''}${x.ren?`<div style="font-size:12.5px;color:var(--warn)">Renewal submitted: ${esc(x.ren.no)}, valid to ${fd(x.ren.exp)} (${esc(x.ren.s)})</div>`:''}`,`<span class="mask">${esc(x.no)}</span>`,x.exp?`<span class="num">${fd(x.exp)}</span>${dl_!=null&&dl_<=30?`<div style="font-size:12px;color:var(--${dl_<0?'bad':'warn'})">${dl_<0?'expired':dl_+' days left'}</div>`:''}`:'—',badge(x.s),`<div class="row" style="gap:6px;justify-content:flex-end">${a}</div>`]}});
+ return page({detail:v.reg,sub:`${esc(orgName(v.org))} · ${esc(v.cat)} · ${esc(v.make)}`,actions:badge(e.s)+(v.blocked?btn('Unblock','vehUnblock',v.id,'comp.decide'):btn('Block vehicle','vehBlock',v.id,'comp.decide','bad'))},
+ `<div class="cols"><div>${card('Dispatch eligibility',`<p style="margin:0 0 10px">${badge(e.s)}</p>${e.why.length?`<ul class="tl">${e.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'<p class="mute" style="margin:0">All checks pass. Command Centre can treat this vehicle as a candidate when it is online and has an assigned driver.</p>'}`)}</div>
+ <div>${card('Vehicle',dl([['Registration',esc(v.reg)],['Category',esc(v.cat)],['Make / model',esc(v.make)],['Capacity',esc(v.cap)],['Assigned driver (from Fleet Portal)',esc(v.driver)]]))}</div></div>
+ ${card('Documents',table([{h:'Document'},{h:'Number'},{h:'Valid to'},{h:'Status'},{h:'Actions',r:1}],rows,{stack:true}))}
+ ${note('Fleet Portal uploads documents and shows these states to the provider. Command Centre only sees the resulting eligibility.','sand')}`)}
+
+function vCrew(){const d=S.data;
+ if(S.sel){const c=d.crew.find(x=>x.id===S.sel);if(c)return crewDetail(c)}
+ const f=curTab('crew','Pending review');
+ const list=d.crew.filter(c=>f==='all'||crewStatus(c)===f);
+ return page({sub:'Driver and crew credentials, decided per person and per credential.'},
+ `${tabs('crew',[['Pending review','Pending review'],['Verified','Verified'],['Action needed','Action needed'],['all','All']])}
+ ${table([{h:'Name'},{h:'Role'},{h:'Organization'},{h:'Vehicle (staffing)'},{h:'Status'}],list.map(c=>({go:'a-crew',sel:c.id,c:[`<b>${esc(c.name)}</b>`,esc(c.role),esc(orgName(c.org)),esc(c.veh),badge(crewStatus(c))]})),{stack:true,empty:'Nobody in this state.'})}`)}
+function crewDetail(c){const cd=can('comp.decide');
+ return page({detail:c.name,sub:`${esc(c.role)} · ${esc(orgName(c.org))} · staffed on ${esc(c.veh)}`,actions:badge(crewStatus(c))},
+ `${card('Credentials',table([{h:'Credential'},{h:'Number'},{h:'Valid to'},{h:'Status'},{h:'Actions',r:1}],c.creds.map((x,i)=>({c:[`<b>${esc(x.t)}</b>${x.sens?'<div class="mute" style="font-size:12.5px">Sensitive: masked by default</div>':''}${x.why?`<div class="mute" style="font-size:12.5px">Reason: ${esc(x.why)}</div>`:''}`,`<span class="mask">${esc(x.no)}</span>`,x.exp?`<span class="num">${fd(x.exp)}</span>`:'—',badge(x.s),`<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm ghost" data-act="${x.sens?'reveal':'viewCred'}" data-id="${c.id}|${i}">${x.sens?'Reveal':'View'}</button>${x.s==='Pending'&&cd?`<button class="btn sm" data-act="credApprove" data-id="${c.id}|${i}">Approve</button><button class="btn sm bad" data-act="credReject" data-id="${c.id}|${i}">Reject</button>`:''}</div>`]})),{stack:true}))}
+ ${note('Driver-to-vehicle staffing is created in the Fleet Portal. This screen only verifies credentials.','sand')}`)}
+
+function vExp(){const ex=expiring();
+ const g=[['Expired',e=>e.days<0||e.s==='Expired'],['Within 7 days',e=>e.days>=0&&e.days<=7&&e.s!=='Expired'],['Within 15 days',e=>e.days>7&&e.days<=15],['Within 30 days',e=>e.days>15&&e.days<=30]];
+ const ren=[];S.data.veh.forEach(v=>v.docs.forEach(x=>{if(x.ren&&x.ren.s==='Pending')ren.push([v,x])}));
+ return page({sub:'Today is 02 Dec 2026 in this prototype. Reminders go out 30, 15 and 7 days before expiry.',actions:btn('Run nightly expiry check','runExpiry','','comp.decide')},
+ `<div class="kpis">${g.map(([l,fn])=>kpi(l,ex.filter(fn).length)).join('')}${kpi('Renewals to review',ren.length)}</div>
+ ${ren.length?card('Renewals awaiting review',`<ul class="ql">${ren.map(([v,x])=>`<li><div><b>${esc(v.reg)}</b> · ${esc(x.t)}<div class="mute" style="font-size:13px">Current to ${fd(x.exp)}, renewal to ${fd(x.ren.exp)}</div></div><button class="btn sm" data-go="a-veh" data-sel="${v.id}">Review</button></li>`).join('')}</ul>`):''}
+ ${card('Expiring and expired documents',table([{h:'Item'},{h:'Organization'},{h:'Document'},{h:'Valid to'},{h:'Days left',r:1},{h:'Status'}],ex.filter(e=>e.days<=30||e.s==='Expired').map(e=>({go:e.go,sel:e.sel,c:[`<b>${esc(e.who)}</b> <span class="mute">${e.kind}</span>`,esc(orgName(e.org)),esc(e.doc),`<span class="num">${fd(e.exp)}</span>`,`<span style="color:var(--${e.days<0?'bad':e.days<=7?'bad':'warn'})">${e.days}</span>`,badge(e.s)]})),{stack:true}))}
+ ${note('Running the nightly check marks anything past its date as <b>Expired</b>. The vehicle becomes ineligible straight away and the provider is notified.')}`)}
+
+function vPolicy(){const p=S.data.policy,ed=can('policy');
+ const cell=(k,i,v,kind)=>`<td><input type="checkbox" aria-label="required" data-act="polToggle" data-id="${kind}|${k}|${i}" ${v?'checked':''} ${ed?'':'disabled'}></td>`;
+ return page({sub:`Version ${p.ver}, published ${p.pub}.${p.dirty?' You have unpublished changes.':''}`,actions:p.dirty?btn('Publish version '+(p.ver+1),'polPublish','','policy'):''},
+ `${note('Requirement values shown are the team’s working assumption and need client sign-off before go-live.','sand')}
+ ${card('Vehicle documents required, by category',`<div class="tbl"><table class="matrix"><thead><tr><th>Document</th>${Object.keys(p.req).map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${p.docs.map((dn,i)=>`<tr><td>${esc(dn)}</td>${Object.keys(p.req).map(k=>cell(k,i,p.req[k][i],'v')).join('')}</tr>`).join('')}</tbody></table></div>`)}
+ <div class="cols">${card('Crew credentials required, by role',`<div class="tbl"><table class="matrix"><thead><tr><th>Credential</th>${p.crew.roles.map(r=>`<th>${esc(r)}</th>`).join('')}</tr></thead><tbody>${p.crew.creds.map((cn,i)=>`<tr><td>${esc(cn)}</td>${p.crew.roles.map(r=>cell(r,i,p.crew.req[r][i],'c')).join('')}</tr>`).join('')}</tbody></table></div>`)}
+ ${card('Equipment checklists',Object.keys(p.equip).map(k=>`<p style="margin:0 0 4px"><b>${k}</b></p><p class="mute" style="margin:0 0 12px;font-size:14px">${p.equip[k].map(esc).join(', ')}</p>`).join('')+`<p style="margin:0"><b>Reminders</b> <span class="mute">${p.remind.join(', ')} days before expiry</span></p>`)}</div>`)}
+
+function vIAM(){const d=S.data,t=curTab('iam','users'),su=can('iam');
+ let body='';
+ if(t==='users')body=table([{h:'Name'},{h:'Email'},{h:'Role'},{h:'Two-step'},{h:'Status'},{h:'Last active'},{h:'Actions',r:1}],d.users.map(u=>({c:[`<b>${esc(u.n)}</b>`,esc(u.e),esc(ROLES[u.role].n),u.mfa?badge('Enabled'):badge('Not set up'),badge(u.s),esc(u.last),
+  `<div class="row" style="gap:6px;justify-content:flex-end">${su?(u.s==='Invited'?`<button class="btn sm ghost" data-act="resend" data-id="${u.id}">Resend invite</button>`:u.s==='Active'?`<button class="btn sm ghost" data-act="chRole" data-id="${u.id}">Change role</button><button class="btn sm ghost" data-act="resetMfa" data-id="${u.id}">Reset 2-step</button><button class="btn sm bad" data-act="deact" data-id="${u.id}">Deactivate</button>`:`<button class="btn sm ghost" data-act="react" data-id="${u.id}">Reactivate</button>`):'<span class="mute" style="font-size:13px">View only</span>'}</div>`]})),{stack:true});
+ if(t==='roles'){const rs=Object.keys(ROLES);
+  body=`${note(su?'Tick or untick to change what a role can do. Saving needs a reason and applies on each user’s next request.':'View only. Only a Super Admin can change permissions.','sand')}<div class="tbl"><table class="matrix"><thead><tr><th>Permission</th>${rs.map(r=>`<th>${esc(ROLES[r].n)}</th>`).join('')}</tr></thead><tbody>${Object.keys(PERM).map(p=>`<tr><td>${esc(PERM_LABEL[p])}<div class="mute" style="font-size:12px">${p}</div></td>${rs.map(r=>`<td><input type="checkbox" aria-label="${esc(ROLES[r].n+' '+p)}" data-act="permToggle" data-id="${p}|${r}" ${d.matrix[p].split(' ').includes(r)?'checked':''} ${su&&r!=='super'?'':'disabled'}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  ${S.permDirty?`<div class="row" style="margin-top:14px">${btn('Save permission changes','permSave','','iam')}<button class="btn ghost" data-act="permDiscard">Discard</button></div>`:''}
+  <h3 style="margin:22px 0 10px;font-size:17px">App access by role</h3>${table([{h:'Role'},{h:'Apps'}],rs.map(r=>({c:[esc(ROLES[r].n),ROLES[r].apps.map(a=>APPS[a]).join(', ')]})))}`}
+ if(t==='reqs')body=table([{h:'Requested by'},{h:'Module'},{h:'When'},{h:'Status'},{h:'Actions',r:1}],d.reqs.map((q,i)=>({c:[esc(q.who),esc(q.mod),esc(q.t),badge(q.s),q.s==='Pending'&&su?`<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm" data-act="reqDecide" data-id="${i}|Approved">Approve</button><button class="btn sm bad" data-act="reqDecide" data-id="${i}|Rejected">Reject</button></div>`:'']})),{empty:'No access requests. They appear here when someone uses “Request access” on a 403 page.'});
+ return page({sub:'Invite-only staff accounts. Two-step verification is required.',actions:btn('Invite user','invite','','iam')},tabs('iam',[['users','Users'],['roles','Roles & permissions'],['reqs','Access requests'+(d.reqs.filter(r=>r.s==='Pending').length?' ('+d.reqs.filter(r=>r.s==='Pending').length+')':'')]])+body)}
+
+function vConfig(){const c=S.data.config,t=curTab('cfg','zones'),ed=can('config.edit');
+ let body='';
+ if(t==='zones')body=table([{h:'Service zone'},{h:'Status'},{h:'',r:1}],c.zones.map((z,i)=>({c:[`<b>${esc(z.n)}</b>`,badge(z.s),ed?`<button class="btn sm ghost" data-act="cfgEdit" data-id="zone|${i}">Propose change</button>`:'']})))+`<div style="margin-top:12px">${btn('Propose new zone','cfgNew','zone','config.edit','ghost')}</div>`;
+ if(t==='cats')body=table([{h:'Code'},{h:'Service category'},{h:'Status'},{h:'',r:1}],c.cats.map((z,i)=>({c:[`<b>${esc(z.k)}</b>`,esc(z.n),badge(z.s),ed?`<button class="btn sm ghost" data-act="cfgEdit" data-id="cat|${i}">Propose change</button>`:'']})))+note('Categories are chosen by the booker in plain language; the app never asks laypeople to make clinical decisions.','sand');
+ if(t==='settings')body=table([{h:'Setting'},{h:'Value'},{h:'Open question'},{h:'',r:1}],c.settings.map((z,i)=>({c:[`<b>${esc(z.k)}</b>`,/Pending/.test(z.v)?badge(z.v):esc(z.v),esc(z.ref||'—'),ed?`<button class="btn sm ghost" data-act="cfgEdit" data-id="set|${i}">Propose change</button>`:'']})),{stack:true});
+ if(t==='cr')body=table([{h:'Change'},{h:'Proposed by'},{h:'When'},{h:'Status'},{h:'Actions',r:1}],c.changes.map((x,i)=>({c:[`<b>${esc(x.id)}</b> ${esc(x.what)}${x.why?`<div class="mute" style="font-size:12.5px">${esc(x.why)}</div>`:''}`,esc(x.by),esc(x.t),badge(x.s),x.s==='Pending approval'?`<div class="row" style="gap:6px;justify-content:flex-end">${btn('Approve','cfgApprove',i,'config.approve','sm')}${btn('Reject','cfgReject',i,'config.approve','sm bad')}</div>`:'']})),{stack:true});
+ return page({sub:'Changes go through a change request and an approver before they publish.'},tabs('cfg',[['zones','Service zones'],['cats','Service categories'],['settings','Platform settings'],['cr','Change requests ('+c.changes.filter(x=>x.s==='Pending approval').length+')']])+body)}
+
+function vAudit(){const d=S.data,t=curTab('aud','log');let body='';
+ if(t==='log'){const q=(S.q.aud||'').toLowerCase(),ap=S.q.audApp||'All apps';
+  const list=d.audit.filter(a=>(ap==='All apps'||a.app===ap)&&(a.who+a.a+a.e+a.why).toLowerCase().includes(q));
+  body=`<div class="tools"><input id="q-aud" data-q="aud" placeholder="Search actor, action, entity or reason" value="${esc(S.q.aud||'')}" aria-label="Search audit"><select id="q-audapp" data-q="audApp" aria-label="Filter by app">${['All apps','Admin & Compliance','Finance & Settlement','Analytics','Console','Fleet Portal','Admin'].map(o=>`<option ${o===ap?'selected':''}>${o}</option>`).join('')}</select><span class="mute" style="font-size:13px">${list.length} entries · append-only</span></div>
+  ${table([{h:'When'},{h:'Actor'},{h:'Action'},{h:'Entity'},{h:'Reason'}],list.map((a,i)=>({c:[`<span class="num">${esc(a.t)}</span>`,`<b>${esc(a.who)}</b><div class="mute" style="font-size:12.5px">${esc(a.role)}</div>`,esc(a.a),esc(a.e),esc(a.why||'—')]})),{stack:true})}`}
+ if(t==='inc')body=note('Incidents are owned by Command Centre. Shown read-only for quality review.','sand')+table([{h:'Incident'},{h:'Booking'},{h:'Type'},{h:'Handled by'},{h:'When'},{h:'Status'}],d.inc.map(x=>({c:[`<b>${x.id}</b>`,x.bk,esc(x.type),esc(x.by),x.t,badge(x.s)]})),{stack:true});
+ if(t==='cmp')body=table([{h:'Complaint'},{h:'Booking'},{h:'Source'},{h:'Topic'},{h:'Status'},{h:'',r:1}],d.cmp.map((x,i)=>({c:[`<b>${x.id}</b>`,x.bk,esc(x.src),esc(x.topic),badge(x.s),x.s!=='Resolved'?btn(x.s==='Open'?'Start investigating':'Resolve','cmpNext',i,'quality','sm'):'']})),{stack:true});
+ return page({sub:'Who did what, when and why, across every app.'},tabs('aud',[['log','Audit log'],['inc','Incidents'],['cmp','Complaints']])+body)}
+
+function vNotif(){const d=S.data,i=S.sel?Number(S.sel):0,t=d.tpl[i]||d.tpl[0];
+ const sample={org_name:'ABC Ambulance Services',reason:'Bank proof unreadable',vehicle_reg:'TS 09 AB 1234',doc_type:'Insurance',expiry_date:'14 Nov 2027',role:'Analytics Viewer',invite_link:'https://console.belnova.example/invite/…',reset_link:'https://console.belnova.example/reset/…'};
+ const prev=esc(t.body).replace(/\{\{(\w+)\}\}/g,(m,k)=>`<b>${esc(sample[k]||m)}</b>`);
+ return page({sub:'What partners, hospitals and staff receive. SMS sends only once a provider is configured.'},
+ `<div class="cols"><div>${table([{h:'Template'},{h:'Channel'},{h:'Status'}],d.tpl.map((x,j)=>({go:'a-notif',sel:String(j),c:[`<b>${esc(x.n)}</b>${j===i?' <span class="sid">editing</span>':''}<div class="mute" style="font-size:12px">${x.k}</div>`,esc(x.ch),badge(x.s)]})),{stack:true})}</div>
+ <div>${card(esc(t.n),`<form data-form="tpl"><label class="f" for="tpl-body">Message</label><textarea id="tpl-body" name="body" rows="5" ${can('tpl')?'':'disabled'}>${esc(t.body)}</textarea><div class="hint">Variables: ${(t.body.match(/\{\{\w+\}\}/g)||[]).map(esc).join(' ')}</div>
+ <label class="f">Preview with sample data</label><div class="doc" style="font-size:14px">${prev}</div><div class="row" style="margin-top:14px">${can('tpl')?'<button class="btn" type="submit">Save template</button>':''}<button class="btn ghost" type="button" data-act="tplTest" data-id="${i}">Send test</button></div></form>`)}</div></div>`)}
+
+/* ------------------------------------------------------------------ FINANCE views */
+function vFinDash(){const d=S.data,P=d.pays;
+ const cap=P.filter(p=>p.s==='Captured'),aw=P.filter(p=>p.s==='Awaiting capture'),fl=P.filter(p=>p.s==='Failed');
+ const payable=d.ledger.filter(l=>l.acct==='Partner payable'&&l.open).reduce((n,l)=>n+l.cr,0);
+ const fee=d.ledger.filter(l=>l.acct==='Platform fee revenue').reduce((n,l)=>n+l.cr,0);
+ const ex=d.recon.ex.filter(x=>x.s!=='Resolved').length;
+ const act=[];aw.forEach(p=>act.push(['Capture payment',p.bk,'f-pay',p.bk]));fl.forEach(p=>act.push(['Failed payment',p.bk,'f-pay',p.bk]));P.filter(p=>p.s==='Cancellation requested').forEach(p=>act.push(['Cancellation to process',p.bk,'f-pay',p.bk]));
+ if(d.tariffs.some(t=>/Draft|Pending sign-off|Approved/.test(t.s)))act.push(['Tariff version waiting',d.tariffs.find(t=>/Draft|Pending|Approved/.test(t.s)).id,'f-tariff','']);
+ if(d.cycle.s!=='Paid')act.push(['Settlement '+d.cycle.id,d.cycle.s,'f-settle','']);
+ if(!d.recon.run||ex)act.push(['Reconciliation',d.recon.run?ex+' exceptions':'Not run today','f-recon','']);
+ return page({sub:'Amounts are illustrative. Tariff, GST and platform fee values are placeholders until the client signs them off.'},
+ `<div class="kpis">${kpi('Collected (captured)',inr(cap.reduce((n,p)=>n+p.total,0)),'f-pay','',cap.length+' payments')}${kpi('Awaiting capture',aw.length,'f-pay')}${kpi('Failed payments',fl.length,'f-pay')}${kpi('Open partner payable',inr(payable),'f-ledger')}${kpi('Platform fee earned',inr(fee),'f-ledger')}${kpi('Reconciliation exceptions',ex,'f-recon')}</div>
+ <div class="cols">${card('Needs action',act.length?`<ul class="ql">${act.map(a=>`<li><div><b>${esc(a[0])}</b><div class="mute" style="font-size:13px">${esc(a[1])}</div></div><button class="btn sm ghost" data-go="${a[2]}" data-sel="${esc(a[3])}">Open</button></li>`).join('')}</ul>`:empty('Nothing waiting.'))}
+ ${card('Settlement '+d.cycle.id,`${steps(['Open','Calculated','Approved','Paid'],['Open','Calculated','Approved','Paid'].indexOf(d.cycle.s))}${dl([['Period',d.cycle.period],['Payout date',d.cycle.payout],['Status',badge(d.cycle.s)]])}<div style="margin-top:14px"><button class="btn ghost" data-go="f-settle">Open settlement</button></div>`)}</div>`)}
+
+function vTariff(){const d=S.data,pub=d.tariffs.find(t=>t.s==='Published'),wip=d.tariffs.find(t=>/Draft|Pending sign-off|Approved/.test(t.s));
+ const cats=['BLS','ALS','PT'],flds=[['base','Base fare (first 5 km)'],['km','Per km after 5 km'],['wait','Waiting, per minute after 10 min'],['night','Night surcharge %']];
+ const showT=(t,edit)=>`<div class="tbl"><table><thead><tr><th>Component</th>${cats.map(c=>`<th class="r">${c}</th>`).join('')}</tr></thead><tbody>${flds.map(([k,l])=>`<tr><td>${l}</td>${cats.map(c=>`<td class="r num">${edit?`<span class="inline" style="justify-content:flex-end"><input id="tf-${c}-${k}" type="number" min="0" value="${t.rows[c][k]}" data-tf="${c}|${k}" aria-label="${c} ${l}"></span>`:(k==='night'?t.rows[c][k]+'%':inr(t.rows[c][k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const fl=['Draft','Pending sign-off','Approved','Published'];
+ const est=S.q.estCat||'BLS',km=Number(S.q.estKm||9);
+ const calc=t=>t?t.rows[est].base+Math.max(0,km-5)*t.rows[est].km:0;
+ let wipActs='';if(wip){const ed=can('fin');
+  if(wip.s==='Draft')wipActs=btn('Submit for sign-off','tarSubmit',wip.id,'fin');
+  if(wip.s==='Pending sign-off')wipActs=btn('Record client sign-off','tarSign',wip.id,'fin.approve');
+  if(wip.s==='Approved')wipActs=btn('Publish','tarPublish',wip.id,'fin.approve')}
+ return page({sub:'Versioned rate cards. A booking keeps the version it was priced with.',actions:wip?'':btn('Start new draft','tarNew','','fin')},
+ `${note('<b>Placeholder values.</b> Fares, waiting rules and surcharges must come from the client (OQ-019). Do not ship these numbers.','bad')}
+ ${wip?card(`Tariff ${wip.id} · ${badge(wip.s)}`,`${steps(fl,fl.indexOf(wip.s))}${showT(wip,wip.s==='Draft'&&can('fin'))}<div class="between" style="margin-top:14px"><span class="mute" style="font-size:14px">Effective from ${fd(wip.eff)}${wip.ref?' · Sign-off: '+esc(wip.ref):''}</span><div class="row">${wipActs}</div></div>`):''}
+ <div class="cols">${card(`Published: tariff ${pub.id}`,`${showT(pub,false)}<p class="mute" style="font-size:14px;margin:12px 0 0">Effective ${fd(pub.eff)} · Sign-off: ${esc(pub.ref||'—')}</p>`)}
+ ${card('Estimate preview',`<div class="row"><select id="est-cat" data-q="estCat" style="max-width:120px" aria-label="Category">${cats.map(c=>`<option ${c===est?'selected':''}>${c}</option>`).join('')}</select><input id="est-km" data-q="estKm" type="number" min="1" value="${km}" style="max-width:110px" aria-label="Distance km"><span class="mute">km</span></div>
+ <div class="hbar" style="margin-top:16px"><span>Published ${pub.id}</span><i><b style="width:${Math.min(100,calc(pub)/Math.max(calc(pub),calc(wip))*100)}%"></b></i><b class="num">${inr(calc(pub))}</b>${wip?`<span>${esc(wip.s)} ${wip.id}</span><i><b class="s" style="width:${Math.min(100,calc(wip)/Math.max(calc(pub),calc(wip))*100)}%"></b></i><b class="num">${inr(calc(wip))}</b>`:''}</div><p class="hint">Fare before GST. BK-1042 is ${'9'} km BLS.</p>`)}</div>
+ ${card('Version history',table([{h:'Version'},{h:'Effective'},{h:'Sign-off'},{h:'Status'}],d.tariffs.slice().reverse().map(t=>({c:[`<b>${t.id}</b>`,fd(t.eff),esc(t.ref||'—'),badge(t.s)]}))))}`)}
+
+function vTax(){const t=S.data.tax;
+ return page({sub:'Rates used to build invoices and split each payment.',actions:btn('Propose change','taxEdit','','fin')},
+ `${note('These are <b>placeholders for the prototype</b>, not confirmed rates. GST treatment and platform commission need business and tax-professional sign-off (OQ-019, OQ-022).','bad')}
+ <div class="cols">${card('Current values',dl([['GST on fare',badge('Placeholder: '+t.gst+'%')],['Platform fee',badge('Placeholder: '+t.fee+'% of fare')],['Rounding',esc(t.round)],['Invoice prefix',esc(t.prefix)],['Cancellation fee',badge('Pending sign-off')]]))}
+ ${card('How one payment splits (BK-1042 example)',(()=>{const f=fare(null,'BLS',9),g=Math.round(f*t.gst/100),fee=Math.round(f*t.fee/100);return `<div class="hbar"><span>Fare</span><i><b style="width:100%"></b></i><b class="num">${inr(f)}</b><span>GST</span><i><b class="s" style="width:${g/f*100}%"></b></i><b class="num">${inr(g)}</b><span>Platform fee</span><i><b class="s" style="width:${fee/f*100}%"></b></i><b class="num">${inr(fee)}</b><span>Partner payable</span><i><b style="width:${(f-fee)/f*100}%"></b></i><b class="num">${inr(f-fee)}</b></div><p class="hint">Customer pays ${inr(f+g)}. Uses the published tariff.</p>`})())}</div>`)}
+
+function vPay(){const d=S.data;
+ if(S.sel){const p=d.pays.find(x=>x.bk===S.sel);if(p)return payDetail(p)}
+ const f=curTab('pay','all'),q=(S.q.pay||'').toLowerCase();
+ const map={aw:/Awaiting|Cancellation/,cap:/Captured/,fail:/Failed/,ref:/Refund/};
+ const list=d.pays.filter(p=>(f==='all'||map[f].test(p.s))&&(p.bk+p.cust+orgName(p.org)).toLowerCase().includes(q));
+ return page({sub:'One row per booking. Payment links to the booking record; it never copies it.'},
+ `${tabs('pay',[['all','All'],['aw','Needs action'],['cap','Captured'],['fail','Failed'],['ref','Refunds']])}<div class="tools"><input id="q-pay" data-q="pay" placeholder="Search booking, customer or partner" value="${esc(S.q.pay||'')}" aria-label="Search payments"></div>
+ ${table([{h:'Booking'},{h:'Channel'},{h:'Partner'},{h:'Category'},{h:'Amount',r:1},{h:'Method'},{h:'Status'}],list.map(p=>({go:'f-pay',sel:p.bk,c:[`<b>${p.bk}</b><div class="mute" style="font-size:12.5px">${esc(p.t)}</div>`,esc(p.ch),esc(orgName(p.org)),p.cat,p.total?inr(p.total):'<span class="mute">on capture</span>',esc(p.method),badge(p.s)]})),{stack:true})}`)}
+function payDetail(p){const f=p.fare||fare(null,p.cat,p.km),g=p.gst!=null?p.gst:Math.round(f*S.data.tax.gst/100),fee=p.fee!=null?p.fee:Math.round(f*S.data.tax.fee/100);
+ let acts='';
+ if(p.s==='Awaiting capture')acts=btn('Capture payment','payCapture',p.bk,'fin');
+ if(p.s==='Failed')acts=btn('Send retry link','payRetry',p.bk,'fin');
+ if(p.s==='Cancellation requested')acts=btn('Process cancellation','payCancel',p.bk,'fin');
+ if(p.s==='Captured')acts=btn('Refund','payRefund',p.bk,'fin','bad');
+ const tl=[['10:05','Booking created ('+p.ch+')'],['10:06','Assignment accepted by partner'],[p.t.slice(7),p.s==='Cancellation requested'?'Cancelled by customer':'Trip completed, closed by Command Centre']];
+ if(p.s==='Captured'||p.s==='Refunded')tl.push(['','Payment captured · '+(p.ref||'')+' · invoice '+(p.inv||'')]);
+ if(p.s==='Failed')tl.push(['','Payment failed: '+p.fail]);
+ if(p.s==='Refunded')tl.push(['','Refund issued · credit note created']);
+ return page({detail:p.bk,sub:`${esc(p.route)} · ${p.km} km · ${p.cat} · ${esc(orgName(p.org))}`,actions:badge(p.s)+acts},
+ `${p.s==='Failed'?note('Gateway said: '+esc(p.fail)+'. A retry link goes to the customer in the Patient App.','bad'):''}${p.s==='Cancellation requested'?note(esc(p.cancel)+'. The cancellation fee rule is pending sign-off; the prototype uses a placeholder.','sand'):''}${p.ch==='Hospital Portal'?note('Institutional booking: billed on the hospital’s monthly invoice, not charged per trip.','sand'):''}
+ <div class="cols">${card('Amount',`<div class="hbar"><span>Fare (tariff ${esc(p.tariff||pubTariff().id)})</span><i><b style="width:100%"></b></i><b class="num">${inr(f)}</b><span>GST (placeholder)</span><i><b class="s" style="width:${g/f*100}%"></b></i><b class="num">${inr(g)}</b><span><b>Customer pays</b></span><i></i><b class="num">${inr(f+g)}</b></div>
+ <h3 style="font-size:15px;margin:18px 0 10px">Split after capture</h3><div class="hbar"><span>Platform fee</span><i><b class="s" style="width:${fee/f*100}%"></b></i><b class="num">${inr(fee)}</b><span>Partner payable</span><i><b style="width:${(f-fee)/f*100}%"></b></i><b class="num">${inr(f-fee)}</b></div>`)}
+ ${card('Timeline',`<ul class="tl">${tl.map(t=>`<li>${esc(t[1])}${t[0]?`<small>${esc(t[0])}</small>`:''}</li>`).join('')}</ul>`+dl([['Customer',esc(p.cust)],['Method',esc(p.method)],['Gateway ref',esc(p.ref||'—')],['Invoice',p.inv?`<button class="link" data-act="invView" data-id="${p.inv}">${p.inv}</button>`:'—']]))}</div>`)}
+
+function invDoc(i){const t=S.data.tax;return `<div class="doc"><div class="between"><div><h4>Tax invoice</h4><div>${esc(i.no)} · ${esc(i.date)} 2026</div></div><div style="text-align:right"><b>BELNOVA</b><div>GSTIN 36XXXXXXXXXX1ZX</div></div></div><hr style="border:0;border-top:1px solid #eee;margin:14px 0"><div><b>Billed to:</b> ${esc(i.to)}<br><b>Booking:</b> ${esc(i.bk)}</div><table style="width:100%;margin-top:12px"><tr><td>Ambulance service fare</td><td style="text-align:right">${inr(i.fare)}</td></tr><tr><td>GST @ ${t.gst}% (placeholder)</td><td style="text-align:right">${inr(i.gst)}</td></tr><tr><th style="text-align:left">Total</th><th style="text-align:right">${inr(i.total)}</th></tr></table><p style="color:#777;margin:12px 0 0;font-size:12px">Illustrative layout. Final invoice format and tax lines need sign-off.</p></div>`}
+function vInv(){const d=S.data,t=curTab('inv','cust');let body='';
+ if(t==='cust')body=table([{h:'Invoice'},{h:'Booking'},{h:'Billed to'},{h:'Date'},{h:'Total',r:1},{h:'Status'},{h:'',r:1}],d.inv.map(i=>({c:[`<b>${i.no}</b>`,i.bk,esc(i.to),i.date,inr(i.total),badge(i.s),`<div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm ghost" data-act="invView" data-id="${i.no}">Preview</button><button class="btn sm ghost" data-act="invResend" data-id="${i.no}">Resend</button></div>`]})),{stack:true,empty:'Invoices appear when a payment is captured.'});
+ if(t==='hosp')body=table([{h:'Invoice'},{h:'Hospital'},{h:'Period'},{h:'Trips',r:1},{h:'Amount',r:1},{h:'Status'},{h:'',r:1}],d.hinv.map((h,i)=>({c:[`<b>${h.no}</b>`,esc(h.to),h.period,h.trips,inr(h.amount),badge(h.s),h.s==='Draft'?btn('Finalize & issue','hinvIssue',i,'fin','sm'):h.s==='Issued'?btn('Record payment','hinvPaid',i,'fin','sm'):'']})),{stack:true})+note('Hospital contract terms (rates, credit period, SLA credits) are pending sign-off.','sand');
+ if(t==='cn')body=table([{h:'Credit note'},{h:'Against invoice'},{h:'Booking'},{h:'Amount',r:1},{h:'Reason'}],d.cn.map(c=>({c:[`<b>${c.no}</b>`,c.inv,c.bk,inr(c.amt),esc(c.why)]})),{empty:'Credit notes are created by refunds and cancellations.'});
+ return page({sub:'Customer, institutional and credit-note documents.'},tabs('inv',[['cust','Customer invoices'],['hosp','Hospital invoices'],['cn','Credit notes']])+body)}
+
+function vLedger(){const d=S.data,q=(S.q.led||'').toLowerCase(),o=S.q.ledOrg||'All partners';
+ const list=d.ledger.filter(l=>(o==='All partners'||orgName(l.org)===o)&&(l.bk+l.acct).toLowerCase().includes(q));
+ const acc={};d.ledger.forEach(l=>{acc[l.acct]=(acc[l.acct]||0)+l.cr-l.dr});
+ return page({sub:'Append-only. Corrections are new entries with a reason.',actions:btn('Manual adjustment','ledAdj','','fin.approve','ghost')},
+ `<div class="kpis">${Object.keys(acc).map(k=>kpi(k,inr(Math.abs(acc[k])))).join('')}</div>
+ <div class="tools"><input id="q-led" data-q="led" placeholder="Filter by booking or account" value="${esc(S.q.led||'')}" aria-label="Filter ledger"><select id="q-ledorg" data-q="ledOrg" aria-label="Partner">${['All partners'].concat(d.orgs.map(x=>x.name)).map(x=>`<option ${x===o?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+ ${table([{h:'Date'},{h:'Booking'},{h:'Account'},{h:'Partner'},{h:'Debit',r:1},{h:'Credit',r:1},{h:'State'}],list.slice().reverse().map(l=>({c:[l.dt,`<b>${esc(l.bk)}</b>`,esc(l.acct),esc(orgName(l.org)),l.dr?inr(l.dr):'',l.cr?inr(l.cr):'',l.acct==='Partner payable'?badge(l.open?'Open':'Settled'):'']})),{stack:true})}`)}
+
+function vSettle(){const d=S.data,c=d.cycle,fl=['Open','Calculated','Approved','Paid'],i=fl.indexOf(c.s);
+ let acts='';if(c.s==='Open')acts=btn('Calculate payables','setCalc','','fin');if(c.s==='Calculated')acts=btn('Approve payout batch','setApprove','','fin.approve');if(c.s==='Approved')acts=btn('Mark as paid','setPaid','','fin');
+ const tot=c.lines.filter(l=>!l.hold).reduce((n,l)=>n+l.net,0);
+ const st=S.q.stmt;
+ return page({sub:`Cycle ${c.id} · ${c.period} · payout on ${c.payout}`,actions:badge(c.s)+acts},
+ `${steps(fl,i)}${c.s==='Open'?note('Calculate pulls every open partner payable in this period from the ledger. Suspended partners go on hold automatically.'):''}
+ ${c.lines.length?card(`Payout lines · ${inr(tot)} to pay`,table([{h:'Partner'},{h:'Trips',r:1},{h:'Gross payable',r:1},{h:'Adjustments',r:1},{h:'Net',r:1},{h:'State'},{h:'',r:1}],c.lines.map((l,j)=>({c:[`<b>${esc(orgName(l.org))}</b>`,l.trips,inr(l.gross),l.adj?inr(l.adj):'—',inr(l.net),badge(l.hold?'Hold: '+l.hold:c.s==='Paid'?'Paid':'Ready'),`<div class="row" style="gap:6px;justify-content:flex-end">${c.s==='Calculated'&&can('fin')?`<button class="btn sm ghost" data-act="setAdj" data-id="${j}">Adjust</button><button class="btn sm ghost" data-act="setHold" data-id="${j}">${l.hold?'Release':'Hold'}</button>`:''}<button class="btn sm ghost" data-act="stmt" data-id="${l.org}">Statement</button></div>`]})),{stack:true})+(c.utr?`<p class="mute" style="margin:12px 0 0">Bank reference: <b>${esc(c.utr)}</b></p>`:'')):''}
+ ${st?card('Partner statement preview: what '+esc(orgName(st))+' sees in the Fleet Portal',(()=>{const ls=d.ledger.filter(l=>l.org===st&&l.acct==='Partner payable');const ln=c.lines.find(l=>l.org===st);return `<div class="doc"><h4>${esc(orgName(st))} · Settlement statement ${c.id}</h4><div>${c.period}</div><table style="width:100%;margin-top:10px"><tr><th style="text-align:left">Booking</th><th style="text-align:right">Payable</th></tr>${ls.map(l=>`<tr><td>${esc(l.bk)}</td><td style="text-align:right">${inr(l.cr)}</td></tr>`).join('')}${ln&&ln.adj?`<tr><td>Adjustment</td><td style="text-align:right">${inr(ln.adj)}</td></tr>`:''}<tr><th style="text-align:left">Status</th><th style="text-align:right">${ln?(ln.hold?'On hold':c.s==='Paid'?'Paid '+c.payout:'Processing'):'Not in this cycle'}</th></tr></table></div><p class="hint">Fleet Portal shows this read-only. Finance owns the ledger.</p>`})()):''}
+ ${card('Past cycles',table([{h:'Cycle'},{h:'Period'},{h:'Paid out',r:1},{h:'Status'}],d.past.map(p=>({c:[`<b>${p.id}</b>`,p.period,inr(p.amt),badge(p.s)]}))))}`)}
+
+function vRecon(){const r=S.data.recon;
+ const open=r.ex.filter(x=>x.s!=='Resolved').length;
+ return page({sub:'Match the gateway’s settlement file and bank payouts against the ledger.',actions:btn(r.run?'Import another file':'Import gateway file','recImport','','fin')},
+ r.run?`<div class="kpis">${kpi('Rows in file',r.rows.length+r.ex.length)}${kpi('Matched',r.rows.length)}${kpi('Open exceptions',open)}${kpi('Resolved',r.ex.length-open)}</div>
+ ${card('Exceptions',table([{h:'Gateway ref'},{h:'Booking'},{h:'Issue'},{h:'Status'},{h:'',r:1}],r.ex.map((x,i)=>({c:[`<b>${x.ref}</b>`,x.bk||'—',esc(x.issue)+(x.res?`<div class="mute" style="font-size:12.5px">${esc(x.res)}</div>`:''),badge(x.s),x.s!=='Resolved'?btn('Resolve','recResolve',i,'fin','sm'):'']})),{stack:true}))}
+ ${card('Matched rows · '+esc(r.file),table([{h:'Gateway ref'},{h:'Booking'},{h:'Gateway amount',r:1},{h:'Ledger amount',r:1},{h:'Status'}],r.rows.map(x=>({c:[x.ref,x.bk,inr(x.amt),inr(x.amt),badge('Matched')]}))))}`
+ :card('No file imported today',`<p class="mute" style="margin:0 0 14px">Import the payment gateway’s daily settlement file to match it against captured payments. In this prototype the import is simulated.</p>${btn('Import gateway file','recImport','','fin')}`))}
+
+function vReports(){
+ const R=[['gst','GST summary (placeholder rates)'],['rev','Revenue by category'],['pay','Partner payables'],['fail','Payment failures']];
+ return page({sub:'Generate a report, then copy it as CSV.'},table([{h:'Report'},{h:'Period'},{h:'',r:1}],R.map(([k,l])=>({c:[`<b>${l}</b>`,'Nov 2026 – Dec 2026',`<button class="btn sm" data-act="report" data-id="${k}">Generate</button>`]}))))}
+
+/* ------------------------------------------------------------------ ANALYTICS */
+function rng(seed){let s=seed;return()=>(s=s*16807%2147483647)/2147483647}
+const CHARTS={};
+function chart(id,cfg){CHARTS[id]=cfg;return `${cfg.series.length>1?`<div class="leg">${cfg.series.map(s=>`<span style="--c:${s.c}">${esc(s.n)}</span>`).join('')}</div>`:''}<div class="fig" style="min-height:${cfg.h||240}px"><svg data-chart="${id}" role="img" aria-label="${esc(cfg.label)}"></svg></div>`}
+let RO=null;
+function drawCharts(){if(RO)RO.disconnect();const svgs=document.querySelectorAll('svg[data-chart]');if(!svgs.length)return;
+ RO=new ResizeObserver(es=>es.forEach(e=>drawOne(e.target)));svgs.forEach(s=>RO.observe(s))}
+function drawOne(s){const cfg=CHARTS[s.dataset.chart];if(!cfg)return;const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+ const m={l:44,r:16,t:14,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,n=cfg.labels.length;
+ const max=Math.max(...cfg.series.flatMap(x=>x.v))*1.1||1,step=Math.pow(10,Math.floor(Math.log10(max/4))),tk=Math.ceil(max/4/step)*step;
+ const X=i=>m.l+(n<2?iw/2:i*iw/(n-1)),Y=v=>m.t+ih-v/(tk*4)*ih;
+ let g='';for(let i=0;i<=4;i++){const y=Y(tk*i);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${m.l-8}" y="${y+4}" text-anchor="end">${cfg.fmt?cfg.fmt(tk*i):Math.round(tk*i)}</text>`}
+ const every=Math.ceil(n/(W<520?4:8));cfg.labels.forEach((l,i)=>{if(i%every===0||i===n-1)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${esc(l)}</text>`});
+ cfg.series.forEach((sr,k)=>{const pts=sr.v.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+  if(k===0)g+=`<path d="M${X(0)},${Y(0)} L${pts.join(' L')} L${X(n-1)},${Y(0)} Z" fill="color-mix(in srgb, ${sr.c} 14%, transparent)"/>`;
+  g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${sr.c}" stroke-width="${k===0?2.5:2}" stroke-linejoin="round"/>`;
+  const lv=sr.v[n-1];g+=`<circle cx="${X(n-1)}" cy="${Y(lv)}" r="4" fill="${sr.c}"/>`});
+ s.innerHTML=g}
+function bars(rows,fmt){const mx=Math.max(...rows.map(r=>r[1]))||1;return `<div class="hbar">${rows.map(([l,v,s])=>`<span>${esc(l)}</span><i><b class="${s?'s':''}" style="width:${v/mx*100}%"></b></i><b class="num">${fmt?fmt(v):v}</b>`).join('')}</div>`}
+function vAn(kind){tour('analytics');const a=S.an,r=rng(a.range*7+(a.zone.length)),N=a.range<=7?7:a.range<=30?30:13;
+ const labels=Array.from({length:N},(_,i)=>{if(N===13)return 'W'+(i+1);const dt=new Date(TODAY);dt.setDate(dt.getDate()-(N-1-i));return dt.getDate()+' '+dt.toLocaleString('en-GB',{month:'short'})});
+ const scale=a.zone==='All zones'?1:.45;
+ const series=(base,amp)=>labels.map((_,i)=>Math.max(1,Math.round((base+i*amp*.2+r()*amp)*scale*(N===13?6:1))));
+ const bk=series(34,14),hosp=series(9,5);
+ const filters=`<div class="tools"><select id="an-range" data-an="range" aria-label="Date range">${[[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].map(([v,l])=>`<option value="${v}" ${a.range===v?'selected':''}>${l}</option>`).join('')}</select><select id="an-zone" data-an="zone" aria-label="Zone">${['All zones'].concat(S.data.config.zones.filter(z=>z.s==='Published').map(z=>z.n)).map(z=>`<option ${z===a.zone?'selected':''}>${esc(z)}</option>`).join('')}</select><button class="btn ghost sm" data-act="anCopy" data-id="${kind}">Copy CSV</button></div>`;
+ const mock=note('<b>Mock data.</b> Backend KPI endpoints are not built yet. Supply & fleet figures come from this prototype’s live compliance state.','sand');
+ const tot=bk.reduce((x,y)=>x+y,0),comp=Math.round(91+r()*5),resp=(6+r()*3).toFixed(1),gmv=tot*1480;
+ let body='',title='',sub='';
+ if(kind==='over'){title=`${tot.toLocaleString('en-IN')} bookings, ${comp}% completed`;sub='Bookings across Patient App and Hospital Portal for the selected range.';
+  body=`<div class="kpis">${kpi('Bookings',tot.toLocaleString('en-IN'),'','',`<span class="t-ok">+${Math.round(4+r()*8)}% vs previous</span>`)}${kpi('Completion rate',comp+'%')}${kpi('Median time to accept',resp+' min')}${kpi('Gross booking value',inr(gmv))}${kpi('Active partners',S.data.orgs.filter(o=>o.status==='Approved').length)}${kpi('Eligible vehicles',S.data.veh.filter(v=>elig(v).s==='Eligible').length)}</div>
+  <div class="cols"><div class="wide">${card('Bookings per '+(N===13?'week':'day'),chart('bk',{labels,series:[{n:'All bookings',v:bk,c:'var(--blue)'}],label:'Bookings trend'}))}</div>
+  ${card('By category',bars([['BLS',Math.round(tot*.52)],['Patient Transport',Math.round(tot*.36),1],['ALS',Math.round(tot*.12),1]]))}${card('By channel',bars([['Patient App',tot-hosp.reduce((x,y)=>x+y,0)],['Hospital Portal',hosp.reduce((x,y)=>x+y,0),1]]))}</div>`}
+ if(kind==='ops'){const rt=labels.map(()=>+(5+r()*4).toFixed(1));title=`Median ${resp} minutes from booking to accepted offer`;sub='Dispatch performance from Command Centre events.';
+  body=`<div class="kpis">${kpi('Offer acceptance (first offer)',Math.round(72+r()*12)+'%')}${kpi('Reassignments',Math.round(tot*.04))}${kpi('Escalations',Math.round(tot*.015))}${kpi('Cancellations',Math.round(tot*.05))}</div><div class="cols"><div class="wide">${card('Minutes to accepted offer',chart('rt',{labels,series:[{n:'Median minutes',v:rt,c:'var(--blue)'}],label:'Response time',fmt:v=>v.toFixed(0)}))}</div>${card('Cancellation reasons',bars([['Found other transport',Math.round(tot*.02)],['Delay',Math.round(tot*.012),1],['Booked by mistake',Math.round(tot*.009),1],['Other',Math.round(tot*.006),1]]))}${card('Offer outcomes',bars([['Accepted',Math.round(tot*.78)],['Rejected by driver',Math.round(tot*.13),1],['Timed out',Math.round(tot*.09),1]]))}</div>`}
+ if(kind==='supply'){const V=S.data.veh,c={};V.forEach(v=>{const s=elig(v).s;c[s]=(c[s]||0)+1});title=`${c.Eligible||0} of ${V.length} vehicles dispatch-eligible right now`;sub='Live from the compliance decisions you make in this prototype.';
+  body=`<div class="cols">${card('Vehicles by eligibility',bars(['Eligible','Pending review','Ineligible','Blocked'].map((k,i)=>[k,c[k]||0,i>0])))}${card('Utilization (mock)',bars([['BLS',Math.round(48+r()*20)],['ALS',Math.round(30+r()*20),1],['Patient Transport',Math.round(40+r()*20),1]],v=>v+'%'))}<div class="wide">${card('Compliance health by organization',table([{h:'Organization'},{h:'Status'},{h:'Vehicles'},{h:'Eligible',r:1},{h:'Docs pending',r:1}],S.data.orgs.map(o=>{const vs=V.filter(v=>v.org===o.id);return{c:[`<b>${esc(o.name)}</b>`,badge(o.status),vs.length,vs.filter(v=>elig(v).s==='Eligible').length,vs.reduce((n,v)=>n+v.docs.filter(x=>x.s==='Pending').length,0)]}}),{stack:true}))}</div></div>`}
+ if(kind==='partner'){title='Partner performance';sub='Trips, acceptance and payouts per organization.';
+  body=card('Partners',table([{h:'Organization'},{h:'Trips',r:1},{h:'Acceptance',r:1},{h:'Avg rating',r:1},{h:'Payable (ledger)',r:1}],S.data.orgs.filter(o=>o.status!=='Rejected').map(o=>({c:[`<b>${esc(o.name)}</b>`,o.status==='Approved'?Math.round(tot*.6):o.id==='o1'?S.data.pays.filter(p=>p.org==='o1'&&p.s==='Captured').length:Math.round(tot*.05),o.status==='Approved'?Math.round(80+r()*10)+'%':'—',o.status==='Approved'?(4.2+r()*.6).toFixed(1):'—',inr(S.data.ledger.filter(l=>l.org===o.id&&l.acct==='Partner payable').reduce((n,l)=>n+l.cr,0))]})),{stack:true}))}
+ if(kind==='channel'){title='Hospital Portal is '+Math.round(hosp.reduce((x,y)=>x+y,0)/tot*100)+'% of bookings';sub='Same dispatch flow; tagged by source channel.';
+  body=card('Bookings by channel',chart('ch',{labels,series:[{n:'Patient App',v:bk.map((v,i)=>Math.max(0,v-hosp[i])),c:'var(--blue)'},{n:'Hospital Portal',v:hosp,c:'var(--sand-d)'}],label:'Channel trend'}))+card('Hospital SLAs (targets pending sign-off)',table([{h:'Hospital'},{h:'Transfers',r:1},{h:'On-time pickup',r:1},{h:'Open issues',r:1}],S.data.hosp.map(h=>({c:[`<b>${esc(h.name)}</b>`,h.status==='Active'?hosp.reduce((x,y)=>x+y,0):0,h.status==='Active'?Math.round(86+r()*8)+'%':'—',S.data.cmp.filter(c=>c.src==='Hospital Portal'&&c.s!=='Resolved').length]})),{stack:true}))}
+ if(kind==='fin'){const col=labels.map(()=>Math.round((40000+r()*30000)*scale));title='Collections '+inr(col.reduce((x,y)=>x+y,0))+' in range';sub='Illustrative amounts on placeholder rates.';
+  body=card('Collections',chart('fin',{labels,series:[{n:'Collected',v:col,c:'var(--blue)'},{n:'Partner payable',v:col.map(v=>Math.round(v*.84)),c:'var(--sand-d)'}],label:'Collections trend',fmt:v=>Math.round(v/1000)+'k'}))+`<div class="cols">${card('Payment methods',bars([['UPI',62],['Card',27,1],['Hospital account',11,1]],v=>v+'%'))}${card('Failure rate by method',bars([['UPI',4.1],['Card',2.3,1]],v=>v+'%'))}</div>`}
+ if(kind==='quality'){title=S.data.cmp.filter(c=>c.s!=='Resolved').length+' complaints open';sub='Complaints from apps and incidents from Command Centre.';
+  body=`<div class="cols">${card('Complaints by topic',bars([['Late arrival',Math.round(6+r()*6)],['Billing / invoice',Math.round(3+r()*4),1],['Crew conduct',Math.round(1+r()*3),1],['App issue',Math.round(2+r()*3),1]]))}${card('Incidents by type',bars([['Vehicle breakdown',Math.round(2+r()*3)],['Offer timeout',Math.round(4+r()*4),1],['Route delay',Math.round(3+r()*3),1]]))}</div>`}
+ if(kind==='reports'){title='Reports & exports';sub='Saved views and scheduled exports.';
+  body=table([{h:'Saved view'},{h:'Owner'},{h:'Schedule'},{h:'',r:1}],[['Weekly ops review','Kiran R.','Mondays 09:00'],['Partner scorecard','Priya S.','Monthly'],['Compliance health','Anil M.','—']].map(x=>({c:[`<b>${x[0]}</b>`,x[1],x[2],`<button class="btn sm ghost" data-act="anSched" data-id="${x[0]}">Schedule</button>`]})))}
+ return page({title,sub},filters+mock+body)}
+
+/* ------------------------------------------------------------------ profile + map */
+function vProfile(){const u=S.user;
+ return page({sub:esc(u.email)+' · '+esc(ROLES[u.role].n)},
+ `<div class="cols">${card('Change password',`<form data-form="chpw" novalidate><label class="f" for="pp-cur">Current password *</label><input id="pp-cur" name="cur" type="password">${pwBlock('pp-pw')}<div class="err" id="pp-err"></div><button class="btn" style="margin-top:16px" type="submit">Update password</button></form>`)}
+ <div>${card('Two-step verification',`<ul class="ql"><li><div><b>Authenticator app</b><div class="mute" style="font-size:13px">Added 14 Oct 2026</div></div>${badge('Enabled')}</li><li><div><b>Backup codes</b><div class="mute" style="font-size:13px">${S.codesLeft} of 8 remaining</div></div><button class="btn sm ghost" data-act="regen">Regenerate</button></li></ul>`)}
+ ${card('Active sessions',`<ul class="ql"><li><div><b>This browser</b><div class="mute" style="font-size:13px">Hyderabad · now</div></div>${badge('Active')}</li>${S.sessions>1?`<li><div><b>Chrome on Windows</b><div class="mute" style="font-size:13px">Hyderabad · 2 hours ago</div></div><button class="btn sm bad" data-act="killSess">Sign out</button></li>`:''}</ul>`)}</div></div>`)}
+function vMap(){
+ const auth=Object.keys(AUTH).map(k=>`<li><span class="sid">${AUTH[k].sid}</span><button class="link" data-act="preview" data-id="${k}">${esc(AUTH[k].l)}</button></li>`).join('');
+ const grp=a=>M.filter(m=>m.app===a).map(m=>`<li><span class="sid">${m.sid}</span><button class="link" data-go="${m.id}">${esc(m.l)}</button>${allowed(m)?'':' <span class="mute" style="font-size:12px">(403 for your role)</span>'}</li>`).join('');
+ return page({sub:'Every screen in the prototype. Detail screens add “.2” to their parent’s ID (for example A-02.2 is an organization’s detail). Use the IDs in build prompts.'},
+ `<div class="mapg">${card('Auth & account',`<ul>${auth}${grp('*')}</ul>`)}${card('Admin & Compliance',`<ul>${grp('admin')}</ul>`)}${card('Finance & Settlement',`<ul>${grp('finance')}</ul>`)}${card('Analytics',`<ul>${grp('analytics')}</ul>`)}</div>
+ ${card('End-to-end flows covered',`<ol style="margin:0;padding-left:20px;display:grid;gap:6px">${['Sign in → two-step → role-based landing (AU-01 → AU-02 → A-01 / F-01 / N-01)','Invite → set password → set up two-step → backup codes (AU-07 → AU-08)','Forgot → email sent → reset → success (AU-03 → AU-06)','Expired password → forced change (AU-09); lockout after 5 failures (AU-10); idle timeout (AU-11); 403 + access request (AU-12 → A-08)','Partner organization: submitted → review → corrections / reject / approve → suspend / reactivate (A-02)','Vehicle documents → eligibility; block / unblock; renewal approval (A-04, A-06)','Driver & crew credentials with masked sensitive documents (A-05)','Nightly expiry → automatic ineligibility (A-06)','Policy versioning (A-07); invites, roles, permission matrix (A-08); config change → maker-checker (A-09)','Tariff draft → sign-off → publish (F-02); payment capture → invoice → ledger (F-04 → F-05 → F-06)','Refund / cancellation → credit note → ledger reversal (F-04, F-05)','Settlement: calculate → adjust / hold → approve → paid → partner statement (F-07)','Reconciliation: import → match → resolve exceptions (F-08)','Analytics by role, range and zone (N-01 to N-08)'].map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`)}`)}
+
+/* ------------------------------------------------------------------ navigation */
+function nav(route,sel){const m=mod(route);if(!m)return;S.menu=null;
+ if(m.app!=='*'&&m.app!==S.app&&ROLES[S.user.role].apps.includes(m.app))S.app=m.app;
+ S.route=route;S.sel=sel||null;render();const mn=document.getElementById('main');if(mn)mn.scrollTop=0}
+function homeFor(role){const a=ROLES[role].apps[0];return M.find(m=>m.app===a&&m.r.split(' ').includes(role)).id}
+function signIn(acct){const r=acct.role;S.user={role:r,name:ROLES[r].user,email:acct.email};S.app=ROLES[r].apps[0];
+ const red=S.auth.redirect&&mod(S.auth.redirect)&&allowed(mod(S.auth.redirect))?S.auth.redirect:null;
+ S.route=red||homeFor(r);if(mod(S.route).app!=='*')S.app=mod(S.route).app;S.sel=red?S.auth.redsel:null;
+ S.auth=Object.assign(S.auth,{view:'login',err:'',fails:0,redirect:null,backup:false,codes:null});
+ audit('Signed in','Session','two-step verified');tour('login');render()}
+
+/* ------------------------------------------------------------------ actions */
+const split=s=>String(s).split('|');
+const A={
+ tab(id){const [k,v]=split(id);S.tab[k]=v;S.sel=null;render()},
+ spec(){S.spec=!S.spec;renderOverlays()},
+ menu(id){S.menu=S.menu===id?null:id;render()},
+ app(id){S.app=id;const first=M.find(m=>m.app===id&&allowed(m));nav(first?first.id:M.find(m=>m.app===id).id)},
+ home(){nav(homeFor(S.user.role))},
+ notif(i){const n=S.data.notifs.splice(Number(i),1)[0];nav(n[1],n[2]||null)},
+ tourToggle(){S.tourOpen=!S.tourOpen;renderOverlays()},
+ tourGo(k){const t=TOUR.find(x=>x[0]===k);if(k==='login'){toast('Already signed in. Sign out to try the auth flows again.');return}const m=mod(t[3]);if(!allowed(m)){toast('Your role can’t open this step. Switch to Super Admin from the user menu.');return}nav(t[3],t[4]||null)},
+ switchRole(r){S.user={role:r,name:ROLES[r].user,email:r+'@belnova.demo'};S.app=ROLES[r].apps[0];S.menu=null;audit('Demo role switch','Session','');nav(homeFor(r));toast('Now viewing as '+ROLES[r].n)},
+ expire(){S.auth.redirect=S.route;S.auth.redsel=S.sel;S.auth.email=S.user.email;S.user=null;S.menu=null;S.auth.view='expired';S.spec=false;render()},
+ signout(){audit('Signed out','Session','');S.auth.email=S.user.email;S.user=null;S.menu=null;S.auth.view='login';S.spec=false;render();toast('Signed out')},
+ resetAll(){S=fresh();render();toast('Prototype data reset')},
+ preview(id){S.menu=null;S.preview=id;S.spec=false;render();window.scrollTo(0,0)},
+ endPreview(){S.preview=null;render()},
+ publicmap(){S.auth.err='';ask({title:'Screen map',wide:true,text:'Sign in to open app screens. Auth screens:',html:`<div class="mapg" style="margin-top:12px"><div class="card"><ul>${Object.keys(AUTH).filter(k=>k!=='forbidden').map(k=>`<li style="display:flex;gap:10px;padding:6px 0"><span class="sid">${AUTH[k].sid}</span><button type="button" class="link" data-act="authgo" data-id="${k}">${esc(AUTH[k].l)}</button></li>`).join('')}</ul></div><div class="card"><p style="margin:0" class="mute">After sign-in, the full map (all ${M.length} console screens) is under “Screen map” in the top bar.</p></div></div>`,ok:'Close'},()=>true)},
+ /* auth */
+ authgo(v){S.modal=null;S.auth.view=v;S.auth.err='';if(v==='mfasetup')S.auth.codes=null;render()},
+ fill(email){S.auth.email=email;render();const p=document.getElementById('lg-pw');if(p){p.value=PW;p.focus()}},
+ lockdemo(){S.auth.fails=5;S.auth.view='locked';render()},
+ unlockdemo(){S.auth.fails=0;S.auth.view='login';render()},
+ toggleBackup(){S.auth.backup=!S.auth.backup;S.auth.err='';render()},
+ copyCodes(){try{navigator.clipboard.writeText(S.auth.codes.join('\n')).then(()=>toast('Backup codes copied'),()=>toast('Copy was blocked; write the codes down'))}catch(e){toast('Copy was blocked; write the codes down')}},
+ finishSetup(){const i=S.auth.invite,u=S.data.users.find(x=>x.e===i.email);if(u){u.s='Active';u.mfa=true;u.last='Just now';u.n=i.name}signIn({email:i.email,role:i.role})},
+ reqAccess(){S.data.reqs.unshift({who:S.user.name+' ('+ROLES[S.user.role].n+')',mod:(mod(S.route)||{l:'Unknown'}).l,t:stamp(),s:'Pending'});audit('Access requested',(mod(S.route)||{l:''}).l,'');toast('Request sent to Super Admins. It appears in Users & access › Access requests.')},
+ /* orgs */
+ orgStart(id){const o=org(id);o.status='Under review';o.hist.push([stamp(),'Review started',S.user.name,'']);audit('Review started',o.name);render()},
+ orgDocToggle(id){const [o,i]=split(id);const x=org(o).docs[i];x.ok=!x.ok;audit(x.ok?'Document verified':'Document unverified',org(o).name+' · '+x.n);render()},
+ viewOrgDoc(id){const [o,i]=split(id);const x=org(o).docs[i];ask({title:x.n,wide:true,text:esc(org(o).name),html:docPreview(x.n,org(o).name),ok:'Close'},()=>true)},
+ orgApprove(id){const o=org(id);ask({title:'Approve '+o.name+'?',text:'The organization becomes active. Its vehicles still need their own documents approved before they are dispatch-eligible.',fields:[{id:'why',label:'Note (optional)',type:'textarea'}],ok:'Approve organization'},v=>{o.status='Approved';o.hist.push([stamp(),'Approved',S.user.name,v.why]);audit('Organization approved',o.name,v.why);if(id==='o1')tour('org');toast(o.name+' approved. Partner notified by email (when the provider is configured).');render();return true})},
+ orgCorr(id){const o=org(id);ask({title:'Request corrections',text:'The provider sees this in the Fleet Portal and can resubmit.',fields:[reasonField('What needs fixing','e.g. Bank proof is unreadable; upload a clear cancelled cheque')],ok:'Send request'},v=>{o.status='Corrections requested';o.hist.push([stamp(),'Corrections requested',S.user.name,v.why]);audit('Corrections requested',o.name,v.why);render();return true})},
+ orgReject(id){const o=org(id);ask({title:'Reject '+o.name+'?',text:'Rejection is final for this submission. The provider must start a new application.',fields:[{id:'cat',label:'Reason category',type:'select',opts:['Documents invalid','Not a licensed operator','Duplicate organization','Other']},reasonField('Details')],ok:'Reject',tone:'bad'},v=>{o.status='Rejected';o.hist.push([stamp(),'Rejected',S.user.name,v.cat+': '+v.why]);audit('Organization rejected',o.name,v.cat+': '+v.why);render();return true})},
+ orgResubmit(id){const o=org(id);o.status='Under review';o.docs.forEach(x=>x.ok=x.ok);o.hist.push([stamp(),'Resubmitted with corrections','Provider via Fleet Portal','']);audit('Resubmitted',o.name,'',o.name);render()},
+ orgSuspend(id){const o=org(id);ask({title:'Suspend '+o.name+'?',text:'All its vehicles become ineligible at once and payouts go on hold.',fields:[reasonField()],ok:'Suspend',tone:'bad'},v=>{o.status='Suspended';o.hist.push([stamp(),'Suspended',S.user.name,v.why]);audit('Organization suspended',o.name,v.why);render();return true})},
+ orgReactivate(id){const o=org(id);ask({title:'Reactivate '+o.name+'?',fields:[reasonField()],ok:'Reactivate'},v=>{o.status='Approved';o.hist.push([stamp(),'Reactivated',S.user.name,v.why]);audit('Organization reactivated',o.name,v.why);render();return true})},
+ /* hospitals */
+ hospActivate(id){const h=S.data.hosp.find(x=>x.id===id);if(!h.admins.length){toast('Invite at least one hospital admin first');return}h.status='Active';audit('Hospital activated',h.name);render()},
+ hospSuspend(id){const h=S.data.hosp.find(x=>x.id===id);ask({title:'Suspend '+h.name+'?',text:'Hospital Portal users can no longer create bookings.',fields:[reasonField()],ok:'Suspend',tone:'bad'},v=>{h.status='Suspended';audit('Hospital suspended',h.name,v.why);render();return true})},
+ hospDept(id){const h=S.data.hosp.find(x=>x.id===id);ask({title:'Add department',fields:[{id:'n',label:'Department name',req:true,ph:'e.g. Cardiology transfers'}],ok:'Add'},v=>{h.depts.push(v.n);audit('Department added',h.name+' · '+v.n);render();return true})},
+ hospInvite(id){const h=S.data.hosp.find(x=>x.id===id);ask({title:'Invite hospital admin',text:'They sign in to the Hospital Portal, scoped to '+esc(h.name)+'.',fields:[{id:'n',label:'Name or role',req:true},{id:'e',label:'Work email',type:'email',req:true}],ok:'Send invite'},v=>{h.admins.push({n:v.n,e:v.e,s:'Invited'});audit('Hospital admin invited',h.name+' · '+v.e);toast('Invite queued (email provider required)');render();return true})},
+ hospAdd(){ask({title:'Add hospital',fields:[{id:'n',label:'Hospital name',req:true},{id:'d',label:'First department',req:true,val:'Emergency'}],ok:'Create'},v=>{const id='h'+(S.data.hosp.length+1);S.data.hosp.push({id,name:v.n,status:'Setup pending',depts:[v.d],admins:[],contract:'Not set'});audit('Hospital created',v.n);nav('a-hosp',id);return true})},
+ /* vehicles */
+ viewDoc(id){const [vi,i]=split(id);const v=S.data.veh.find(x=>x.id===vi),x=v.docs[i];
+  if(/Equipment/.test(x.t)&&x.s==='Pending'&&can('comp.decide')){const items=S.data.policy.equip[v.cat];ask({title:x.t+' · '+v.reg,text:'Tick each item confirmed in the provider’s photos. All must be ticked to approve.',html:`<div style="margin-top:12px">${items.map((it,j)=>`<label class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="eq${j}"> ${esc(it)}</label>`).join('')}</div>`,ok:'Approve checklist'},(vals,form)=>{const all=items.every((_,j)=>form.querySelector(`[name=eq${j}]`).checked);if(!all)return'Tick every item, or reject the checklist instead.';decideDoc(v,x,'Approved');return true});return}
+  ask({title:x.t+' · '+v.reg,wide:true,text:esc(orgName(v.org)),html:docPreview(x.t,v.reg,x),ok:'Close'},()=>true)},
+ docApprove(id){const [vi,i]=split(id);const v=S.data.veh.find(x=>x.id===vi),x=v.docs[i];if(/Equipment/.test(x.t)){A.viewDoc(id);return}decideDoc(v,x,'Approved')},
+ docReject(id){const [vi,i]=split(id);const v=S.data.veh.find(x=>x.id===vi),x=v.docs[i];ask({title:'Reject '+x.t+'?',text:'The vehicle becomes ineligible until a valid document is approved. The provider is told why.',fields:[{id:'cat',label:'Reason',type:'select',opts:['Unreadable','Expired','Does not match registration','Wrong category','Other']},{id:'why',label:'Note to provider',type:'textarea',req:true}],ok:'Reject document',tone:'bad'},vals=>{x.why=vals.cat+': '+vals.why;decideDoc(v,x,'Rejected',x.why);return true})},
+ renApprove(id){const [vi,i]=split(id);const v=S.data.veh.find(x=>x.id===vi),x=v.docs[i];x.no=x.ren.no;x.exp=x.ren.exp;x.s='Approved';delete x.ren;audit('Renewal approved',v.reg+' · '+x.t);S.data.notifs=S.data.notifs.filter(n=>n[2]!==v.id);toast('Renewal approved. Valid to '+fd(x.exp));render()},
+ vehBlock(id){const v=S.data.veh.find(x=>x.id===id);ask({title:'Block '+v.reg+'?',text:'Command Centre stops treating it as a candidate immediately, even if it is online.',fields:[reasonField()],ok:'Block vehicle',tone:'bad'},vals=>{v.blocked=vals.why;audit('Vehicle blocked',v.reg,vals.why);render();return true})},
+ vehUnblock(id){const v=S.data.veh.find(x=>x.id===id);ask({title:'Unblock '+v.reg+'?',fields:[reasonField()],ok:'Unblock'},vals=>{v.blocked=null;audit('Vehicle unblocked',v.reg,vals.why);render();return true})},
+ /* crew */
+ viewCred(id){const [ci,i]=split(id);const c=S.data.crew.find(x=>x.id===ci),x=c.creds[i];ask({title:x.t+' · '+c.name,wide:true,html:docPreview(x.t,c.name,x),ok:'Close'},()=>true)},
+ reveal(id){const [ci,i]=split(id);const c=S.data.crew.find(x=>x.id===ci),x=c.creds[i];ask({title:'Reveal '+x.t+'?',text:'Sensitive documents are masked. Revealing is logged with your reason.',fields:[reasonField('Why do you need to see it?','e.g. Verifying name matches licence')],ok:'Reveal'},v=>{audit('Sensitive document viewed',c.name+' · '+x.t,v.why);setTimeout(()=>ask({title:x.t+' · '+c.name,wide:true,html:docPreview(x.t,c.name,x,true),ok:'Close'},()=>true),20);return true})},
+ credApprove(id){const [ci,i]=split(id);const c=S.data.crew.find(x=>x.id===ci),x=c.creds[i];x.s='Approved';audit('Credential approved',c.name+' · '+x.t);if(c.id==='c1'&&crewStatus(c)==='Verified')tour('crew');render()},
+ credReject(id){const [ci,i]=split(id);const c=S.data.crew.find(x=>x.id===ci),x=c.creds[i];ask({title:'Reject '+x.t+'?',fields:[{id:'cat',label:'Reason',type:'select',opts:['Unreadable','Expired','Name mismatch','Not valid for this role','Other']},{id:'why',label:'Note to provider',type:'textarea',req:true}],ok:'Reject',tone:'bad'},v=>{x.s='Rejected';x.why=v.cat+': '+v.why;audit('Credential rejected',c.name+' · '+x.t,x.why);render();return true})},
+ /* expiry */
+ runExpiry(){let n=0;S.data.veh.forEach(v=>v.docs.forEach(x=>{if(x.exp&&days(x.exp)<0&&x.s!=='Expired'){x.s='Expired';n++;audit('Document expired',v.reg+' · '+x.t,'Nightly check','System')}}));S.data.crew.forEach(c=>c.creds.forEach(x=>{if(x.exp&&days(x.exp)<0&&x.s!=='Expired'){x.s='Expired';n++;audit('Credential expired',c.name+' · '+x.t,'Nightly check','System')}}));toast(n?n+' item'+(n>1?'s':'')+' marked expired. Affected vehicles are now ineligible.':'Nothing new has expired.');render()},
+ /* policy */
+ polToggle(id){const [k,a,i]=split(id);const p=S.data.policy;if(k==='v')p.req[a][i]=p.req[a][i]?0:1;else p.crew.req[a][i]=p.crew.req[a][i]?0:1;p.dirty=true;render()},
+ polPublish(){const p=S.data.policy;ask({title:'Publish policy version '+(p.ver+1)+'?',text:'Applies to new reviews. Existing approvals stay valid until their documents are re-reviewed.',fields:[reasonField('What changed and why')],ok:'Publish'},v=>{p.ver++;p.pub='02 Dec 2026';p.dirty=false;audit('Compliance policy published','Version '+p.ver,v.why);render();return true})},
+ /* IAM */
+ invite(){ask({title:'Invite a staff member',text:'They get an email link valid for 72 hours, set a password and two-step verification.',fields:[{id:'n',label:'Full name',req:true},{id:'e',label:'Work email',type:'email',req:true,ph:'name@belnova.demo'},{id:'r',label:'Role',type:'select',opts:Object.keys(ROLES).map(r=>ROLES[r].n),val:'Compliance Officer'}],ok:'Send invite'},v=>{if(!/^\S+@\S+\.\S+$/.test(v.e))return'Enter a valid email address.';const role=Object.keys(ROLES).find(r=>ROLES[r].n===v.r);S.data.users.push({id:rid('u'),n:v.n,e:v.e,role,s:'Invited',mfa:false,last:'—'});S.auth.invite={name:v.n,email:v.e,role};audit('User invited',v.e,'Role: '+v.r);toast('Invite queued. Preview the invitee’s experience at AU-07 from the screen map.');render();return true})},
+ resend(id){const u=S.data.users.find(x=>x.id===id);audit('Invite resent',u.e);toast('Invite resent (email provider required)')},
+ chRole(id){const u=S.data.users.find(x=>x.id===id);ask({title:'Change role for '+u.n,fields:[{id:'r',label:'New role',type:'select',opts:Object.keys(ROLES).map(r=>ROLES[r].n),val:ROLES[u.role].n},reasonField()],ok:'Change role'},v=>{const role=Object.keys(ROLES).find(r=>ROLES[r].n===v.r);audit('Role changed',u.e,ROLES[u.role].n+' → '+v.r+': '+v.why);u.role=role;render();return true})},
+ resetMfa(id){const u=S.data.users.find(x=>x.id===id);ask({title:'Reset two-step for '+u.n+'?',text:'They must set it up again at next sign-in.',fields:[reasonField('Reason (e.g. lost phone, identity confirmed by call)')],ok:'Reset'},v=>{u.mfa=false;audit('Two-step reset',u.e,v.why);render();return true})},
+ deact(id){const u=S.data.users.find(x=>x.id===id);if(u.e===S.user.email||u.n===S.user.name){toast('You can’t deactivate your own account');return}ask({title:'Deactivate '+u.n+'?',text:'All their sessions end immediately.',fields:[reasonField()],ok:'Deactivate',tone:'bad'},v=>{u.s='Deactivated';audit('User deactivated',u.e,v.why);render();return true})},
+ react(id){const u=S.data.users.find(x=>x.id===id);u.s='Active';audit('User reactivated',u.e);render()},
+ permToggle(id){const [p,r]=split(id);const set=S.data.matrix[p].split(' ');const i=set.indexOf(r);if(i>=0)set.splice(i,1);else set.push(r);S.data.matrix[p]=set.join(' ');S.permDirty=true;render()},
+ permSave(){ask({title:'Save permission changes?',text:'Applies on each affected user’s next request.',fields:[reasonField()],ok:'Save'},v=>{Object.assign(PERM,S.data.matrix);S.permDirty=false;audit('Permissions changed','Role matrix',v.why);render();return true})},
+ permDiscard(){S.data.matrix=JSON.parse(JSON.stringify(PERM));S.permDirty=false;render()},
+ reqDecide(id){const [i,d]=split(id);const q=S.data.reqs[i];q.s=d;audit('Access request '+d.toLowerCase(),q.who+' · '+q.mod);render()},
+ /* config */
+ cfgEdit(id){const [k,i]=split(id);const c=S.data.config,item=k==='zone'?c.zones[i]:k==='cat'?c.cats[i]:c.settings[i];const label=k==='set'?item.k:item.n;
+  ask({title:'Propose change',text:esc(label),fields:k==='set'?[{id:'v',label:'New value',req:true,val:/Pending/.test(item.v)?'':item.v},reasonField('Reason and sign-off reference')]:[{id:'v',label:'Name',req:true,val:item.n},{id:'s',label:'Action',type:'select',opts:['Rename','Publish','Retire']},reasonField()],ok:'Submit for approval'},v=>{c.changes.unshift({id:'CR-0'+(32+c.changes.length),what:(k==='set'?item.k+' → '+v.v:(v.s||'Rename')+' '+(k==='zone'?'zone':'category')+': '+v.v),by:S.user.name,s:'Pending approval',t:stamp(),why:v.why,apply:{k,i:Number(i),v:v.v,s:v.s}});audit('Change requested',label,v.why);S.tab.cfg='cr';render();return true})},
+ cfgNew(k){ask({title:'Propose new '+(k==='zone'?'service zone':'category'),fields:[{id:'v',label:'Name',req:true},reasonField()],ok:'Submit for approval'},v=>{const c=S.data.config;c.changes.unshift({id:'CR-0'+(32+c.changes.length),what:'New zone: '+v.v,by:S.user.name,s:'Pending approval',t:stamp(),why:v.why,apply:{k:'newzone',v:v.v}});audit('Change requested','New zone '+v.v,v.why);S.tab.cfg='cr';render();return true})},
+ cfgApprove(i){const c=S.data.config,x=c.changes[i];checker(x.by,()=>{x.s='Published';const a=x.apply;
+  if(!a){const z=c.zones.find(z=>x.what.includes(z.n.split(' (')[0]));if(z)z.s='Published'}
+  else if(a.k==='newzone')c.zones.push({n:a.v,s:'Published'});
+  else if(a.k==='set')c.settings[a.i].v=a.v;
+  else{const it=a.k==='zone'?c.zones[a.i]:c.cats[a.i];if(a.s==='Retire')it.s='Retired';else{it.n=a.v;it.s='Published'}}
+  audit('Change approved',x.id+' '+x.what);render()})},
+ cfgReject(i){const x=S.data.config.changes[i];ask({title:'Reject '+x.id+'?',fields:[reasonField()],ok:'Reject',tone:'bad'},v=>{x.s='Rejected';x.why=v.why;audit('Change rejected',x.id,v.why);render();return true})},
+ /* audit / quality */
+ cmpNext(i){const x=S.data.cmp[i];if(x.s==='Open'){x.s='Investigating';audit('Complaint investigating',x.id);render();return}ask({title:'Resolve '+x.id,fields:[reasonField('Resolution note')],ok:'Resolve'},v=>{x.s='Resolved';audit('Complaint resolved',x.id,v.why);render();return true})},
+ tplTest(i){const t=S.data.tpl[i];toast(/SMS/.test(t.ch)?'Email test queued (mock). SMS not sent: provider not configured.':'Test queued to your inbox (mock; email provider required).')},
+ /* finance */
+ tarNew(){const p=S.data.tariffs.find(t=>t.s==='Published');const n='v'+(S.data.tariffs.length+1);S.data.tariffs.push({id:n,s:'Draft',eff:'2027-01-01',by:S.user.name,ref:'',rows:JSON.parse(JSON.stringify(p.rows))});audit('Tariff draft created',n);render()},
+ tarSubmit(id){const t=S.data.tariffs.find(x=>x.id===id);t.s='Pending sign-off';t.by=S.user.name;audit('Tariff submitted for sign-off','Tariff '+id);render()},
+ tarSign(id){const t=S.data.tariffs.find(x=>x.id===id);ask({title:'Record client sign-off for '+id,text:'Paste the reference to the client’s written approval.',fields:[{id:'ref',label:'Sign-off reference',req:true,ph:'e.g. Client email 02 Dec, ref BEL-PRC-07'},{id:'eff',label:'Effective from',type:'date',req:true,val:t.eff}],ok:'Record sign-off'},v=>{t.ref=v.ref;t.eff=v.eff;t.s='Approved';audit('Tariff sign-off recorded','Tariff '+id,v.ref);render();return true})},
+ tarPublish(id){const t=S.data.tariffs.find(x=>x.id===id);checker(t.by,()=>{S.data.tariffs.forEach(x=>{if(x.s==='Published')x.s='Superseded'});t.s='Published';audit('Tariff published','Tariff '+id,'Effective '+fd(t.eff));tour('tariff');toast('Tariff '+id+' published. New bookings are priced with it.');render()})},
+ taxEdit(){const t=S.data.tax;ask({title:'Propose tax & fee change',text:'Use only values the client and a tax professional have confirmed.',fields:[{id:'gst',label:'GST % on fare',type:'number',val:t.gst,req:true},{id:'fee',label:'Platform fee % of fare',type:'number',val:t.fee,req:true},reasonField('Sign-off reference')],ok:'Save'},v=>{t.gst=Number(v.gst);t.fee=Number(v.fee);audit('Tax & fee changed','GST '+t.gst+'%, fee '+t.fee+'%',v.why);render();return true})},
+ payCapture(bk){const p=S.data.pays.find(x=>x.bk===bk);ask({title:'Capture '+bk+'?',text:'Simulates the gateway confirming payment. This creates the invoice and four ledger entries.',html:`<div class="hbar" style="margin-top:12px"><span>Fare</span><i></i><b class="num">${inr(fare(null,p.cat,p.km))}</b><span>GST</span><i></i><b class="num">${inr(Math.round(fare(null,p.cat,p.km)*S.data.tax.gst/100))}</b></div>`,ok:'Capture payment'},()=>{capture(S.data,p);audit('Payment captured',bk,'Gateway ref '+p.ref);if(bk==='BK-1042')tour('pay');toast('Captured. Invoice '+p.inv+' issued, ledger updated.');render();return true})},
+ payRetry(bk){const p=S.data.pays.find(x=>x.bk===bk);p.s='Awaiting capture';audit('Retry link sent',bk);toast('Retry link sent to the customer (mock). Status back to Awaiting capture.');render()},
+ payCancel(bk){const p=S.data.pays.find(x=>x.bk===bk);ask({title:'Process cancellation for '+bk,text:'Cancellation fee rules are pending sign-off. Choose what applies.',fields:[{id:'fee',label:'Fee rule',type:'select',opts:['No fee (cancelled before dispatch)','Placeholder fee ₹200 (vehicle en route)','Waive fee (goodwill)']},reasonField()],ok:'Process'},v=>{const fee=/200/.test(v.fee)?200:0;p.s='Refunded';p.fare=fee;p.gst=0;p.total=fee;p.fee=0;p.payable=fee;audit('Cancellation processed',bk,v.fee+': '+v.why);if(fee){S.data.ledger.push({dt:'02 Dec',bk,acct:'Customer receipts (gateway)',dr:fee,cr:0,org:p.org},{dt:'02 Dec',bk,acct:'Partner payable',dr:0,cr:fee,org:p.org,open:true})}toast('Cancellation processed'+(fee?'; fee passed to the partner':''));render();return true})},
+ payRefund(bk){const p=S.data.pays.find(x=>x.bk===bk);ask({title:'Refund '+bk,text:'Captured amount '+inr(p.total)+'. A credit note and reversing ledger entries are created.',fields:[{id:'amt',label:'Refund amount (₹)',type:'number',val:p.total,req:true},{id:'cat',label:'Reason',type:'select',opts:['Service not delivered','Overcharge','Duplicate payment','Goodwill']},{id:'why',label:'Note',type:'textarea',req:true}],ok:'Issue refund',tone:'bad'},v=>{const amt=Math.min(Number(v.amt),p.total);if(!(amt>0))return'Enter an amount above zero.';p.s='Refunded';const no='CN-2026-'+String(S.data.cn.length+1).padStart(3,'0');S.data.cn.unshift({no,inv:p.inv,bk,amt,why:v.cat+': '+v.why});const pr=Math.round(amt*p.payable/p.total);S.data.ledger.push({dt:'02 Dec',bk,acct:'Refunds (gateway)',dr:0,cr:amt,org:p.org},{dt:'02 Dec',bk,acct:'Partner payable',dr:pr,cr:0,org:p.org});audit('Refund issued',bk,inr(amt)+' · '+v.cat);toast('Refund issued. Credit note '+no+' created.');render();return true})},
+ invView(no){const i=S.data.inv.find(x=>x.no===no);if(!i)return;ask({title:'Invoice '+no,wide:true,html:`<div style="margin-top:12px">${invDoc(i)}</div>`,ok:'Close'},()=>true)},
+ invResend(no){audit('Invoice resent',no);toast('Invoice '+no+' queued to the customer (mock; email provider required)')},
+ hinvIssue(i){const h=S.data.hinv[i];h.s='Issued';audit('Hospital invoice issued',h.no+' · '+h.to);render()},
+ hinvPaid(i){const h=S.data.hinv[i];ask({title:'Record payment for '+h.no,fields:[{id:'ref',label:'Bank reference',req:true}],ok:'Record'},v=>{h.s='Paid';audit('Hospital payment recorded',h.no,v.ref);render();return true})},
+ ledAdj(){ask({title:'Manual ledger adjustment',text:'Creates a new entry. Nothing is edited or deleted.',fields:[{id:'bk',label:'Booking',req:true,ph:'BK-…'},{id:'acct',label:'Account',type:'select',opts:['Partner payable','Platform fee revenue','GST payable']},{id:'amt',label:'Amount (₹, negative to reduce)',type:'number',req:true},reasonField()],ok:'Post adjustment'},v=>{const p=S.data.pays.find(x=>x.bk===v.bk.trim().toUpperCase());const amt=Number(v.amt);if(!amt)return'Enter a non-zero amount.';S.data.ledger.push({dt:'02 Dec',bk:v.bk.toUpperCase(),acct:v.acct,dr:amt<0?-amt:0,cr:amt>0?amt:0,org:p?p.org:'o2',open:v.acct==='Partner payable'&&amt>0});audit('Ledger adjustment',v.bk+' · '+v.acct+' '+inr(amt),v.why);render();return true})},
+ setCalc(){const d=S.data,by={};d.ledger.filter(l=>l.acct==='Partner payable'&&l.open).forEach(l=>{by[l.org]=by[l.org]||{org:l.org,trips:0,gross:0,adj:0};by[l.org].trips++;by[l.org].gross+=l.cr});
+  d.ledger.filter(l=>l.acct==='Partner payable'&&l.dr).forEach(l=>{if(by[l.org])by[l.org].gross-=l.dr});
+  d.cycle.lines=Object.values(by).map(l=>Object.assign(l,{net:l.gross,hold:org(l.org).status==='Suspended'?'partner suspended':''}));
+  if(!d.cycle.lines.length){toast('No open partner payables in this period. Capture a payment first.');return}
+  d.cycle.s='Calculated';d.cycle.by=S.user.name;audit('Settlement calculated',d.cycle.id,d.cycle.lines.length+' partners');render()},
+ setAdj(j){const l=S.data.cycle.lines[j];ask({title:'Adjust '+orgName(l.org),fields:[{id:'amt',label:'Adjustment (₹, negative to deduct)',type:'number',req:true},reasonField()],ok:'Apply'},v=>{l.adj+=Number(v.amt);l.net=l.gross+l.adj;audit('Settlement adjustment',orgName(l.org)+' '+inr(Number(v.amt)),v.why);render();return true})},
+ setHold(j){const l=S.data.cycle.lines[j];if(l.hold){l.hold='';audit('Settlement line released',orgName(l.org));render();return}ask({title:'Hold payout to '+orgName(l.org)+'?',fields:[reasonField()],ok:'Hold',tone:'bad'},v=>{l.hold=v.why;audit('Settlement line held',orgName(l.org),v.why);render();return true})},
+ setApprove(){const c=S.data.cycle;checker(c.by,()=>{c.s='Approved';audit('Payout batch approved',c.id,inr(c.lines.filter(l=>!l.hold).reduce((n,l)=>n+l.net,0)));render()})},
+ setPaid(){const c=S.data.cycle;ask({title:'Mark '+c.id+' as paid',text:'Simulates the bank confirming the payout file.',fields:[{id:'utr',label:'Bank batch reference (UTR)',req:true,val:'UTR'+Math.floor(1e9+Math.random()*9e9)}],ok:'Mark paid'},v=>{c.s='Paid';c.utr=v.utr;const paidOrgs=c.lines.filter(l=>!l.hold).map(l=>l.org);S.data.ledger.forEach(l=>{if(l.acct==='Partner payable'&&l.open&&paidOrgs.includes(l.org))l.open=false});c.lines.filter(l=>!l.hold).forEach(l=>S.data.ledger.push({dt:'04 Dec',bk:c.id,acct:'Partner payout (bank)',dr:l.net,cr:0,org:l.org}));audit('Settlement paid',c.id,v.utr);tour('settle');toast('Paid. Partners see the statement in the Fleet Portal.');render();return true})},
+ stmt(o){S.q.stmt=S.q.stmt===o?null:o;render()},
+ recImport(){const d=S.data,cap=d.pays.filter(p=>p.s==='Captured'||p.s==='Refunded'&&p.total);ask({title:'Import gateway settlement file',text:'Simulated: a CSV from the payment gateway for 02 Dec.',fields:[{id:'f',label:'File',val:'gateway_settlement_2026-12-02.csv',req:true}],ok:'Import and match'},v=>{
+  const mm=cap.find(p=>p.bk==='BK-1033');
+  d.recon={run:true,file:v.f,rows:cap.filter(p=>p!==mm).map(p=>({ref:p.ref,bk:p.bk,amt:p.total})),ex:[]};
+  if(mm)d.recon.ex.push({ref:mm.ref,bk:mm.bk,issue:`Amount mismatch: gateway ${inr(mm.total-25)}, ledger ${inr(mm.total)}`,s:'Exception'});
+  d.recon.ex.push({ref:'pay_9QZ1',bk:'',issue:'In gateway file, no matching ledger entry ('+inr(1365)+')',s:'Exception'});
+  audit('Gateway file imported',v.f,d.recon.rows.length+' matched, '+d.recon.ex.length+' exceptions');render();return true})},
+ recResolve(i){const x=S.data.recon.ex[i];ask({title:'Resolve '+x.ref,text:esc(x.issue),fields:[{id:'act',label:'Resolution',type:'select',opts:x.bk?['Record gateway charge as expense','Raise dispute with gateway','Adjust ledger']:['Link to booking','Refund unknown payment','Escalate to gateway']},reasonField()],ok:'Resolve'},v=>{x.s='Resolved';x.res=v.act+': '+v.why;audit('Recon exception resolved',x.ref,x.res);if(S.data.recon.ex.every(e=>e.s==='Resolved'))tour('recon');render();return true})},
+ report(k){const d=S.data;let csv='';
+  if(k==='gst')csv='invoice,booking,fare,gst_placeholder,total\n'+d.inv.map(i=>[i.no,i.bk,i.fare,i.gst,i.total].join(',')).join('\n');
+  if(k==='rev'){const c={};d.pays.filter(p=>p.s==='Captured').forEach(p=>c[p.cat]=(c[p.cat]||0)+p.fare);csv='category,fare_revenue\n'+Object.keys(c).map(x=>x+','+c[x]).join('\n')}
+  if(k==='pay'){const c={};d.ledger.filter(l=>l.acct==='Partner payable').forEach(l=>c[orgName(l.org)]=(c[orgName(l.org)]||0)+l.cr-l.dr);csv='partner,payable\n'+Object.keys(c).map(x=>'"'+x+'",'+c[x]).join('\n')}
+  if(k==='fail')csv='booking,method,reason\n'+d.pays.filter(p=>p.fail).map(p=>[p.bk,p.method,'"'+p.fail+'"'].join(',')).join('\n');
+  ask({title:'Report preview',wide:true,html:`<textarea id="rep-csv" readonly style="margin-top:12px;min-height:200px;font-family:ui-monospace,monospace;font-size:13px">${esc(csv)}</textarea><button type="button" class="btn ghost" style="margin-top:10px" data-act="copyTa" data-id="rep-csv">Copy CSV</button>`,ok:'Close'},()=>true)},
+ copyTa(id){const t=document.getElementById(id);try{navigator.clipboard.writeText(t.value).then(()=>toast('Copied'),()=>{t.select();toast('Select-all done; press Ctrl/Cmd+C')})}catch(e){t.select();toast('Select-all done; press Ctrl/Cmd+C')}},
+ anCopy(k){A.report(k==='fin'?'rev':'pay')},
+ anSched(n){toast('Scheduled exports need the backend job service (not built).')},
+ /* profile */
+ regen(){const c=Array.from({length:8},()=>Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase());S.codesLeft=8;audit('Backup codes regenerated',S.user.email);ask({title:'New backup codes',text:'Old codes no longer work. These are shown once.',html:`<div class="codes">${c.map(x=>`<span>${x}</span>`).join('')}</div>`,ok:'Done'},()=>{render();return true})},
+ killSess(){S.sessions=1;audit('Session revoked','Chrome on Windows');toast('That session was signed out');render()},
+ /* modal */
+ mclose(){S.modal=null;CB=null;renderOverlays()},
+ ovclose(id,el,ev){if(ev.target===el)A.mclose()}
+};
+function decideDoc(v,x,s,why){x.s=s;audit('Document '+s.toLowerCase(),v.reg+' · '+x.t,why||'');const e=elig(v);if(v.id==='v1'&&e.s==='Eligible')tour('veh');
+ if(s==='Approved'&&v.docs.every(d=>d.s==='Approved'))toast(e.s==='Eligible'?v.reg+' is now dispatch-eligible.':'All documents approved, but the vehicle is still ineligible: '+e.why[0]);render()}
+function checker(maker,go){if(maker&&maker===S.user.name){ask({title:'Second approver needed',text:`<b>Maker-checker:</b> you (${esc(maker)}) prepared this, so production would require a different approver. Continue as a demo second approver?`,ok:'Approve as second approver'},()=>{go();return true})}else go()}
+function docPreview(t,who,x,revealed){return `<div class="doc" style="margin-top:12px"><div class="between"><h4>${esc(t)}</h4><span style="color:#888;font-size:12px">Uploaded via Fleet Portal</span></div><svg viewBox="0 0 400 150" style="width:100%;height:auto;margin:10px 0;background:#f4efe6;border-radius:8px" aria-hidden="true"><rect x="16" y="16" width="90" height="110" rx="6" fill="#e2d6c2"/><circle cx="61" cy="56" r="20" fill="#c9ae82"/><rect x="34" y="86" width="54" height="24" rx="12" fill="#c9ae82"/>${[0,1,2,3,4].map(i=>`<rect x="126" y="${24+i*22}" width="${220-i*28}" height="10" rx="5" fill="#d8ccb6"/>`).join('')}</svg><table style="width:100%"><tr><td>Holder</td><td>${esc(who)}</td></tr>${x?`<tr><td>Number</td><td class="mask">${esc(revealed?x.no.replace(/X/g,'7').replace(/•/g,'3'):x.no)}</td></tr><tr><td>Valid to</td><td>${fd(x.exp)}</td></tr>`:''}</table><p style="color:#888;font-size:12px;margin:10px 0 0">${revealed?'Unmasked view is logged. Illustrative document.':'Illustrative document image.'}</p></div>`}
+
+/* ------------------------------------------------------------------ forms */
+const F={
+ login(v){const A_=S.auth;A_.email=v.email.trim().toLowerCase();const acct=ACCTS.find(a=>a.email===A_.email);
+  if(!acct||v.pw!==PW){A_.fails++;if(A_.fails>=5){A_.view='locked';A_.err=''}else A_.err='That email and password don’t match. Check both and try again.';render();return}
+  A_.fails=0;A_.err='';A_.acct=acct;A_.view='mfa';A_.backup=false;render()},
+ mfa(v){const A_=S.auth,c=(v.code||'').trim().toUpperCase();if(A_.backup?c!=='BKUP-2026':c!==OTP){A_.err='That code didn’t work. Codes refresh every 30 seconds.';render();return}
+  if(A_.backup)S.codesLeft--;if(A_.acct.expired){A_.view='force';A_.err='';render();return}signIn(A_.acct)},
+ forgot(v){S.auth.email=v.email.trim();if(!/^\S+@\S+\.\S+$/.test(S.auth.email)){S.auth.err='Enter your work email.';render();return}S.auth.err='';S.auth.view='sent';render()},
+ reset(v){const e=pwErr(v);if(e){S.auth.err=e;render();return}S.auth.err='';S.auth.view='resetok';render()},
+ invite(v){if(!v.name.trim()){S.auth.err='Enter your name.';render();return}const e=pwErr(v);if(e){S.auth.err=e;render();return}S.auth.invite.name=v.name.trim();S.auth.err='';S.auth.view='mfasetup';S.auth.codes=null;render()},
+ mfasetup(v){if((v.code||'').trim()!==OTP){S.auth.err='That code didn’t match. Check the time on your phone and try again.';render();return}S.auth.err='';S.auth.codes=Array.from({length:8},(_,i)=>['K7Q2','M4XP','T9LD','B2RW','H6NC','P3VZ','D8FJ','W5GA'][i]+'-'+(2026+i*37));render()},
+ force(v){if(v.cur!==PW){S.auth.err='Current password is incorrect.';render();return}const e=pwErr(v);if(e){S.auth.err=e;render();return}if(v.pw===PW){S.auth.err='Choose a password you haven’t used before.';render();return}S.auth.err='';signIn(S.auth.acct)},
+ chpw(v){const el=document.getElementById('pp-err');if(v.cur!==PW){el.textContent='Current password is incorrect.';return}const e=pwErr(v);if(e){el.textContent=e;return}S.sessions=1;audit('Password changed',S.user.email);toast('Password updated. Other sessions were signed out.');render()},
+ tpl(v){const i=S.sel?Number(S.sel):0;S.data.tpl[i].body=v.body;audit('Template saved',S.data.tpl[i].k);toast('Template saved');render()},
+ modal(v,form){const m=S.modal;for(const f of(m.fields||[]))if(f.req&&!String(v[f.id]||'').trim()){form.querySelector('#mf-err').textContent=f.label+' is required.';return}
+  const r=CB?CB(v,form):true;if(typeof r==='string'){form.querySelector('#mf-err').textContent=r;return}if(S.modal===m){S.modal=null;CB=null;renderOverlays()}}
+};
+function pwErr(v){if(pwRules(v.pw).some(r=>!r[1]))return'Your new password doesn’t meet every rule yet.';if(v.pw!==v.pw2)return'The two passwords don’t match.';return''}
+
+/* ------------------------------------------------------------------ events */
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');
+ if(g&&!e.target.closest('[data-act]')){e.preventDefault();if(!S.user){toast('Sign in first');return}S.modal=null;nav(g.dataset.go,g.dataset.sel||null);return}
+ const a=e.target.closest('[data-act]');
+ if(a&&A[a.dataset.act]){if(a.tagName==='INPUT'&&a.type==='checkbox'){}else e.preventDefault();A[a.dataset.act](a.dataset.id,a,e);return}
+ if(S.menu&&!e.target.closest('.menu')){S.menu=null;render()}
+});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const v={};new FormData(f).forEach((x,k)=>v[k]=x);F[f.dataset.form](v,f)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.pw){const rs=pwRules(t.value),n=rs.filter(r=>r[1]).length;const ul=document.getElementById('pwr'),m=document.getElementById('pwm');if(ul)ul.innerHTML=rs.map(r=>`<li class="${r[1]?'ok':''}">${r[0]}</li>`).join('');if(m)m.style.width=n*20+'%'}
+ if(t.dataset.q&&t.tagName==='INPUT'){S.q[t.dataset.q]=t.value;render()}
+ if(t.dataset.tf){const [c,k]=split(t.dataset.tf);const w=S.data.tariffs.find(x=>x.s==='Draft');if(w&&t.value!==''){w.rows[c][k]=Math.max(0,Number(t.value))}}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.q&&t.tagName==='SELECT'){S.q[t.dataset.q]=t.value;render()}
+ if(t.dataset.an){S.an[t.dataset.an]=t.dataset.an==='range'?Number(t.value):t.value;render()}
+ if(t.dataset.tf){audit('Tariff draft edited',t.dataset.tf.replace('|',' ')+' = '+t.value);render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.modal)A.mclose();else if(S.spec){S.spec=false;renderOverlays()}else if(S.menu){S.menu=null;render()}}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(S.user&&!S.preview&&mod(h)&&h!==S.route)nav(h);else if(!S.user&&h.startsWith('au-')&&AUTH[h.slice(3)]&&h.slice(3)!==S.auth.view&&h.slice(3)!=='forbidden'){S.auth.view=h.slice(3);render()}});
+
+/* ------------------------------------------------------------------ boot */
+function start(data){
+ S=data&&data.S?data.S:fresh();
+ if(!(data&&data.S)){const h=location.hash.slice(1);if(h.startsWith('au-')&&AUTH[h.slice(3)]&&h!=='au-forbidden')S.auth.view=h.slice(3);else if(mod(h)){S.auth.redirect=h}}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){new MutationObserver(()=>document.querySelectorAll('animateMotion').forEach(n=>n.remove())).observe(document.getElementById('app'),{childList:true})}
+ render()}
+try{window.claude?.hot?.snapshot(()=>({S}))}catch(e){}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+})();
+</script>
+</body>
+</html>
