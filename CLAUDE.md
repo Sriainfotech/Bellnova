@@ -31,7 +31,7 @@ Web (`bellnova-web/<app>`): `npm run dev`, `npm run format:check`, `npm run lint
 After an API change: `npm run build` in the backend, export `docs/api/openapi.json` from the running backend, then
 `npm run api:generate` in each web app. Local services: `docs/development/SETUP.md`.
 
-## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2, 3 and 4 built)
+## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2, 3, 4 and 5 built)
 
 Roadmap: `docs/roadmap/belnova-admin-console-roadmap.html`. One prompt per phase: `docs/prompts/phase-N.md`.
 Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/phase-N-report.md`, every decision in
@@ -74,7 +74,26 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   `platform.finance.manage|approve`; A-09 does not list them. No cancellation charge without a signed-off rule. Open:
   a refund does not yet reverse revenue or partner payable (needs the refund policy, OQ-019; Phase 5). Money shown comes
   from the API in paise; the UI turns typed rupees into paise (`finance/labels.ts`). Decisions: P4-D1 to P4-D16.
+- **Settlement and reconciliation (phase 5)**: F-07 settlements, F-08 reconciliation, F-09 reports. A cycle is opened
+  with `periodStart`, `periodEnd`, `payoutDate` (no default exists) and runs OPEN → CALCULATED → APPROVED → PAID
+  (`settlement-rules.ts`). Calculate is idempotent (one DRAFT batch per eligible partner; others listed as `skipped`);
+  a suspended partner's batch is held automatically. A held batch keeps status DRAFT, is skipped by cycle approve and
+  paid, and is released or handled one by one. Adjustments (signed, reason) are posted as ledger entries only when the
+  batch is approved (`SETTLEMENT_ADJUSTMENT`); paid posts `SETTLEMENT_PAYOUT`. Cycle and batch approve and paid need
+  `Idempotency-Key`; with `MAKER_CHECKER_ENABLED` the approver must not be the calculator or batch creator (403). The
+  bank sits behind `BankPayoutAdapter`; `PAYOUT_PROVIDER` is `none` or `test` (`test` refused in staging/production,
+  labelled "Mock bank payout (development)" in the UI); an adapter failure is 502 and changes nothing. E5.12 (Fleet
+  Portal statement) is additive only; a suspended organisation's own members get 403. Gateway file (D-22): JSON
+  `{fileName, content}` (not multipart), CSV `provider_reference,amount_paise,settled_on`, 1 MB / 5,000 rows,
+  SHA-256 unique (409), format in `docs/api/GATEWAY_SETTLEMENT_FILE_FORMAT.md`. Exceptions `UNKNOWN_REFERENCE`,
+  `AMOUNT_MISMATCH`, `NOT_CAPTURED`; resolving needs an action and a reason, and `ADJUST_LEDGER` is a normal ledger
+  adjustment (PENDING under maker-checker). Not offered on purpose: "record gateway charge as expense" and "refund
+  unknown payment". Reports (`gst`, `revenue-by-category`, `partner-payables`, `payment-failures`) are JSON or CSV
+  (RFC 4180, formula guard), at most 366 days, and every generation is audited. Dates are checked as real calendar
+  days. Open: a refund still does not reverse revenue or partner payable (OQ-019). Decisions: P5-D1 to P5-D16.
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
+
+- **Known gaps** are listed in `docs/KNOWN_UNRESOLVED_GAPS.md` (for example G-01: several Phase 5 actions are audited without a reason). Add new ones there; do not hide them in a report.
 
 ## Working style
 
@@ -111,6 +130,13 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   backend on port 3000 (`MFA_ENFORCED=true`, `MAKER_CHECKER_ENABLED=true`, `DEV_OTP_CODE` equal to `E2E_DEV_OTP`) and a
   **fresh `*_test` database per full run**: `finance.spec.ts` consumes the seeded capture, hospital invoice, adjustment
   and cancellation-rule scenarios. Do not edit `.env` to change the OTP: override it in the shell.
+- Phase 5 verification: Jest e2e suites share one database, so assert on your own fixtures or a before/after delta, not
+  absolute totals. Playwright also needs `PAYOUT_PROVIDER=test` on the backend (set it in the shell, not `.env`) and a
+  fresh `*_test` database; `settlement.spec.ts` consumes the seeded captured payment and runs
+  `scripts/demo-gateway-file.mjs` (`npm run test-support:demo-gateway-file`, local databases only) to write the gateway
+  file it uploads. `next build` inlines `NEXT_PUBLIC_API_BASE_URL`, so build the web app with the port you will use.
+  Seeded users have no `display_name`, so names in responses can be null. Helpers that take one stable `api` object
+  apply here too (`useResource`).
 - Phase 4 gotchas: Nest swagger schema names are global, so two DTO classes with the same name break the contract
   (rename one); `nullable: true` with an `enum` fails the contract validator (use `type: String`). Pages that call
   `useSearchParams` need a Suspense boundary for `next build`. Heredocs containing `₹` or backticks break the Bash
