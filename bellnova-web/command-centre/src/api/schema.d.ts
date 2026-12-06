@@ -1603,7 +1603,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fleet owner: partner ledger balance, unsettled trips and payout batches */
+        /** Fleet owner: partner ledger balance, unsettled trips, payout batches, cycles, holds and adjustments (read-only, E5.12) */
         get: operations["PartnerBillingController_statement_v1"];
         put?: never;
         post?: never;
@@ -1895,6 +1895,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Approve one settlement batch. Idempotency-Key required. The person who created the batch cannot approve it when maker-checker is on. A batch on hold is refused (E5.08) */
         post: operations["FinanceController_approve_v1"];
         delete?: never;
         options?: never;
@@ -1911,7 +1912,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Mark one approved batch paid with the bank reference finance typed. Idempotency-Key required. A batch on hold is refused (E5.10) */
         post: operations["FinanceController_paid_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlements/{batchId}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a batch on hold, or release it. A reason is required both ways. A held batch is left out of approval and payout (E5.06) */
+        post: operations["FinanceController_hold_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlements/{batchId}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a signed adjustment to a DRAFT batch. A reason is required. It becomes new ledger entries when the batch is approved (E5.05) */
+        post: operations["FinanceController_adjustBatch_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1925,6 +1961,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** A partner statement as finance sees it (E5.11) */
         get: operations["FinanceController_statement_v1"];
         put?: never;
         post?: never;
@@ -1941,7 +1978,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoices vs payments vs ledger; exceptions queue */
+        /** Invoices vs payments vs ledger, with the ones that disagree and whether the ledger balances (E5.13) */
         get: operations["FinanceController_reconciliation_v1"];
         put?: never;
         post?: never;
@@ -2252,6 +2289,178 @@ export interface paths {
         put?: never;
         /** Reject a waiting adjustment; nothing is posted. Not its maker (E4.37) */
         post: operations["FinanceConsoleController_rejectAdjustment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlement-cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settlement cycles with status and totals, newest first (E5.01) */
+        get: operations["SettlementCyclesController_list_v1"];
+        put?: never;
+        /** Open a settlement cycle for a period. Finance chooses the period and the payout date; nothing is defaulted (E5.02) */
+        post: operations["SettlementCyclesController_open_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlement-cycles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One cycle with its partner batches, holds and adjustments (E5.20, added in Phase 5) */
+        get: operations["SettlementCyclesController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlement-cycles/{id}/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create one DRAFT batch per partner with something due. Repeating it creates nothing twice. A suspended partner starts on hold (E5.03) */
+        post: operations["SettlementCyclesController_calculate_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlement-cycles/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve every batch that is not on hold. Idempotency-Key required. The person who calculated the cycle cannot approve it when maker-checker is on (E5.07) */
+        post: operations["SettlementCyclesController_approve_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/settlement-cycles/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the payout file through the bank adapter (a mock until a bank is configured) and record its reference. Idempotency-Key required. 502 when the bank refuses (E5.09) */
+        post: operations["SettlementCyclesController_paid_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reconciliation/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imported gateway files, newest first (E5.19, added in Phase 5) */
+        get: operations["ReconciliationController_imports_v1"];
+        put?: never;
+        /** Import a gateway settlement file (CSV text, header provider_reference,amount_paise,settled_on) and match its rows to captured payments. The same file twice is 409 (E5.14) */
+        post: operations["ReconciliationController_importFile_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reconciliation/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and resolved reconciliation exceptions, open first (E5.15) */
+        get: operations["ReconciliationController_exceptions_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reconciliation/exceptions/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an exception with an action and a reason. Any money effect is a new ledger adjustment, never an edit (E5.16) */
+        post: operations["ReconciliationController_resolve_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The finance reports that can be generated (E5.17) */
+        get: operations["FinanceReportsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Generate a report for a period as JSON (default) or as a CSV file (format=csv). Each generation is audited (E5.18) */
+        get: operations["FinanceReportsController_generate_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4351,6 +4560,72 @@ export interface components {
         CrewCashDto: {
             amountPaise: number;
         };
+        StatementEntry: {
+            /** @description Ledger entry id. */
+            entryId: string;
+            bookingId: string | null;
+            /** @description Signed whole paise. */
+            amountPaise: number;
+            /** @example INVOICE */
+            type: string;
+            at: string;
+        };
+        StatementBatch: {
+            id: string;
+            /** @example 2026-11-30 */
+            cutoffDate: string;
+            /**
+             * @description DRAFT, APPROVED or PAID.
+             * @example PAID
+             */
+            status: string;
+            totalPayablePaise: number;
+            entryCount: number;
+            payoutReference: string | null;
+            createdAt: string;
+            paidAt: string | null;
+            /** @description Added in Phase 5. */
+            cycleId: string | null;
+            /** @description Added in Phase 5. A held batch is not paid until it is released. */
+            held: boolean;
+            /** @description Added in Phase 5. */
+            holdReason: string | null;
+            /** @description Added in Phase 5. Signed whole paise. */
+            adjustmentPaise: number;
+            /** @description Added in Phase 5. Total plus adjustments, in paise. */
+            payoutPaise: number;
+        };
+        StatementCycle: {
+            id: string;
+            /** @example 2026-11-01 */
+            periodStart: string;
+            /** @example 2026-11-30 */
+            periodEnd: string;
+            /** @example 2026-12-02 */
+            payoutDate: string;
+            /** @example PAID */
+            status: string;
+            bankReference: string | null;
+        };
+        StatementAdjustment: {
+            id: string;
+            batchId: string;
+            /** @description Signed whole paise. */
+            amountPaise: number;
+            reason: string;
+            createdAt: string;
+        };
+        SettlementStatementResponse: {
+            organizationId: string;
+            /** @description What the ledger says is owed to the partner, in paise. */
+            balancePaise: number;
+            unsettled: components["schemas"]["StatementEntry"][];
+            batches: components["schemas"]["StatementBatch"][];
+            /** @description Added in Phase 5. */
+            cycles: components["schemas"]["StatementCycle"][];
+            /** @description Added in Phase 5. */
+            adjustments: components["schemas"]["StatementAdjustment"][];
+        };
         TariffPlanResponse: {
             id: string;
             name: string;
@@ -4635,6 +4910,75 @@ export interface components {
         PayoutDto: {
             /** @example UTR123456789 */
             payoutReference: string;
+            /** @description A note recorded in the audit log. */
+            reason?: string;
+        };
+        HoldBatchDto: {
+            /** @description true puts the batch on hold, false releases it. */
+            held: boolean;
+            /** @description Why. Required for a hold and for a release; audited. */
+            reason: string;
+        };
+        SettlementAdjustmentRow: {
+            id: string;
+            batchId: string;
+            /** @description Signed whole paise. */
+            amountPaise: number;
+            reason: string;
+            createdAt: string;
+        };
+        SettlementBatchLine: {
+            id: string;
+            organizationId: string;
+            /** @description The partner organisation name. */
+            organizationName: string;
+            /** @example 2026-11-30 */
+            cutoffDate: string;
+            /**
+             * @description DRAFT, APPROVED or PAID.
+             * @example DRAFT
+             */
+            status: string;
+            entryCount: number;
+            /** @description Sum of the settled partner-payable entries, in paise. */
+            totalPayablePaise: number;
+            /** @description Signed sum of the adjustments, in paise. */
+            adjustmentPaise: number;
+            /** @description What is paid: total plus adjustments, in paise. */
+            payoutPaise: number;
+            held: boolean;
+            holdReason: string | null;
+            payoutReference: string | null;
+            adjustments: components["schemas"]["SettlementAdjustmentRow"][];
+        };
+        BatchAdjustmentDto: {
+            /**
+             * @description Signed whole paise, never zero. Positive pays the partner more, negative pays less. Posted to the ledger when the batch is approved.
+             * @example -2500
+             */
+            amountPaise: number;
+            /** @description Why. Required; audited. */
+            reason: string;
+        };
+        ReconciliationInvoiceRow: {
+            /** @example BN/2026-27/000001 */
+            invoiceNumber: string;
+            bookingId: string;
+            /** @description Invoice total in paise. */
+            totalPaise: number;
+            /** @description Captured payments less refunds, in paise. */
+            paidPaise: number;
+            /** @description What the ledger says is still receivable, in paise. */
+            receivablePaise: number;
+            /** @example PAID */
+            paymentStatus: string;
+            /** @description Empty when the three records agree. */
+            issues: string[];
+        };
+        ReconciliationSummaryResponse: {
+            /** @description True when the debit side of the ledger equals the credit side. */
+            ledgerBalanced: boolean;
+            invoices: components["schemas"]["ReconciliationInvoiceRow"][];
         };
         FinanceKpis: {
             /** @description Captured money, net of refunds */
@@ -4954,6 +5298,228 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "APPROVED" | "REJECTED";
+        };
+        SettlementCycleSummary: {
+            id: string;
+            /** @example 2026-11-01 */
+            periodStart: string;
+            /** @example 2026-11-30 */
+            periodEnd: string;
+            /** @example 2026-12-02 */
+            payoutDate: string;
+            /**
+             * @description OPEN, CALCULATED, APPROVED or PAID.
+             * @example OPEN
+             */
+            status: string;
+            batchCount: number;
+            heldCount: number;
+            totalPayablePaise: number;
+            adjustmentPaise: number;
+            payoutPaise: number;
+            calculatedAt: string | null;
+            approvedAt: string | null;
+            paidAt: string | null;
+            /** @description The payout file reference from the bank adapter. */
+            bankReference: string | null;
+            /** @description Which payout adapter paid it. */
+            bankAdapter: string | null;
+            /** @description Who calculated it (display name). */
+            calculatedBy: string | null;
+            /** @description Who approved it (display name). */
+            approvedBy: string | null;
+        };
+        SettlementCyclePage: {
+            items: components["schemas"]["SettlementCycleSummary"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        SettlementCycleDetail: {
+            id: string;
+            /** @example 2026-11-01 */
+            periodStart: string;
+            /** @example 2026-11-30 */
+            periodEnd: string;
+            /** @example 2026-12-02 */
+            payoutDate: string;
+            /**
+             * @description OPEN, CALCULATED, APPROVED or PAID.
+             * @example OPEN
+             */
+            status: string;
+            batchCount: number;
+            heldCount: number;
+            totalPayablePaise: number;
+            adjustmentPaise: number;
+            payoutPaise: number;
+            calculatedAt: string | null;
+            approvedAt: string | null;
+            paidAt: string | null;
+            /** @description The payout file reference from the bank adapter. */
+            bankReference: string | null;
+            /** @description Which payout adapter paid it. */
+            bankAdapter: string | null;
+            /** @description Who calculated it (display name). */
+            calculatedBy: string | null;
+            /** @description Who approved it (display name). */
+            approvedBy: string | null;
+            batches: components["schemas"]["SettlementBatchLine"][];
+            /**
+             * @description The payout adapter now configured: mock (development), live, or not_configured. A mock moves no money.
+             * @example mock
+             */
+            payoutAdapterMode: string;
+        };
+        OpenCycleDto: {
+            /**
+             * @description First day of the period (inclusive).
+             * @example 2026-11-01
+             */
+            periodStart: string;
+            /**
+             * @description Last day of the period (inclusive). Not in the future.
+             * @example 2026-11-30
+             */
+            periodEnd: string;
+            /**
+             * @description The day finance intends to pay. Chosen by finance; there is no default.
+             * @example 2026-12-02
+             */
+            payoutDate: string;
+        };
+        SkippedPartner: {
+            organizationId: string;
+            organizationName: string;
+            /** @description Why no batch was made for this partner. */
+            reason: string;
+        };
+        CalculateCycleResponse: {
+            cycle: components["schemas"]["SettlementCycleDetail"];
+            /** @description Batches created by this call (0 when it was repeated). */
+            createdBatches: number;
+            skipped: components["schemas"]["SkippedPartner"][];
+        };
+        ImportGatewayFileDto: {
+            /** @example gateway_settlement_2026-12-02.csv */
+            fileName: string;
+            /** @description The text of the CSV file (header provider_reference,amount_paise,settled_on). At most 1 MB and 5,000 rows. */
+            content: string;
+        };
+        ReconImportResponse: {
+            id: string;
+            fileName: string;
+            rowCount: number;
+            matchedCount: number;
+            exceptionCount: number;
+            /** @description Exceptions of this file that are still open. */
+            openExceptions: number;
+            /** @description Display name of the person who imported it; null when they have none. */
+            importedBy: string | null;
+            importedAt: string;
+        };
+        ReconExceptionResponse: {
+            id: string;
+            importId: string;
+            importFileName: string;
+            /**
+             * @description UNKNOWN_REFERENCE, AMOUNT_MISMATCH or NOT_CAPTURED.
+             * @example AMOUNT_MISMATCH
+             */
+            kind: string;
+            providerReference: string;
+            bookingId: string | null;
+            /** @description Booking reference, a link target for F-04.2. */
+            bookingReference: string | null;
+            /** @description What the gateway file says, in paise. */
+            fileAmountPaise: number;
+            /** @description What this system has, in paise. */
+            paymentAmountPaise: number | null;
+            details: string;
+            /**
+             * @description OPEN or RESOLVED.
+             * @example OPEN
+             */
+            status: string;
+            /** @description The resolutions that fit this exception. */
+            allowedActions: string[];
+            resolutionAction: string | null;
+            resolutionReason: string | null;
+            resolutionAdjustmentId: string | null;
+            /** @description Display name of the resolver. */
+            resolvedBy: string | null;
+            resolvedAt: string | null;
+            createdAt: string;
+        };
+        ImportResultResponse: {
+            import: components["schemas"]["ReconImportResponse"];
+            exceptions: components["schemas"]["ReconExceptionResponse"][];
+        };
+        ReconImportPage: {
+            items: components["schemas"]["ReconImportResponse"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        ReconExceptionPage: {
+            items: components["schemas"]["ReconExceptionResponse"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description Open exceptions across every file. */
+            open: number;
+        };
+        ResolveExceptionDto: {
+            /**
+             * @description Unknown reference: LINK_TO_BOOKING, ESCALATE_TO_GATEWAY, ACKNOWLEDGE. Amount mismatch or not captured: DISPUTE_WITH_GATEWAY, ADJUST_LEDGER, ACKNOWLEDGE.
+             * @enum {string}
+             */
+            action: "ACKNOWLEDGE" | "DISPUTE_WITH_GATEWAY" | "ADJUST_LEDGER" | "LINK_TO_BOOKING" | "ESCALATE_TO_GATEWAY";
+            /** @description Why. Required; audited. */
+            reason: string;
+            /** @description For LINK_TO_BOOKING: the booking reference, for example FDM00001. */
+            bookingReference?: string;
+            /** @description For ADJUST_LEDGER: at least two balanced lines. They become a ledger adjustment (second approver when maker-checker is on). */
+            lines?: components["schemas"]["AdjustmentLineDto"][];
+        };
+        ResolveResultResponse: {
+            exception: components["schemas"]["ReconExceptionResponse"];
+            /** @description For ADJUST_LEDGER: PENDING (waits for a second person on F-06) or POSTED. Otherwise null. */
+            adjustmentOutcome: string | null;
+        };
+        ReportInfoResponse: {
+            /** @example gst */
+            key: string;
+            /** @example GST summary */
+            title: string;
+            description: string;
+        };
+        ReportColumnResponse: {
+            /** @example tax_paise */
+            key: string;
+            /** @example Tax */
+            label: string;
+            /**
+             * @description text, date, count or paise (whole paise).
+             * @example paise
+             */
+            kind: string;
+        };
+        ReportResponse: {
+            key: string;
+            title: string;
+            from: string;
+            to: string;
+            generatedAt: string;
+            /** @description True when the figures rest on values nobody has signed off yet (a placeholder tariff is published). */
+            placeholder: boolean;
+            columns: components["schemas"]["ReportColumnResponse"][];
+            /** @description One object per row, keyed by column key. */
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /** @description False when the row limit cut the report short. */
+            complete: boolean;
         };
         LanguageDto: {
             /** @enum {string} */
@@ -7730,7 +8296,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementResponse"];
+                };
             };
         };
     };
@@ -8152,13 +8720,20 @@ export interface operations {
     FinanceController_approve_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the action. */
+                "Idempotency-Key": string;
+            };
             path: {
                 batchId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -8171,7 +8746,10 @@ export interface operations {
     FinanceController_paid_v1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the action. */
+                "Idempotency-Key": string;
+            };
             path: {
                 batchId: string;
             };
@@ -8191,6 +8769,56 @@ export interface operations {
             };
         };
     };
+    FinanceController_hold_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldBatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementBatchLine"];
+                };
+            };
+        };
+    };
+    FinanceController_adjustBatch_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchAdjustmentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementBatchLine"];
+                };
+            };
+        };
+    };
     FinanceController_statement_v1: {
         parameters: {
             query?: never;
@@ -8206,7 +8834,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementResponse"];
+                };
             };
         };
     };
@@ -8225,7 +8855,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ReconciliationSummaryResponse"];
+                };
             };
         };
     };
@@ -8667,6 +9299,291 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdjustmentDecisionResponse"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "OPEN" | "CALCULATED" | "APPROVED" | "PAID";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementCyclePage"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCycleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementCycleDetail"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementCycleDetail"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_calculate_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculateCycleResponse"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_approve_v1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the action. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementCycleDetail"];
+                };
+            };
+        };
+    };
+    SettlementCyclesController_paid_v1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique per attempt (8 to 128 characters). A retry with the same key returns the first result and never repeats the action. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalReasonDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementCycleDetail"];
+                };
+            };
+        };
+    };
+    ReconciliationController_imports_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconImportPage"];
+                };
+            };
+        };
+    };
+    ReconciliationController_importFile_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportGatewayFileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResultResponse"];
+                };
+            };
+        };
+    };
+    ReconciliationController_exceptions_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "OPEN" | "RESOLVED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconExceptionPage"];
+                };
+            };
+        };
+    };
+    ReconciliationController_resolve_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveExceptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveResultResponse"];
+                };
+            };
+        };
+    };
+    FinanceReportsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportInfoResponse"][];
+                };
+            };
+        };
+    };
+    FinanceReportsController_generate_v1: {
+        parameters: {
+            query: {
+                /** @description First day of the period (inclusive). */
+                from: string;
+                /** @description Last day of the period (inclusive). */
+                to: string;
+                /** @description json returns the report as data; csv returns an RFC 4180 file. */
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                    "text/csv": components["schemas"]["ReportResponse"];
                 };
             };
         };
