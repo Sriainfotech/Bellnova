@@ -31,7 +31,7 @@ Web (`bellnova-web/<app>`): `npm run dev`, `npm run format:check`, `npm run lint
 After an API change: `npm run build` in the backend, export `docs/api/openapi.json` from the running backend, then
 `npm run api:generate` in each web app. Local services: `docs/development/SETUP.md`.
 
-## Admin / Finance Console (in progress, phases 1 to 6; phases 1, 2, 3, 4 and 5 built)
+## Admin / Finance Console (phases 1 to 6 built; release gates in `docs/deployment/GO_LIVE_CHECKLIST.md`)
 
 Roadmap: `docs/roadmap/belnova-admin-console-roadmap.html`. One prompt per phase: `docs/prompts/phase-N.md`.
 Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/phase-N-report.md`, every decision in
@@ -91,6 +91,30 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   unknown payment". Reports (`gst`, `revenue-by-category`, `partner-payables`, `payment-failures`) are JSON or CSV
   (RFC 4180, formula guard), at most 366 days, and every generation is audited. Dates are checked as real calendar
   days. Open: a refund still does not reverse revenue or partner payable (OQ-019). Decisions: P5-D1 to P5-D16.
+- **Analytics and release (phase 6)**: N-01 to N-08 under `/analytics/*`, endpoints E6.01 to E6.12 (E6.12
+  `GET /analytics/access` is what the UI uses to decide which screens to offer). Days are IST calendar days (D-23);
+  ranges 7d/30d/90d end today. Finished days come from `analytics_daily_metrics`, filled by the daily rollup
+  (`JobRunner` key `analytics.daily-rollup`, `ANALYTICS_ROLLUP_INTERVAL_MINUTES`, 0 = off); today and days not yet
+  summarised are worked out live by the same SQL and the screens list them. The timer looks back 7 days only: run
+  `npm run analytics:backfill -- --from=<date>` for older days, **and before go-live** (with nothing summarised, several
+  90-day views take 0.8 to 1.7 s, over the 800 ms budget). Even summarised, overview and supply miss the budget on a
+  30,000-booking volume database because the live eligible-vehicle count evaluates every vehicle (G-18, P6-07 not met). Range medians are sample-weighted medians of daily medians (G-14). One permission
+  (`platform.analytics.read`) plus a per-view role table (`VIEW_ACCESS` in `analytics-rules.ts`). Money is paise and
+  the finance fields are absent, not zero, without `platform.finance.read`. The zone filter is accepted and not applied
+  (G-12). No on-time target exists (`onTimePercent: null`, OQ-020 for money rules). No phone, email or complaint text
+  in any analytics view or CSV (tested). Saved views and CSV exports are audited (`analytics.view_saved`,
+  `analytics.exported`); there are no scheduled exports (G-15).
+  Release gates: `test/authz-matrix.e2e-spec.ts` discovers every route from controller metadata, checks 12 personas
+  against the role tables and pins the public routes (`EXPECTED_PUBLIC`); `AUTHZ_MATRIX_OUT=<path>` regenerates
+  `docs/security/AUTHZ_MATRIX.md`. A new unauthenticated route fails the build until reviewed. Performance:
+  `scripts/perf-history.sql` (databases ending `_test` or `_perf` only) then `node scripts/perf-budget.mjs` (lists
+  p95 < 300 ms, analytics p95 < 800 ms; budgets from the prompt, not client SLAs). Restore drill:
+  `infrastructure/scripts/backup-restore-drill.ps1 -Source <db> [-GoldenPath]` (dump, restore into `<db>_drill`, row
+  counts, migrations, audit chain, analytics; `-GoldenPath` runs the full Playwright suite on the copy). The runbook is
+  `docs/deployment/RUNBOOK.md`; the security review is `docs/security/RELEASE_SECURITY_REVIEW.md`. `seed:admin-demo`
+  now also seeds 35 deterministic days of analytics history (money marked `analytics-demo`, 10% platform share is a
+  PLACEHOLDER). Decisions: P6-D1 to P6-D24. New gaps: G-12 to G-19 (including G-17: no dependency vulnerability scan,
+  deliberately, because `npm audit` would send the dependency tree to an outside service).
 - **Demo data** is fictional (+9199999xxxxx numbers). `seed:admin-demo` is re-runnable and resets demo two-step.
 
 - **Known gaps** are listed in `docs/KNOWN_UNRESOLVED_GAPS.md` (for example G-01: several Phase 5 actions are audited without a reason). Add new ones there; do not hide them in a report.
@@ -137,6 +161,16 @@ Per phase: a plan in `docs/phases/phase-N-plan.md`, a report in `docs/phases/pha
   file it uploads. `next build` inlines `NEXT_PUBLIC_API_BASE_URL`, so build the web app with the port you will use.
   Seeded users have no `display_name`, so names in responses can be null. Helpers that take one stable `api` object
   apply here too (`useResource`).
+- Phase 6 verification: the local OTP limit is 5 requests an hour per number (max 50 allowed; cooldown may be 0):
+  repeated sign-ins from drills or browser runs give 429, so override `OTP_MAX_REQUESTS_PER_HOUR` and
+  `OTP_RESEND_COOLDOWN_SECONDS` in the shell, never in `.env`. Use your own ports (for example 3100/3103) when another
+  process holds 3000. Jest authz and analytics suites need `DEV_OTP_CODE=246810 OTP_LENGTH=6 E2E_DATABASE_NAME=<*_test>`
+  and `--forceExit`. On Windows, `Start-Process` cannot launch `npx` (a shim): start `node <package>/bin/...` instead.
+  A background task's "exit 0" can be the trailing `tail`: read the log. The demo dispatcher has no authenticator.
+- Screen help: every console screen needs an entry in `admin-finance/src/screens/guides.ts` (what it is for, who uses it, where its
+  data comes from, what to do); `ScreenHeader` shows it and `guides.test.ts` fails without it. Use `EmptyRow` for an empty list: keep the
+  original sentence as the title and say why it is empty. Words only: say honestly when the data is created somewhere that is not built
+  (Fleet Portal, Hospital Portal, mobile apps).
 - Phase 4 gotchas: Nest swagger schema names are global, so two DTO classes with the same name break the contract
   (rename one); `nullable: true` with an `enum` fails the contract validator (use `type: String`). Pages that call
   `useSearchParams` need a Suspense boundary for `next build`. Heredocs containing `₹` or backticks break the Bash
