@@ -7,6 +7,7 @@ import { unwrap } from '@/api/errors';
 import { useSession } from '@/auth/session-provider';
 import { Pager } from '@/compliance/parts';
 import { useDebounced } from '@/compliance/use-debounced';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { useResource } from '@/ui/use-resource';
 import {
@@ -86,9 +87,10 @@ export function PaymentsScreen() {
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>No payments match.</td>
-                </tr>
+                <EmptyRow colSpan={7} title="No payments match.">
+                  A payment is created when a booking is paid. Bookings are made in the patient and
+                  hospital apps, so this stays empty on a new system.
+                </EmptyRow>
               ) : (
                 data.items.map((p) => (
                   <tr key={p.bookingId}>

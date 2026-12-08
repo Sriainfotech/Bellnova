@@ -1,0 +1,463 @@
+/* Analytics screens. Uses the shared semantic tokens, so light and dark both work. Presentation only. */
+.analytics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-4);
+  align-items: flex-end;
+  margin: var(--bn-space-4) 0;
+  padding: var(--bn-space-4);
+  background: var(--bn-color-surface);
+  border: 1px solid var(--bn-color-border-default);
+  border-radius: var(--bn-radius-lg);
+}
+.analytics-controls .field {
+  margin: 0;
+}
+
+/* Sub-navigation: a segmented row of pills. The current screen is filled. */
+.analytics-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-2);
+  margin: 0 0 var(--bn-space-4);
+  padding: 0;
+  list-style: none;
+}
+.analytics-nav a {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--bn-color-border-default);
+  border-radius: var(--bn-radius-pill);
+  background: var(--bn-color-surface);
+  color: var(--bn-color-text-secondary);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition:
+    background-color var(--bn-duration-fast, 120ms) var(--bn-ease-standard, ease),
+    border-color var(--bn-duration-fast, 120ms) var(--bn-ease-standard, ease);
+}
+.analytics-nav a:hover {
+  background: var(--bn-color-surface-muted);
+  border-color: var(--bn-color-border-strong);
+}
+.analytics-nav a[aria-current='page'] {
+  background: var(--bn-steel-600);
+  border-color: var(--bn-steel-600);
+  color: #fff;
+  font-weight: 600;
+}
+
+.analytics-save {
+  margin: var(--bn-space-2) 0 var(--bn-space-4);
+}
+.analytics-save summary {
+  cursor: pointer;
+}
+.analytics-definitions dt {
+  font-weight: 600;
+  margin-top: var(--bn-space-2);
+}
+.analytics-definitions dd {
+  margin: 0;
+  color: var(--bn-color-text-muted);
+}
+
+/* A chart is a card: title, plot, then the table view of the same figures. */
+.chart {
+  margin: var(--bn-space-4) 0;
+  max-width: 1040px;
+  padding: var(--bn-space-4) var(--bn-space-5);
+  background: var(--bn-color-surface);
+  border: 1px solid var(--bn-color-border-default);
+  border-radius: var(--bn-radius-lg);
+  box-shadow: var(--bn-shadow-xs);
+}
+.chart figcaption {
+  font-weight: 600;
+  margin-bottom: var(--bn-space-2);
+  color: var(--bn-color-text-primary);
+}
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart-grid {
+  stroke: var(--bn-color-border-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart-tick {
+  fill: var(--bn-color-text-muted);
+  font-size: 12px;
+  font-family: var(--bn-font);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--bn-viz-1);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart-mark {
+  fill: var(--bn-viz-1);
+}
+.chart-dot {
+  fill: var(--bn-viz-1);
+  stroke: var(--bn-color-surface);
+  stroke-width: 2;
+}
+.chart-stop {
+  stop-color: var(--bn-viz-1);
+}
+.chart-line.s2,
+.chart-dot.s2 {
+  stroke: var(--bn-viz-2);
+}
+.chart-dot.s2,
+.chart-mark.s2 {
+  fill: var(--bn-viz-2);
+}
+.chart-line.s3 {
+  stroke: var(--bn-viz-3);
+}
+.chart-dot.s3,
+.chart-mark.s3 {
+  fill: var(--bn-viz-3);
+}
+.chart-line.s4 {
+  stroke: var(--bn-viz-4);
+}
+.chart-dot.s4,
+.chart-mark.s4 {
+  fill: var(--bn-viz-4);
+}
+.chart-dot.s2 {
+  stroke: var(--bn-color-surface);
+}
+.chart-stop.s2 {
+  stop-color: var(--bn-viz-2);
+}
+.chart-stop.s3 {
+  stop-color: var(--bn-viz-3);
+}
+.chart-stop.s4 {
+  stop-color: var(--bn-viz-4);
+}
+.chart-band {
+  fill: var(--bn-color-chart-track);
+  opacity: 0.55;
+}
+.chart-empty {
+  color: var(--bn-color-text-muted);
+}
+.chart-table summary {
+  cursor: pointer;
+  color: var(--bn-color-text-link);
+}
+.chart-table table {
+  border-collapse: collapse;
+  margin-top: var(--bn-space-2);
+  font-size: 0.9rem;
+}
+.chart-table th,
+.chart-table td {
+  border-bottom: 1px solid var(--bn-color-border-subtle);
+  padding: 4px 12px;
+  text-align: left;
+}
+
+.bars {
+  list-style: none;
+  margin: var(--bn-space-2) 0 0;
+  padding: 0;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr minmax(4rem, auto);
+  gap: var(--bn-space-3);
+  align-items: center;
+  padding: 5px 0;
+}
+.bars-track {
+  background: var(--bn-color-chart-track);
+  border-radius: var(--bn-radius-pill);
+  height: 0.75rem;
+  display: block;
+  overflow: hidden;
+}
+.bars-fill {
+  background: var(--bn-viz-1);
+  border-radius: var(--bn-radius-pill);
+  height: 100%;
+  display: block;
+}
+.bars-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .chart {
+    padding: var(--bn-space-3);
+  }
+  .bars li {
+    grid-template-columns: 1fr auto;
+  }
+  .bars li .bars-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+/* ---- Chart plot, tooltip, legend ---- */
+.chart-scroll {
+  overflow-x: auto;
+}
+.chart-plot {
+  position: relative;
+  min-width: 540px;
+  max-width: 900px;
+}
+.chart-svg {
+  touch-action: pan-y;
+}
+.chart-tip {
+  position: absolute;
+  top: 6%;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 8rem;
+  padding: 8px 10px;
+  transform: translateX(12px);
+  background: var(--bn-color-surface-elevated);
+  border: 1px solid var(--bn-color-border-default);
+  border-radius: var(--bn-radius);
+  box-shadow: var(--bn-shadow-md);
+  color: var(--bn-color-text-primary);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.chart-tip.is-right {
+  transform: translateX(calc(-100% - 12px));
+}
+.chart-tip > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-1) var(--bn-space-4);
+  margin: 0 0 var(--bn-space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--bn-color-text-secondary);
+  font-size: 0.8125rem;
+}
+.chart-legend li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.chart-swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bn-viz-1);
+}
+.chart-swatch.s2 {
+  background: var(--bn-viz-2);
+}
+.chart-swatch.s3 {
+  background: var(--bn-viz-3);
+}
+.chart-swatch.s4 {
+  background: var(--bn-viz-4);
+}
+.chart-swatch.other {
+  background: var(--bn-viz-other);
+}
+.chart-swatch.tone-success {
+  background: var(--bn-color-success);
+}
+.chart-swatch.tone-warning {
+  background: var(--bn-color-warning);
+}
+.chart-swatch.tone-danger {
+  background: var(--bn-color-danger);
+}
+.chart-swatch.tone-neutral {
+  background: var(--bn-viz-other);
+}
+.bars-fill.s2 {
+  background: var(--bn-viz-2);
+}
+.bars-fill.s3 {
+  background: var(--bn-viz-3);
+}
+.bars-fill.s4 {
+  background: var(--bn-viz-4);
+}
+
+/* Charts that sit side by side when there is room */
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--bn-space-4);
+  max-width: 1040px;
+}
+.viz-grid .chart {
+  margin: var(--bn-space-4) 0 0;
+  max-width: none;
+}
+
+/* ---- Sparkline inside a headline card ---- */
+.spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+  overflow: visible;
+}
+.spark-line {
+  fill: none;
+  stroke: var(--bn-viz-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.spark-dot {
+  fill: var(--bn-viz-1);
+}
+
+/* ---- Ring (parts of a whole) ---- */
+.donut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-5);
+  align-items: center;
+  margin-top: var(--bn-space-2);
+}
+.donut-ring {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  transform: rotate(-90deg);
+}
+.donut-track,
+.donut-seg {
+  fill: none;
+  stroke-width: 14;
+}
+.donut-track {
+  stroke: var(--bn-color-chart-track);
+}
+.donut-seg {
+  stroke: var(--bn-viz-1);
+  stroke-linecap: butt;
+}
+.donut-seg.s2 {
+  stroke: var(--bn-viz-2);
+}
+.donut-seg.s3 {
+  stroke: var(--bn-viz-3);
+}
+.donut-seg.s4 {
+  stroke: var(--bn-viz-4);
+}
+.donut-seg.other {
+  stroke: var(--bn-viz-other);
+}
+.donut-legend {
+  display: grid;
+  flex: 1;
+  gap: var(--bn-space-2);
+  min-width: 11rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.donut-legend li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--bn-space-2);
+  align-items: center;
+  padding-bottom: var(--bn-space-2);
+  border-bottom: 1px solid var(--bn-color-border-subtle);
+}
+.donut-legend li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.donut-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- One bar split into parts ---- */
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  margin: var(--bn-space-3) 0;
+}
+.stack-seg {
+  min-width: 6px;
+  border-radius: 5px;
+  background: var(--bn-viz-other);
+}
+.stack-seg.tone-success {
+  background: var(--bn-color-success);
+}
+.stack-seg.tone-warning {
+  background: var(--bn-color-warning);
+}
+.stack-seg.tone-danger {
+  background: var(--bn-color-danger);
+}
+.stack-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bn-space-2) var(--bn-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stack-legend li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.stack-legend strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- A small bar beside a number ---- */
+.meter-cell {
+  display: inline-flex;
+  gap: var(--bn-space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+.meter {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bn-color-chart-track);
+}
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bn-viz-1);
+}

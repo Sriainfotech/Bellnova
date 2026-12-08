@@ -1,12 +1,13 @@
 'use client';
 
-import { AuthCard, AuthPage } from '@bellnova/ui';
+import { AuthCard } from '@bellnova/ui';
+import { ConsoleAuthPage } from '@/auth/auth-frame';
 import Link from 'next/link';
 
 /** AU-10: too many wrong codes. The backend decides the lock; this screen only explains it. */
 export default function LockedPage() {
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       <AuthCard brand="BELNOVA · Admin & Finance" title="Account locked">
         <div data-screen-id="AU-10">
           <p>
@@ -19,6 +20,6 @@ export default function LockedPage() {
           </p>
         </div>
       </AuthCard>
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }

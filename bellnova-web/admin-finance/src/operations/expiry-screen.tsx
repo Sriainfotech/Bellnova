@@ -7,6 +7,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { documentLabel, formatDate, formatDateTime } from '@/compliance/labels';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { useResource } from '@/ui/use-resource';
 import {
@@ -138,9 +139,10 @@ export function ExpiryScreen() {
           </thead>
           <tbody>
             {renewals.length === 0 ? (
-              <tr>
-                <td colSpan={6}>No renewals are waiting.</td>
-              </tr>
+              <EmptyRow colSpan={6} title="No renewals are waiting.">
+                Renewals appear once partners have verified documents that carry an expiry date. The
+                nightly check keeps this list current.
+              </EmptyRow>
             ) : (
               renewals.map((r) => (
                 <tr key={r.documentId}>

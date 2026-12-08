@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthPage, StandInBadge } from '@bellnova/ui';
+import { AuthPage, StandInBadge, ThemeToggle } from '@bellnova/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
 import { LoginForm } from '@/auth/login-form';
@@ -25,7 +25,7 @@ function LoginScreen() {
   return (
     <>
       <EnvironmentBanner />
-      <AuthPage>
+      <AuthPage toolbar={<ThemeToggle />}>
         <LoginForm onAuthenticated={signedIn} notice={notice} />
         {DEV_STANDINS_ENABLED ? (
           <p style={{ textAlign: 'center' }}>

@@ -2,7 +2,18 @@ export { AppShell } from './components/AppShell';
 export type { ShellLinkProps, ShellNavItem } from './components/AppShell';
 export { AuthCard, AuthPage } from './components/AuthLayout';
 export { Button } from './components/Button';
-export type { ButtonProps } from './components/Button';
+export type { ButtonProps, ButtonVariant } from './components/Button';
+export { Icon, ICON_NAMES } from './components/Icon';
+export { ThemeToggle } from './components/ThemeToggle';
+export {
+  THEME_STORAGE_KEY,
+  applyTheme,
+  readThemeChoice,
+  resolveTheme,
+  themeInitScript,
+} from './theme';
+export type { ResolvedTheme, ThemeChoice } from './theme';
+export type { IconName } from './components/Icon';
 export { Card } from './components/Card';
 export { Notice } from './components/Notice';
 export type { NoticeKind } from './components/Notice';
@@ -14,6 +25,7 @@ export {
   DescriptionList,
   FilterChips,
   LiveStatusBar,
+  LoadingState,
   StatGrid,
   StatTile,
   StatusBadge,

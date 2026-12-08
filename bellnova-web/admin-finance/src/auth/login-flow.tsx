@@ -1,6 +1,7 @@
 'use client';
 
-import { AuthCard, AuthPage, Button, Notice, TextField } from '@bellnova/ui';
+import { AuthCard, Button, Notice, TextField } from '@bellnova/ui';
+import { ConsoleAuthPage, SignInSteps } from '@/auth/auth-frame';
 import Link from 'next/link';
 import {
   confirmTwoStep,
@@ -203,7 +204,7 @@ function SignInInner() {
   }
 
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       {saved ? (
         <AuthCard
           brand={BRAND}
@@ -232,6 +233,9 @@ function SignInInner() {
           brand={BRAND}
           title={flow.step === 'enrol' ? ENROL_SCREEN[flow.reason].title : 'Sign in'}
         >
+          {flow.step === 'phone' || flow.step === 'code' || flow.step === 'second_factor' ? (
+            <SignInSteps current={flow.step === 'phone' ? 1 : flow.step === 'code' ? 2 : 3} />
+          ) : null}
           {notice ? <Notice kind="info">{notice}</Notice> : null}
           <ErrorNotice error={error} />
 
@@ -361,7 +365,7 @@ function SignInInner() {
           ) : null}
         </AuthCard>
       )}
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }
 

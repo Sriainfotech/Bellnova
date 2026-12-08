@@ -1,0 +1,224 @@
+/* Typography, elements and form controls for the console. Reads only tokens from admin/tokens.css. */
+:root[data-theme='admin'] {
+  color-scheme: light;
+  accent-color: var(--bn-color-action-primary);
+}
+
+:root[data-theme='admin'][data-color-scheme='dark'] {
+  color-scheme: dark;
+}
+
+[data-theme='admin'] body {
+  background: var(--bn-color-background);
+  color: var(--bn-color-text-primary);
+  font-family: var(--bn-font);
+  font-size: var(--bn-text-md);
+  line-height: var(--bn-leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- Headings: one clear step per level ---- */
+[data-theme='admin'] h1,
+[data-theme='admin'] h2,
+[data-theme='admin'] h3,
+[data-theme='admin'] h4 {
+  color: var(--bn-color-text-primary);
+  letter-spacing: var(--bn-tracking-tight);
+  line-height: var(--bn-leading-tight);
+  font-weight: var(--bn-weight-semibold);
+}
+[data-theme='admin'] h1 {
+  font-size: var(--bn-text-2xl);
+  font-weight: var(--bn-weight-bold);
+  margin: 0 0 var(--bn-space-2);
+}
+[data-theme='admin'] h2 {
+  font-size: var(--bn-text-lg);
+  margin: 0 0 var(--bn-space-3);
+}
+[data-theme='admin'] h3 {
+  font-size: var(--bn-text-base);
+  margin: 0 0 var(--bn-space-2);
+}
+[data-theme='admin'] p {
+  margin: 0 0 var(--bn-space-3);
+}
+[data-theme='admin'] strong {
+  font-weight: var(--bn-weight-semibold);
+}
+[data-theme='admin'] small {
+  font-size: var(--bn-text-sm);
+}
+
+/* ---- Links ---- */
+[data-theme='admin'] a {
+  color: var(--bn-color-text-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: color var(--bn-duration-fast) var(--bn-ease-standard);
+}
+[data-theme='admin'] a:hover {
+  color: var(--bn-color-action-primary-hover);
+  text-decoration-thickness: 2px;
+}
+
+/* ---- Focus: always visible on keyboard use ---- */
+[data-theme='admin'] :focus-visible {
+  outline: 2px solid var(--bn-color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--bn-radius-sm);
+}
+
+/* ---- Numbers: tabular figures wherever amounts or counts are compared ---- */
+[data-theme='admin'] .num,
+[data-theme='admin'] .data-table td.num,
+[data-theme='admin'] .data-table th.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+[data-theme='admin'] .amount-negative {
+  color: var(--bn-color-danger);
+}
+[data-theme='admin'] .amount-positive {
+  color: var(--bn-color-success);
+}
+
+/* ---- Form controls ---- */
+[data-theme='admin'] .field {
+  gap: 6px;
+  margin-bottom: var(--bn-space-4);
+}
+[data-theme='admin'] .field label,
+[data-theme='admin'] label:not(:has(input, select, textarea)) {
+  font-size: var(--bn-text-sm);
+  font-weight: var(--bn-weight-semibold);
+  color: var(--bn-color-text-primary);
+}
+[data-theme='admin'] .field .hint {
+  font-size: var(--bn-text-sm);
+  color: var(--bn-color-text-muted);
+}
+[data-theme='admin'] input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']),
+[data-theme='admin'] select,
+[data-theme='admin'] textarea,
+[data-theme='admin'] .field input,
+[data-theme='admin'] .field textarea {
+  font: inherit;
+  font-size: var(--bn-text-md);
+  color: var(--bn-color-text-primary);
+  background-color: var(--bn-color-surface);
+  border: var(--bn-border-width) solid var(--bn-color-interactive-border);
+  border-radius: var(--bn-radius);
+  padding: 9px var(--bn-space-3);
+  min-height: 42px;
+  box-shadow: var(--bn-shadow-xs);
+  transition:
+    border-color var(--bn-duration-fast) var(--bn-ease-standard),
+    box-shadow var(--bn-duration-fast) var(--bn-ease-standard);
+}
+[data-theme='admin']
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']):hover,
+[data-theme='admin'] select:hover,
+[data-theme='admin'] textarea:hover {
+  border-color: var(--bn-color-text-secondary);
+}
+[data-theme='admin']
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']):focus-visible,
+[data-theme='admin'] select:focus-visible,
+[data-theme='admin'] textarea:focus-visible {
+  outline: none;
+  border-color: var(--bn-color-focus-ring);
+  box-shadow: 0 0 0 3px var(--bn-color-focus-halo);
+}
+[data-theme='admin'] input:disabled,
+[data-theme='admin'] select:disabled,
+[data-theme='admin'] textarea:disabled {
+  background-color: var(--bn-color-disabled);
+  color: var(--bn-color-disabled-text);
+  cursor: not-allowed;
+}
+[data-theme='admin'] input[aria-invalid='true'],
+[data-theme='admin'] select[aria-invalid='true'],
+[data-theme='admin'] textarea[aria-invalid='true'] {
+  border-color: var(--bn-color-danger);
+}
+[data-theme='admin'] textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+/* A select with its own chevron, drawn with gradients so it follows the text colour token. */
+[data-theme='admin'] select:not([multiple]) {
+  appearance: none;
+  padding-right: 36px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--bn-color-text-secondary) 50%),
+    linear-gradient(135deg, var(--bn-color-text-secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 50%,
+    calc(100% - 13px) 50%;
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+}
+[data-theme='admin'] input[type='checkbox'],
+[data-theme='admin'] input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0 var(--bn-space-2) 0 0;
+  vertical-align: -3px;
+  cursor: pointer;
+}
+[data-theme='admin'] input[type='file'] {
+  font: inherit;
+  font-size: var(--bn-text-sm);
+  color: var(--bn-color-text-secondary);
+}
+[data-theme='admin'] input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: var(--bn-weight-semibold);
+  color: var(--bn-color-action-secondary-text);
+  background: var(--bn-color-surface);
+  border: var(--bn-border-width) solid var(--bn-color-action-secondary-text);
+  border-radius: var(--bn-radius);
+  padding: 7px var(--bn-space-3);
+  margin-right: var(--bn-space-3);
+  cursor: pointer;
+}
+[data-theme='admin'] fieldset {
+  border: var(--bn-border-width) solid var(--bn-color-border-default);
+  border-radius: var(--bn-radius-lg);
+  padding: var(--bn-space-4) var(--bn-space-5);
+  margin: 0 0 var(--bn-space-4);
+  background: var(--bn-color-surface);
+}
+[data-theme='admin'] legend {
+  font-weight: var(--bn-weight-semibold);
+  padding: 0 var(--bn-space-2);
+}
+
+/* ---- Disclosure ---- */
+[data-theme='admin'] details > summary {
+  cursor: pointer;
+  font-weight: var(--bn-weight-semibold);
+  color: var(--bn-color-text-link);
+}
+[data-theme='admin'] hr {
+  border: 0;
+  border-top: var(--bn-border-width) solid var(--bn-color-border-subtle);
+  margin: var(--bn-space-6) 0;
+}
+
+/* ---- Motion: short, purposeful, and off when the viewer asks ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='admin'] *,
+  [data-theme='admin'] *::before,
+  [data-theme='admin'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

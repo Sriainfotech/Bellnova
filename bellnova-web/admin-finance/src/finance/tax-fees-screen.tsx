@@ -14,6 +14,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDate, formatDateTime } from '@/compliance/labels';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { FormDialog } from '@/ui/form-dialog';
 import { ReasonDialog } from '@/ui/reason-dialog';
@@ -231,9 +232,10 @@ export function TaxFeesScreen() {
           </thead>
           <tbody>
             {data.agreements.length === 0 ? (
-              <tr>
-                <td colSpan={4}>No partners yet.</td>
-              </tr>
+              <EmptyRow colSpan={4} title="No partners yet.">
+                The platform fee is set per partner, so a partner must exist first (see Partner
+                organisations).
+              </EmptyRow>
             ) : (
               data.agreements.map((a) => (
                 <tr key={a.organizationId}>

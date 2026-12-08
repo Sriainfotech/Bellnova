@@ -39,25 +39,22 @@ export function Pager({
   onPage: (page: number) => void;
 }) {
   return (
-    <p>
-      <Button
-        variant="secondary"
-        className="btn-sm"
-        disabled={page <= 1}
-        onClick={() => onPage(page - 1)}
-      >
+    <div className="pager">
+      <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         Previous
-      </Button>{' '}
-      Page {page} of {Math.max(1, Math.ceil(total / pageSize))} ({total} {noun}){' '}
+      </Button>
+      <span className="pager-status">
+        Page {page} of {Math.max(1, Math.ceil(total / pageSize))} ({total} {noun})
+      </span>
       <Button
         variant="secondary"
-        className="btn-sm"
+        size="sm"
         disabled={page * pageSize >= total}
         onClick={() => onPage(page + 1)}
       >
         Next
       </Button>
-    </p>
+    </div>
   );
 }
 

@@ -7,6 +7,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { ErrorNotice } from '@/ui/error-notice';
+import { EmptyRow } from '@/ui/empty-row';
 import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
 import { categoryLabel, formatDateTime, SUBJECT_LABEL } from './labels';
@@ -97,6 +98,24 @@ export function PolicyScreen() {
 
       <section aria-labelledby="policy-documents">
         <h2 id="policy-documents">Documents required for approval</h2>
+        <p>
+          These are the papers a partner, a vehicle or a crew member must show before they can be
+          approved. Tick or untick a box and the rule changes for new reviews straight away.
+        </p>
+        <ul>
+          <li>
+            <strong>Required</strong>: they cannot be approved until this document is uploaded and
+            checked by a reviewer.
+          </li>
+          <li>
+            <strong>Needs an expiry date</strong>: the document must carry one, and it stops
+            counting once that date has passed.
+          </li>
+          <li>
+            <strong>Sensitive</strong> (Masked): the number is hidden as ••••, and shown for a short
+            time only when someone reveals it and gives a reason.
+          </li>
+        </ul>
         {SUBJECT_ORDER.map((subject) => (
           <RequirementTable
             key={subject}
@@ -118,6 +137,12 @@ export function PolicyScreen() {
 
       <section aria-labelledby="policy-equipment">
         <h2 id="policy-equipment">Equipment required per vehicle type</h2>
+        <p>
+          Two steps. <strong>1.</strong> Add the items an ambulance may need to carry, such as an
+          oxygen cylinder or a stretcher. The list starts empty. <strong>2.</strong> For each
+          vehicle type below, tick the items it must have and save. A vehicle of that type is not
+          eligible for trips until each ticked item is marked as present.
+        </p>
         <AddEquipment
           onAdd={(name) =>
             run(async () => {
@@ -168,6 +193,11 @@ export function PolicyScreen() {
 
       <section aria-labelledby="policy-history">
         <h2 id="policy-history">Version history</h2>
+        <p>
+          Each time you publish, the rules as they are now are saved as the next numbered version,
+          with your reason. Every approval records which version was in force, so you can always say
+          which rules a decision was made under.
+        </p>
         <DataTable caption="Published versions">
           <thead>
             <tr>
@@ -178,9 +208,9 @@ export function PolicyScreen() {
           </thead>
           <tbody>
             {versions.versions.length === 0 ? (
-              <tr>
-                <td colSpan={3}>Nothing published yet.</td>
-              </tr>
+              <EmptyRow colSpan={3} title="Nothing published yet.">
+                Use “Publish” at the top once you are happy with the rules above.
+              </EmptyRow>
             ) : (
               versions.versions.map((v) => (
                 <tr key={v.version}>
@@ -279,7 +309,7 @@ function AddEquipment({ onAdd }: { onAdd: (name: string) => Promise<void> }) {
     setName('');
   }
   return (
-    <form onSubmit={(e) => void submit(e)} className="actions-row" noValidate>
+    <form onSubmit={(e) => void submit(e)} className="toolbar-row" noValidate>
       <TextField
         label="New equipment item"
         hint="Added to the checklist; then tick it for the vehicle types that need it"
@@ -308,6 +338,9 @@ function CategoryEquipment({
   return (
     <fieldset>
       <legend>{label}: required equipment</legend>
+      {active.length === 0 ? (
+        <p>No equipment items exist yet. Add one above, then tick it here.</p>
+      ) : null}
       {active.map((item) => (
         <label key={item.id} style={{ display: 'block' }}>
           <input
@@ -347,6 +380,11 @@ function EquipmentCatalogue({
         </tr>
       </thead>
       <tbody>
+        {items.length === 0 ? (
+          <EmptyRow colSpan={3} title="No equipment items yet.">
+            Add the first one with “New equipment item” above.
+          </EmptyRow>
+        ) : null}
         {items.map((item) => (
           <tr key={item.id}>
             <th scope="row">{item.name}</th>

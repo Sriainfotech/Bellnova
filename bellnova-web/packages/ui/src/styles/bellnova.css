@@ -32,25 +32,68 @@
   --bn-shell-nav-width: 232px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bn-bg: #0f1319;
-    --bn-surface: #171c24;
-    --bn-surface-2: #212833;
-    --bn-border: #3a4350;
-    --bn-text: #eef1f6;
-    --bn-text-muted: #aab3c2;
-    --bn-primary: #6ab0ff;
-    --bn-primary-hover: #8bc2ff;
-    --bn-primary-text: #08213d;
-    --bn-danger: #ff9b92;
-    --bn-danger-bg: #3a1a18;
-    --bn-warning: #f3c56a;
-    --bn-warning-bg: #3a2f10;
-    --bn-success: #7fd69b;
-    --bn-success-bg: #14301f;
-    --bn-info-bg: #14283f;
-    --bn-focus: #8ab4f8;
+/* Dark follows the person's choice (data-color-scheme on <html>, set by theme.ts). */
+:root[data-color-scheme='dark'] {
+  color-scheme: dark;
+  --bn-bg: #0f1319;
+  --bn-surface: #171c24;
+  --bn-surface-2: #212833;
+  --bn-border: #3a4350;
+  --bn-text: #eef1f6;
+  --bn-text-muted: #aab3c2;
+  --bn-primary: #6ab0ff;
+  --bn-primary-hover: #8bc2ff;
+  --bn-primary-text: #08213d;
+  --bn-danger: #ff9b92;
+  --bn-danger-bg: #3a1a18;
+  --bn-warning: #f3c56a;
+  --bn-warning-bg: #3a2f10;
+  --bn-success: #7fd69b;
+  --bn-success-bg: #14301f;
+  --bn-info-bg: #14283f;
+  --bn-focus: #8ab4f8;
+}
+
+/* Theme switch (Light / Dark / System): a small segmented control that reads the legacy tokens. */
+.theme-toggle {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--bn-border);
+  border-radius: 999px;
+  background: var(--bn-surface-2, var(--bn-surface));
+}
+.theme-toggle button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bn-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.theme-toggle button:hover {
+  color: var(--bn-text);
+}
+.theme-toggle button[aria-pressed='true'] {
+  background: var(--bn-surface);
+  color: var(--bn-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+}
+.theme-toggle button:focus-visible {
+  outline: 2px solid var(--bn-focus, currentColor);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle button {
+    transition: none;
   }
 }
 
@@ -740,4 +783,15 @@ a {
 .reason-list {
   margin: 0;
   padding-left: var(--bn-space-4);
+}
+
+/* Corner controls on sign-in pages. */
+.auth-page {
+  position: relative;
+}
+.auth-toolbar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
 }

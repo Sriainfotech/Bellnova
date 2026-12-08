@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { SCREENS } from '../src/screens/registry';
 import { STAFF, signIn, test } from './support';
 
 async function expectNoViolations(page: Page, screen: string): Promise<void> {
@@ -155,6 +156,62 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Capture payment' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expectNoViolations(page, `F-04.2 capture dialog (${scheme})`);
+    });
+
+    test('analytics screens have no violations (Phase 6)', async ({ page }) => {
+      test.setTimeout(240_000); // eight screens, their chart tables and the save form, each scanned by axe
+      await signIn(page, STAFF.superAdmin);
+      for (const [path, name] of [
+        ['/analytics', 'N-01 Overview'],
+        ['/analytics/operations', 'N-02 Operations'],
+        ['/analytics/supply', 'N-03 Supply & fleet'],
+        ['/analytics/partners', 'N-04 Partner performance'],
+        ['/analytics/channels', 'N-05 Channel & hospitals'],
+        ['/analytics/finance', 'N-06 Finance analytics'],
+        ['/analytics/quality', 'N-07 Quality'],
+        ['/analytics/reports', 'N-08 Reports & exports'],
+      ] as const) {
+        await page.goto(path);
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        await expectNoViolations(page, `${name} (${scheme})`);
+      }
+
+      // The parts that are closed until asked for: the chart's table, the definitions and the save form.
+      await page.goto('/analytics');
+      await expect(page.getByText(/^Loading/)).toHaveCount(0);
+      await page.getByText('How these figures are defined').click();
+      await page.getByText('Show “Bookings per day” as a table').click();
+      await page.getByText('Save this view').click();
+      await expectNoViolations(page, `N-01 with its details open (${scheme})`);
+    });
+
+    // Release gate: every built screen that has a fixed address is scanned, whoever added it. A new screen cannot skip
+    // axe by being left out of the lists above. Screens with an id in their address are scanned by their own tests.
+    test('every built screen in the registry has no violations (release gate)', async ({
+      page,
+    }) => {
+      test.setTimeout(480_000);
+      await signIn(page, STAFF.superAdmin);
+      const routes = new Map<string, string>();
+      for (const s of SCREENS) {
+        if (!s.built || s.area === 'auth' || s.route.includes('[')) continue;
+        if (!routes.has(s.route)) routes.set(s.route, `${s.id} ${s.title}`);
+      }
+      expect(routes.size).toBeGreaterThanOrEqual(25);
+      const refused: string[] = [];
+      for (const [path, name] of routes) {
+        await page.goto(path);
+        await page.getByRole('heading', { level: 1 }).first().waitFor();
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        if (await page.locator('[data-screen-id="AU-12"]').isVisible()) refused.push(name);
+        await expectNoViolations(page, `${name} (${scheme})`);
+      }
+      // Super Admin holds every permission a screen asks for, so a refusal here means a screen was not really scanned.
+      expect(
+        refused,
+        `Screens that showed "no access" to Super Admin: ${refused.join(', ')}`,
+      ).toEqual([]);
     });
 
     test('compliance screens have no violations (Phase 2)', async ({ page }) => {

@@ -1,4 +1,5 @@
 import '@bellnova/ui/styles.css';
+import { themeInitScript } from '@bellnova/ui/theme';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/auth/session-provider';
@@ -12,7 +13,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <ErrorReporting />
         <SessionProvider>{children}</SessionProvider>

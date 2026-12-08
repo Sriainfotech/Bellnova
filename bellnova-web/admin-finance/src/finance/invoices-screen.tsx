@@ -17,6 +17,7 @@ import { useSession } from '@/auth/session-provider';
 import { formatDate, formatDateTime } from '@/compliance/labels';
 import { Pager } from '@/compliance/parts';
 import { useDebounced } from '@/compliance/use-debounced';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { FormDialog } from '@/ui/form-dialog';
 import { Tabs } from '@/ui/tabs';
@@ -302,9 +303,10 @@ function HospitalInvoices({ onNotice }: { onNotice: (message: string | null) => 
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>No hospital invoices yet.</td>
-                </tr>
+                <EmptyRow colSpan={7} title="No hospital invoices yet.">
+                  Hospital invoices cover trips a hospital took on credit. None exist until a
+                  hospital has completed trips.
+                </EmptyRow>
               ) : (
                 data.items.map((h) => (
                   <tr key={h.id}>

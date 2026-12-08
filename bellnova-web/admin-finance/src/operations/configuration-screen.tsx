@@ -15,6 +15,7 @@ import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
 import { Pager } from '@/compliance/parts';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { FormDialog } from '@/ui/form-dialog';
 import { ReasonDialog } from '@/ui/reason-dialog';
@@ -36,6 +37,18 @@ type ChangeRequest = components['schemas']['ChangeRequestResponse'];
 type ProposeBody = components['schemas']['ProposeChangeDto'];
 
 type TabId = 'zones' | 'categories' | 'settings' | 'requests';
+/** What each tab is, in words, shown above its content. */
+const TAB_HELP: Record<string, string> = {
+  zones:
+    'Service zones are the areas the platform serves. The list starts empty. Propose a zone by name; it exists only after a second person approves it.',
+  categories:
+    'Categories are the kinds of ambulance a booker can ask for, such as patient transport, basic life support and advanced life support. They exist from the start. You can propose a new one or a change to an existing one.',
+  settings:
+    'Platform settings are the values the platform runs on, such as time limits and fees. A setting nobody has signed off is shown as a placeholder and is not used yet.',
+  requests:
+    'Every proposal made on the other tabs appears here. Someone other than the person who proposed it approves or rejects it, and approving applies the change at once.',
+};
+
 const TABS = [
   { id: 'zones', label: 'Service zones' },
   { id: 'categories', label: 'Service categories' },
@@ -89,6 +102,7 @@ export function ConfigurationScreen() {
           setTab(id);
         }}
       >
+        <p>{TAB_HELP[tab]}</p>
         {tab === 'zones' ? <ZonesTab canPropose={canPropose} onProposed={proposed} /> : null}
         {tab === 'categories' ? (
           <CategoriesTab canPropose={canPropose} onProposed={proposed} />
@@ -129,9 +143,10 @@ function ZonesTab({ canPropose, onProposed }: TabProps) {
           </thead>
           <tbody>
             {data.length === 0 ? (
-              <tr>
-                <td colSpan={canPropose ? 3 : 2}>No service zones yet.</td>
-              </tr>
+              <EmptyRow colSpan={canPropose ? 3 : 2} title="No service zones yet.">
+                Zones start empty. A zone is an area you serve. Use “Propose new zone”; a second
+                person approves it. Zones are names only for now, with no map boundary.
+              </EmptyRow>
             ) : (
               data.map((zone) => (
                 <tr key={zone.id}>

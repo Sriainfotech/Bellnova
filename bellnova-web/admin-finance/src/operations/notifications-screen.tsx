@@ -15,6 +15,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
@@ -125,9 +126,10 @@ export function NotificationsScreen() {
           </thead>
           <tbody>
             {templates.length === 0 ? (
-              <tr>
-                <td colSpan={6}>No templates yet.</td>
-              </tr>
+              <EmptyRow colSpan={6} title="No templates yet.">
+                Create a template and write its wording. Nothing reaches real people until a message
+                provider is connected.
+              </EmptyRow>
             ) : (
               templates.map((t) => (
                 <tr key={t.id} aria-current={t.id === selectedId ? 'true' : undefined}>

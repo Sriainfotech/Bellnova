@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { unwrap } from '@/api/errors';
 import { useSession } from '@/auth/session-provider';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { useResource } from '@/ui/use-resource';
 import { formatDate, STAGE_LABEL, stageTone } from './labels';
@@ -92,9 +93,11 @@ export function PartnersScreen() {
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={8}>No organisations match.</td>
-                </tr>
+                <EmptyRow colSpan={8} title="No organisations match.">
+                  This page does not create partners. One appears when it signs up in the Fleet
+                  Portal (not built yet) or when a Super Admin creates it through the API. Clear the
+                  search and filters to be sure nothing is hidden.
+                </EmptyRow>
               ) : (
                 data.items.map((p) => (
                   <tr key={p.organizationId}>

@@ -9,6 +9,7 @@ import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
 import { Pager } from '@/compliance/parts';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
@@ -222,9 +223,10 @@ export function LedgerScreen() {
               </thead>
               <tbody>
                 {data.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={7}>No entries match.</td>
-                  </tr>
+                  <EmptyRow colSpan={7} title="No entries match.">
+                    Entries are posted automatically when payments, refunds and settlements happen,
+                    so a new system has none. A correction is added as a new entry.
+                  </EmptyRow>
                 ) : (
                   data.items.map((e) => (
                     <tr key={e.id}>

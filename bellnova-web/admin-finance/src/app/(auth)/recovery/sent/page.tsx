@@ -1,12 +1,13 @@
 'use client';
 
-import { AuthCard, AuthPage, Notice } from '@bellnova/ui';
+import { AuthCard, Notice } from '@bellnova/ui';
+import { ConsoleAuthPage } from '@/auth/auth-frame';
 import Link from 'next/link';
 
 /** AU-04: the same answer for every number, so nobody can test which numbers belong to staff. */
 export default function RecoverySentPage() {
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       <AuthCard brand="BELNOVA · Admin & Finance" title="Request sent">
         <div data-screen-id="AU-04">
           <Notice kind="success" role="status">
@@ -22,6 +23,6 @@ export default function RecoverySentPage() {
           </p>
         </div>
       </AuthCard>
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { AuthCard, AuthPage, Button, TextArea, TextField } from '@bellnova/ui';
+import { AuthCard, Button, TextArea, TextField } from '@bellnova/ui';
+import { ConsoleAuthPage } from '@/auth/auth-frame';
 import Link from 'next/link';
 import { normalisePhoneInput, PHONE_HINT_PATTERN } from '@bellnova/web-session';
 import { useRouter } from 'next/navigation';
@@ -54,7 +55,7 @@ export default function RecoveryPage() {
   }
 
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       <AuthCard brand="BELNOVA · Admin & Finance" title="Can’t sign in">
         <form onSubmit={submit} noValidate data-screen-id="AU-03">
           <p>
@@ -84,6 +85,6 @@ export default function RecoveryPage() {
           <Link href="/login">Back to sign in</Link>
         </form>
       </AuthCard>
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }

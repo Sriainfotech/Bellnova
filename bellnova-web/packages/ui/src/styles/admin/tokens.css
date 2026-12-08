@@ -1,0 +1,251 @@
+/*
+ * BELNOVA design tokens for the Admin / Finance Console. The single source of truth for colour, type, space,
+ * shape, depth and motion. Three layers:
+ *   1. Primitives: the approved brand palette and the shades derived from it (never used directly by components).
+ *   2. Semantic tokens (--bn-color-*, --bn-text-*, --bn-space-* ...): what components use.
+ *   3. Legacy aliases (--bn-bg, --bn-primary ...): keep every existing component working on the new palette.
+ * Approved palette: steel blue #647D91, alabaster #F2EFE6, terracotta #C66B50, warm off-white #F8F6F1, soft grey #92979A.
+ * Contrast of every text/background pair below was measured (docs/ui-ux-redesign/FRONTEND_AUDIT.md, section 4):
+ * brand steel and terracotta are below 4.5:1 for text, so text and action fills use the 600/700 shades.
+ */
+:root[data-theme='admin'] {
+  /* ---- 1. Primitives ---- */
+  --bn-steel-50: #eef2f5;
+  --bn-steel-100: #dde5eb;
+  --bn-steel-200: #bfcdd8;
+  --bn-steel-300: #9fb4c5;
+  --bn-steel-400: #8099ad;
+  --bn-steel-500: #647d91; /* brand primary */
+  --bn-steel-600: #4f687b;
+  --bn-steel-700: #435a6b;
+  --bn-steel-800: #34475a;
+  --bn-steel-900: #1e2830;
+  --bn-terracotta-50: #faeeea;
+  --bn-terracotta-100: #f4dcd3;
+  --bn-terracotta-300: #e59a80;
+  --bn-terracotta-500: #c66b50; /* brand accent */
+  --bn-terracotta-700: #a3543c;
+  --bn-terracotta-800: #7e3f2c;
+  --bn-alabaster: #f2efe6; /* brand secondary */
+  --bn-offwhite: #f8f6f1; /* brand background */
+  --bn-grey-200: #e7e3d9;
+  --bn-grey-300: #d6d1c5;
+  --bn-grey-500: #92979a; /* brand neutral */
+  --bn-grey-600: #7a8085;
+  --bn-grey-700: #5d676e;
+  --bn-grey-800: #4b5862;
+
+  /* ---- 2. Semantic: colour ---- */
+  --bn-color-brand-primary: var(--bn-steel-500);
+  --bn-color-brand-secondary: var(--bn-alabaster);
+  --bn-color-brand-accent: var(--bn-terracotta-500);
+  --bn-color-brand-neutral: var(--bn-grey-500);
+
+  --bn-color-background: var(--bn-offwhite);
+  --bn-color-surface: #ffffff;
+  --bn-color-surface-elevated: #ffffff;
+  --bn-color-surface-muted: var(--bn-alabaster);
+  --bn-color-surface-sunken: #efebe1;
+  --bn-color-surface-overlay: rgb(30 40 48 / 48%);
+  --bn-color-sidebar: var(--bn-alabaster);
+
+  --bn-color-text-primary: var(--bn-steel-900);
+  --bn-color-text-secondary: var(--bn-grey-800);
+  --bn-color-text-muted: var(--bn-grey-700);
+  --bn-color-text-inverse: #ffffff;
+  --bn-color-text-link: var(--bn-steel-600);
+  --bn-color-text-accent: var(--bn-terracotta-700);
+
+  --bn-color-action-primary: var(--bn-steel-600);
+  --bn-color-action-primary-hover: var(--bn-steel-700);
+  --bn-color-action-primary-active: var(--bn-steel-800);
+  --bn-color-action-primary-text: #ffffff;
+  --bn-color-action-secondary: transparent;
+  --bn-color-action-secondary-hover: var(--bn-steel-50);
+  --bn-color-action-secondary-text: var(--bn-steel-600);
+  --bn-color-action-ghost-hover: rgb(100 125 145 / 12%);
+  --bn-color-interactive-border: var(--bn-grey-600);
+  --bn-color-focus-ring: var(--bn-steel-600);
+  --bn-color-focus-halo: rgb(100 125 145 / 28%);
+  --bn-color-selected: var(--bn-steel-50);
+  --bn-color-selected-indicator: var(--bn-terracotta-500);
+
+  --bn-color-accent-subtle: var(--bn-terracotta-50);
+  /* Text on the dark steel brand panel (sign-in): the same in light and dark. */
+  --bn-color-hero-heading: #ffffff;
+  --bn-color-hero-text: var(--bn-alabaster);
+  --bn-color-hero-muted: #e7e2d6;
+
+  --bn-color-success: #1b6b45;
+  --bn-color-success-subtle: #e7f2ea;
+  --bn-color-warning: #7f5300;
+  --bn-color-warning-subtle: #fbf0d8;
+  --bn-color-danger: #a8291f;
+  --bn-color-danger-subtle: #fbe9e6;
+  --bn-color-info: #3e5668;
+  --bn-color-info-subtle: #e6edf2;
+  --bn-color-disabled: #ece9e2;
+  --bn-color-disabled-text: var(--bn-grey-700);
+
+  --bn-color-border-subtle: var(--bn-grey-200);
+  --bn-color-border-default: var(--bn-grey-300);
+  --bn-color-border-strong: var(--bn-grey-600);
+
+  /* Chart series: steel first, terracotta second (identity, fixed order). */
+  /* Chart series colours: a validated categorical set (CVD-separated, 3:1 against the surface), used in this order. */
+  --bn-viz-1: #386faa;
+  --bn-viz-2: #c85f3e;
+  --bn-viz-3: #7a5ba6;
+  --bn-viz-4: #2b8a6a;
+  --bn-viz-other: var(--bn-grey-600);
+  --bn-color-chart-1: var(--bn-viz-1);
+  --bn-color-chart-2: var(--bn-viz-2);
+  --bn-color-chart-track: var(--bn-steel-50);
+
+  /* ---- 2. Semantic: typography ---- */
+  --bn-font: var(--font-jakarta), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --bn-font-numeric: var(--bn-font);
+  --bn-text-xs: 0.75rem;
+  --bn-text-sm: 0.8125rem;
+  --bn-text-md: 0.9375rem;
+  --bn-text-base: 1rem;
+  --bn-text-lg: 1.125rem;
+  --bn-text-xl: 1.375rem;
+  --bn-text-2xl: 1.75rem;
+  --bn-text-display: 2.25rem;
+  --bn-weight-regular: 400;
+  --bn-weight-medium: 500;
+  --bn-weight-semibold: 600;
+  --bn-weight-bold: 700;
+  --bn-leading-tight: 1.2;
+  --bn-leading-snug: 1.35;
+  --bn-leading-normal: 1.55;
+  --bn-tracking-tight: -0.015em;
+  --bn-tracking-caps: 0.06em;
+
+  /* ---- 2. Semantic: space, shape, depth, layout, motion ---- */
+  --bn-space-1: 4px;
+  --bn-space-2: 8px;
+  --bn-space-3: 12px;
+  --bn-space-4: 16px;
+  --bn-space-5: 20px;
+  --bn-space-6: 24px;
+  --bn-space-8: 32px;
+  --bn-space-10: 40px;
+  --bn-space-12: 48px;
+  --bn-radius-sm: 6px;
+  --bn-radius: 8px;
+  --bn-radius-lg: 12px;
+  --bn-radius-xl: 16px;
+  --bn-radius-pill: 999px;
+  --bn-border-width: 1px;
+  --bn-border-width-strong: 2px;
+  --bn-shadow-xs: 0 1px 2px rgb(30 40 48 / 6%);
+  --bn-shadow-sm: 0 1px 2px rgb(30 40 48 / 6%), 0 1px 3px rgb(30 40 48 / 8%);
+  --bn-shadow-md: 0 4px 12px rgb(30 40 48 / 8%), 0 1px 3px rgb(30 40 48 / 6%);
+  --bn-shadow-lg: 0 16px 40px rgb(30 40 48 / 16%), 0 2px 6px rgb(30 40 48 / 8%);
+  --bn-container-max: 1440px;
+  --bn-header-height: 60px;
+  --bn-sidebar-width: 264px;
+  --bn-sidebar-width-collapsed: 72px;
+  /* Breakpoints (for reference; media queries cannot read variables): sm 640, md 900, lg 1200, xl 1600. */
+  --bn-z-base: 0;
+  --bn-z-sticky: 20;
+  --bn-z-header: 30;
+  --bn-z-drawer: 40;
+  --bn-z-overlay: 50;
+  --bn-z-toast: 60;
+  --bn-duration-fast: 120ms;
+  --bn-duration-base: 180ms;
+  --bn-duration-slow: 280ms;
+  --bn-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --bn-ease-emphasised: cubic-bezier(0.3, 0, 0, 1.2);
+
+  /* ---- 3. Legacy aliases used by the shared components ---- */
+  --bn-bg: var(--bn-color-background);
+  --bn-surface: var(--bn-color-surface);
+  --bn-surface-2: var(--bn-color-surface-muted);
+  --bn-border: var(--bn-color-border-default);
+  --bn-text: var(--bn-color-text-primary);
+  --bn-text-muted: var(--bn-color-text-muted);
+  --bn-primary: var(--bn-color-action-primary);
+  --bn-primary-hover: var(--bn-color-action-primary-hover);
+  --bn-primary-text: var(--bn-color-action-primary-text);
+  --bn-danger: var(--bn-color-danger);
+  --bn-danger-bg: var(--bn-color-danger-subtle);
+  --bn-warning: var(--bn-color-warning);
+  --bn-warning-bg: var(--bn-color-warning-subtle);
+  --bn-success: var(--bn-color-success);
+  --bn-success-bg: var(--bn-color-success-subtle);
+  --bn-info-bg: var(--bn-color-info-subtle);
+  --bn-focus: var(--bn-color-focus-ring);
+  --bn-sand: var(--bn-color-sidebar);
+  --bn-shell-nav-width: var(--bn-sidebar-width);
+}
+
+/* Dark: chosen, not flipped. Same hues, own steps, measured against the dark surfaces. */
+/* The person's choice (Light, Dark or System) arrives as data-color-scheme on <html>; see theme.ts. */
+:root[data-theme='admin'][data-color-scheme='dark'] {
+  --bn-color-background: #15191c;
+  --bn-color-surface: #1c2226;
+  --bn-color-surface-elevated: #222a2f;
+  --bn-color-surface-muted: #242b30;
+  --bn-color-surface-sunken: #191e21;
+  --bn-color-surface-overlay: rgb(0 0 0 / 60%);
+  --bn-color-sidebar: #181d20;
+
+  --bn-color-text-primary: #ece8de;
+  --bn-color-text-secondary: #c9cdcf;
+  --bn-color-text-muted: #aeb4b8;
+  --bn-color-text-inverse: #11181d;
+  --bn-color-text-link: var(--bn-steel-300);
+  --bn-color-text-accent: var(--bn-terracotta-300);
+
+  --bn-color-action-primary: var(--bn-steel-300);
+  --bn-color-action-primary-hover: var(--bn-steel-200);
+  --bn-color-action-primary-active: var(--bn-steel-100);
+  --bn-color-action-primary-text: #11181d;
+  --bn-color-action-secondary-hover: rgb(159 180 197 / 12%);
+  --bn-color-action-secondary-text: var(--bn-steel-300);
+  --bn-color-action-ghost-hover: rgb(159 180 197 / 14%);
+  --bn-color-interactive-border: #77808a;
+  --bn-color-focus-ring: var(--bn-steel-300);
+  --bn-color-focus-halo: rgb(159 180 197 / 30%);
+  --bn-color-selected: #26323b;
+  --bn-color-selected-indicator: var(--bn-terracotta-300);
+
+  --bn-color-accent-subtle: #3a2620;
+
+  --bn-color-success: #7fd1a0;
+  --bn-color-success-subtle: #15281d;
+  --bn-color-warning: #f0c46c;
+  --bn-color-warning-subtle: #33290f;
+  --bn-color-danger: #ff9d90;
+  --bn-color-danger-subtle: #3a1c19;
+  --bn-color-info: #a9c3d6;
+  --bn-color-info-subtle: #1b2a35;
+  --bn-color-disabled: #262d32;
+  --bn-color-disabled-text: #aeb4b8;
+
+  --bn-color-border-subtle: #2a3237;
+  --bn-color-border-default: #353e44;
+  --bn-color-border-strong: #77808a;
+
+  --bn-viz-1: #5e9ad6;
+  --bn-viz-2: #e27a58;
+  --bn-viz-3: #a58ad3;
+  --bn-viz-4: #44ad86;
+  --bn-viz-other: #8a9298;
+  --bn-color-chart-track: #26323b;
+
+  --bn-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+  --bn-shadow-sm: 0 1px 3px rgb(0 0 0 / 35%);
+  --bn-shadow-md: 0 6px 16px rgb(0 0 0 / 35%);
+  --bn-shadow-lg: 0 18px 44px rgb(0 0 0 / 50%);
+}
+
+@media (min-width: 1800px) {
+  :root[data-theme='admin'] {
+    --bn-sidebar-width: 280px;
+  }
+}

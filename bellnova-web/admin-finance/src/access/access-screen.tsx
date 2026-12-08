@@ -8,6 +8,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { platformOrganizationId } from '@/auth/permissions';
 import { useSession } from '@/auth/session-provider';
+import { Pager } from '@/compliance/parts';
 import { ErrorNotice } from '@/ui/error-notice';
 import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
@@ -98,6 +99,7 @@ function StaffTab({ canManage, orgId }: { canManage: boolean; orgId: string | nu
   const load = async () => reload();
 
   const platformRoles = matrix?.roles.filter((r) => r.scope === 'PLATFORM') ?? [];
+  const roleNames = new Map((matrix?.roles ?? []).map((r) => [r.code, r.name]));
 
   async function patchMember(member: StaffMember, body: Record<string, unknown>) {
     if (!orgId) throw new Error('No staff organisation');
@@ -112,7 +114,7 @@ function StaffTab({ canManage, orgId }: { canManage: boolean; orgId: string | nu
 
   return (
     <>
-      <div className="actions-row" style={{ marginBottom: 'var(--bn-space-3)' }}>
+      <div className="toolbar-row">
         <TextField
           label="Search staff"
           hint="Name, or the last digits of the mobile number"
@@ -158,7 +160,14 @@ function StaffTab({ canManage, orgId }: { canManage: boolean; orgId: string | nu
                   <tr key={m.membershipId}>
                     <th scope="row">{m.displayName ?? 'Not named yet'}</th>
                     <td>{m.phone}</td>
-                    <td>{m.roles.join(', ')}</td>
+                    <td>
+                      {m.roles.map((code) => (
+                        <span key={code}>
+                          {roleNames.get(code) ?? code}
+                          <span className="role-code">{code}</span>
+                        </span>
+                      ))}
+                    </td>
                     <td>
                       <StatusBadge tone={statusTone(m.status)}>{m.status}</StatusBadge>
                     </td>
@@ -226,26 +235,13 @@ function StaffTab({ canManage, orgId }: { canManage: boolean; orgId: string | nu
               )}
             </tbody>
           </DataTable>
-          <p>
-            <Button
-              variant="secondary"
-              className="btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </Button>{' '}
-            Page {data.page} of {Math.max(1, Math.ceil(data.total / data.pageSize))} ({data.total}{' '}
-            people){' '}
-            <Button
-              variant="secondary"
-              className="btn-sm"
-              disabled={page * data.pageSize >= data.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </Button>
-          </p>
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            noun="people"
+            onPage={setPage}
+          />
         </>
       ) : (
         <p role="status">Loading staff…</p>

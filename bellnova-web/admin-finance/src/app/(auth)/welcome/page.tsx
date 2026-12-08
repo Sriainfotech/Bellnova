@@ -1,6 +1,7 @@
 'use client';
 
-import { AuthCard, AuthPage, Button, TextField } from '@bellnova/ui';
+import { AuthCard, Button, TextField } from '@bellnova/ui';
+import { ConsoleAuthPage } from '@/auth/auth-frame';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -37,7 +38,7 @@ export default function WelcomePage() {
   }
 
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       <AuthCard brand="BELNOVA · Admin & Finance" title="Welcome to the console">
         <form onSubmit={save} noValidate data-screen-id="AU-07">
           <p>Confirm your name. It appears in the audit trail next to the actions you take.</p>
@@ -54,6 +55,6 @@ export default function WelcomePage() {
           </Button>
         </form>
       </AuthCard>
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }

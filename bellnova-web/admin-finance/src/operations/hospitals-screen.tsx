@@ -8,6 +8,7 @@ import { unwrap } from '@/api/errors';
 import { useSession } from '@/auth/session-provider';
 import { Pager } from '@/compliance/parts';
 import { useDebounced } from '@/compliance/use-debounced';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { FormDialog } from '@/ui/form-dialog';
 import { useResource } from '@/ui/use-resource';
@@ -95,9 +96,10 @@ export function HospitalsScreen() {
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>No hospitals match.</td>
-                </tr>
+                <EmptyRow colSpan={4} title="No hospitals match.">
+                  Create one with “Add hospital” above. Clear the search and filters to be sure
+                  nothing is hidden.
+                </EmptyRow>
               ) : (
                 data.items.map((h) => (
                   <tr key={h.id}>

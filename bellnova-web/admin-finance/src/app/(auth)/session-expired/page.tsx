@@ -1,6 +1,7 @@
 'use client';
 
-import { AuthCard, AuthPage, Button } from '@bellnova/ui';
+import { AuthCard, Button } from '@bellnova/ui';
+import { ConsoleAuthPage } from '@/auth/auth-frame';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { safeReturnPath } from '@/auth/permissions';
@@ -17,7 +18,7 @@ export default function SessionExpiredPage() {
   });
 
   return (
-    <AuthPage>
+    <ConsoleAuthPage>
       <AuthCard brand="BELNOVA · Admin & Finance" title="Your session expired">
         <div data-screen-id="AU-11">
           <p>
@@ -33,6 +34,6 @@ export default function SessionExpiredPage() {
           </Button>
         </div>
       </AuthCard>
-    </AuthPage>
+    </ConsoleAuthPage>
   );
 }

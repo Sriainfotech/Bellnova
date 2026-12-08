@@ -1460,6 +1460,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which analytics views the caller may open (E6.12) */
+        get: operations["AnalyticsController_access_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview: bookings, completion, time to accept, partners, eligible vehicles (E6.01, N-01) */
+        get: operations["AnalyticsController_overview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations: time to accept, offer outcomes, reassignments, escalations, cancellations (E6.02, N-02) */
+        get: operations["AnalyticsController_operations_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supply and fleet: live eligibility, utilisation, compliance health per partner (E6.03, N-03) */
+        get: operations["AnalyticsController_supply_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Partner performance; the payable balance only for callers who may read finance (E6.04, N-04) */
+        get: operations["AnalyticsController_partners_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patient App vs Hospital Portal volume, and hospital transfers (E6.05, N-05) */
+        get: operations["AnalyticsController_channels_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collections, platform fee and partner payable; payment methods and failure rates. Needs finance read too (E6.06, N-06) */
+        get: operations["AnalyticsController_finance_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints and incidents by type and turnaround (E6.07, N-07) */
+        get: operations["AnalyticsController_quality_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's saved views and the shared ones they may open (E6.08, N-08) */
+        get: operations["AnalyticsController_listSavedViews_v1"];
+        put?: never;
+        /** Save a view: a screen with its range and zone (E6.09, N-08) */
+        post: operations["AnalyticsController_saveView_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/export/{view}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV export of one view. Audited; finance columns only for callers who may read finance (E6.10) */
+        get: operations["AnalyticsController_export_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fares/estimate": {
         parameters: {
             query?: never;
@@ -4536,6 +4707,339 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        AnalyticsViewAccessResponse: {
+            /** @example operations */
+            view: string;
+            /** @example N-02 */
+            screenId: string;
+            title: string;
+            allowed: boolean;
+        };
+        AnalyticsAccessResponse: {
+            views: components["schemas"]["AnalyticsViewAccessResponse"][];
+            /** @description Whether money figures are included for the caller. */
+            canReadFinance: boolean;
+        };
+        AnalyticsZoneResponse: {
+            id: string | null;
+            name: string | null;
+            /** @description Always false until zones have boundaries (gap G-12). */
+            applied: boolean;
+            note: string | null;
+        };
+        AnalyticsKpiResponse: {
+            /** @example bookings.created */
+            key: string;
+            /** @example Bookings */
+            label: string;
+            /** @enum {string} */
+            unit: "count" | "percent" | "seconds" | "paise";
+            /** @description Null when there is nothing to measure. */
+            value: number | null;
+            /** @description Plain-language definition: window, IST, median or mean. */
+            definition: string;
+        };
+        DayCountResponse: {
+            /** @example 2026-12-01 */
+            day: string;
+            bookings: number;
+            completed: number;
+        };
+        CountByCodeResponse: {
+            code: string;
+            label: string;
+            count: number;
+        };
+        AnalyticsOverviewResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            kpis: components["schemas"]["AnalyticsKpiResponse"][];
+            series: components["schemas"]["DayCountResponse"][];
+            byCategory: components["schemas"]["CountByCodeResponse"][];
+            byChannel: components["schemas"]["CountByCodeResponse"][];
+            /** @description False when the caller may not read finance: money KPIs are left out. */
+            financeIncluded: boolean;
+        };
+        AcceptDayResponse: {
+            day: string;
+            medianSecondsToAccept: number | null;
+            samples: number;
+        };
+        AnalyticsOperationsResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            kpis: components["schemas"]["AnalyticsKpiResponse"][];
+            series: components["schemas"]["AcceptDayResponse"][];
+            /** @description Cancellations by reason. */
+            cancellations: components["schemas"]["CountByCodeResponse"][];
+            /** @description Offers by outcome. */
+            offers: components["schemas"]["CountByCodeResponse"][];
+        };
+        EligibilityCountsResponse: {
+            eligible: number;
+            pendingReview: number;
+            ineligible: number;
+            blocked: number;
+            total: number;
+        };
+        UtilisationRowResponse: {
+            categoryCode: string;
+            categoryName: string;
+            /** @description Eligible right now (a live count). */
+            eligibleVehicles: number;
+            /** @description Vehicle-days with at least one completed trip, over the range. */
+            activeVehicleDays: number;
+        };
+        PartnerHealthRowResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            status: string;
+            vehicles: number;
+            eligibleVehicles: number;
+            documentsPending: number;
+        };
+        AnalyticsSupplyResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            kpis: components["schemas"]["AnalyticsKpiResponse"][];
+            eligibility: components["schemas"]["EligibilityCountsResponse"];
+            utilisation: components["schemas"]["UtilisationRowResponse"][];
+            partners: components["schemas"]["PartnerHealthRowResponse"][];
+        };
+        PartnerPerformanceRowResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            status: string;
+            trips: number;
+            offers: number;
+            acceptancePercent: number | null;
+            averageRating: number | null;
+            ratingCount: number;
+            /** @description Whole paise owed to the partner right now. Present only for callers who may read finance. */
+            payableBalancePaise?: number;
+        };
+        AnalyticsPartnersResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            partners: components["schemas"]["PartnerPerformanceRowResponse"][];
+            financeIncluded: boolean;
+        };
+        ChannelDayResponse: {
+            day: string;
+            patient: number;
+            hospital: number;
+        };
+        HospitalRowResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            transfers: number;
+            medianSecondsToArrive: number | null;
+            arrivalSamples: number;
+            /** @description Always null: no on-time target has been signed off (P6-D6). */
+            onTimePercent: number | null;
+        };
+        AnalyticsChannelsResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            series: components["schemas"]["ChannelDayResponse"][];
+            hospitals: components["schemas"]["HospitalRowResponse"][];
+            onTimeNote: string;
+        };
+        MoneyDayResponse: {
+            day: string;
+            /** @description Whole paise. */
+            collectionsPaise: number;
+            /** @description Whole paise. */
+            platformRevenuePaise: number;
+            /** @description Whole paise. */
+            partnerPayablePaise: number;
+        };
+        PaymentMethodRowResponse: {
+            /** @example GATEWAY */
+            method: string;
+            label: string;
+            /** @description Whole paise. */
+            collectionsPaise: number;
+            sharePercent: number | null;
+        };
+        PaymentFailureRowResponse: {
+            method: string;
+            label: string;
+            attempts: number;
+            failed: number;
+            failurePercent: number | null;
+        };
+        AnalyticsFinanceResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            kpis: components["schemas"]["AnalyticsKpiResponse"][];
+            series: components["schemas"]["MoneyDayResponse"][];
+            methods: components["schemas"]["PaymentMethodRowResponse"][];
+            failures: components["schemas"]["PaymentFailureRowResponse"][];
+        };
+        QualityRowResponse: {
+            code: string;
+            label: string;
+            count: number;
+            /** @description Items of this category that are resolved. */
+            resolved: number;
+            medianTurnaroundSeconds: number | null;
+        };
+        AnalyticsQualityResponse: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /**
+             * @description First IST day of the range.
+             * @example 2026-11-07
+             */
+            from: string;
+            /**
+             * @description Last IST day of the range (today).
+             * @example 2026-12-06
+             */
+            to: string;
+            /** @example Asia/Kolkata */
+            timeZone: string;
+            generatedAt: string;
+            /** @description Days that were computed live because they have not been rolled up yet (always includes today). */
+            liveDays: string[];
+            zone: components["schemas"]["AnalyticsZoneResponse"];
+            kpis: components["schemas"]["AnalyticsKpiResponse"][];
+            complaints: components["schemas"]["QualityRowResponse"][];
+            incidents: components["schemas"]["QualityRowResponse"][];
+        };
+        SavedViewFilters: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            /** Format: uuid */
+            zone?: string | null;
+        };
+        SavedViewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example N-02 */
+            screenId: string;
+            name: string;
+            filters: components["schemas"]["SavedViewFilters"];
+            shared: boolean;
+            /** @description True when the caller saved it. */
+            mine: boolean;
+            createdAt: string;
+        };
+        SaveViewRequest: {
+            /**
+             * @description The screen the view belongs to.
+             * @example N-02
+             */
+            screenId: string;
+            /** @example Weekly ops review */
+            name: string;
+            filters: components["schemas"]["SavedViewFilters"];
+            /**
+             * @description Let others who may open the screen see it.
+             * @default false
+             */
+            shared: boolean;
         };
         PointDto: {
             lat: number;
@@ -8102,6 +8606,380 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_access_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsAccessResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsController_overview_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverviewResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_operations_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOperationsResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_supply_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSupplyResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_partners_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsPartnersResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_channels_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsChannelsResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_finance_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsFinanceResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_quality_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsQualityResponse"];
+                };
+            };
+            /** @description Unknown range or zone */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_listSavedViews_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewResponse"][];
+                };
+            };
+        };
+    };
+    AnalyticsController_saveView_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveViewRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewResponse"];
+                };
+            };
+            /** @description Not an analytics screen, bad range or zone, or too many views */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not open that screen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AnalyticsController_export_v1: {
+        parameters: {
+            query?: {
+                range?: "7d" | "30d" | "90d";
+                /** @description A service zone. Zones have no boundaries yet, so the figures are not narrowed; the response says so (P6-D5). */
+                zone?: string;
+            };
+            header?: never;
+            path: {
+                view: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RFC 4180 CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description The caller may not open this view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown view */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -319,6 +319,8 @@ test.describe('F-04, F-04.2, F-05 and F-06: GP-7', () => {
     await page.goto('/finance/payments');
     await page.getByLabel('Search payments').fill(bookingReference);
     await page.getByRole('link', { name: bookingReference }).click();
+    // Wait for the payment screen first: on the list, the "Refunds" filter chip also matches "Refund".
+    await expect(page.locator('[data-screen-id="F-04.2"]')).toBeVisible();
     await page.getByRole('button', { name: 'Refund' }).click();
     const dialog = page.getByRole('dialog');
     const confirm = dialog.getByRole('button', { name: 'Refund' });

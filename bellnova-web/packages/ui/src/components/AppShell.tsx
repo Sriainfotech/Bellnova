@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Button } from './Button';
+import { ThemeToggle } from './ThemeToggle';
 
 export type ShellNavItem = { href: string; label: string; current?: boolean };
 
@@ -65,6 +66,7 @@ export function AppShell({
         <header className="shell-top">
           <strong>{title}</strong>
           <div className="shell-user">
+            <ThemeToggle />
             <span className="who">{userLabel}</span>
             <Button variant="secondary" onClick={onSignOut}>
               Sign out

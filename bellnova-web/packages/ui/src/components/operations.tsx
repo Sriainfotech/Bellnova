@@ -13,18 +13,36 @@ export function StatTile({
   value,
   hint,
   tone,
+  icon,
+  visual,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
-  tone?: 'warning' | 'danger';
+  tone?: 'warning' | 'danger' | 'success' | 'info';
+  /** A small decorative icon shown before the label. */
+  icon?: ReactNode;
+  /** A small decorative graphic under the value, such as a sparkline. Hidden from assistive technology. */
+  visual?: ReactNode;
 }) {
   return (
     <div className="stat-tile" data-tone={tone}>
-      <dt>{label}</dt>
+      <dt>
+        {icon ? (
+          <span className="stat-icon" aria-hidden="true">
+            {icon}
+          </span>
+        ) : null}
+        {label}
+      </dt>
       <dd>
         <strong className="stat-value">{value}</strong>
         {hint ? <span className="stat-hint">{hint}</span> : null}
+        {visual ? (
+          <span className="stat-visual" aria-hidden="true">
+            {visual}
+          </span>
+        ) : null}
       </dd>
     </div>
   );
@@ -96,6 +114,16 @@ export function DataTable({
         {children}
       </table>
     </div>
+  );
+}
+
+/** A loading message with a spinner. Keeps the words (and role=status) so assistive technology hears them. */
+export function LoadingState({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="loading-state">
+      <span className="bn-spinner" aria-hidden="true" />
+      {children}
+    </p>
   );
 }
 

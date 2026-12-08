@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { unwrap } from '@/api/errors';
 import { useSession } from '@/auth/session-provider';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { useResource } from '@/ui/use-resource';
 import { STAGE_LABEL, stageTone } from './labels';
@@ -86,9 +87,11 @@ export function CrewScreen() {
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>No crew members match.</td>
-                </tr>
+                <EmptyRow colSpan={7} title="No crew members match.">
+                  Crew appear when a partner adds its drivers and attendants and uploads their
+                  documents (Fleet Portal, not built yet; for now through the API). Clear the search
+                  and filters to be sure nothing is hidden.
+                </EmptyRow>
               ) : (
                 data.items.map((c) => (
                   <tr key={c.membershipId}>

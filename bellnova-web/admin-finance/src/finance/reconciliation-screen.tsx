@@ -8,6 +8,7 @@ import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { formatDateTime } from '@/compliance/labels';
 import { Pager } from '@/compliance/parts';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { ReasonDialog } from '@/ui/reason-dialog';
 import { useResource } from '@/ui/use-resource';
@@ -191,9 +192,10 @@ export function ReconciliationScreen() {
               </thead>
               <tbody>
                 {imports.data.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={5}>No file has been imported yet.</td>
-                  </tr>
+                  <EmptyRow colSpan={5} title="No file has been imported yet.">
+                    Import the payment gateway’s settlement file here. Anything that does not match
+                    our payments becomes an exception to resolve.
+                  </EmptyRow>
                 ) : (
                   imports.data.items.map((i) => (
                     <tr key={i.id}>

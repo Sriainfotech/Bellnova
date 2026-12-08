@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { unwrap } from '@/api/errors';
 import { useSession } from '@/auth/session-provider';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { useResource } from '@/ui/use-resource';
 import { categoryLabel, ELIGIBILITY_LABEL, eligibilityTone } from './labels';
@@ -86,9 +87,10 @@ export function VehiclesScreen() {
             </thead>
             <tbody>
               {data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={6}>No vehicles match.</td>
-                </tr>
+                <EmptyRow colSpan={6} title="No vehicles match.">
+                  Vehicles appear when a partner registers them (Fleet Portal, not built yet; for
+                  now through the API). Clear the search and filters to be sure nothing is hidden.
+                </EmptyRow>
               ) : (
                 data.items.map((v) => (
                   <tr key={v.vehicleId}>

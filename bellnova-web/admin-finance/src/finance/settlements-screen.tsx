@@ -15,6 +15,7 @@ import { unwrap } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { useSession } from '@/auth/session-provider';
 import { Pager } from '@/compliance/parts';
+import { EmptyRow } from '@/ui/empty-row';
 import { ErrorNotice } from '@/ui/error-notice';
 import { FormDialog } from '@/ui/form-dialog';
 import { ReasonDialog } from '@/ui/reason-dialog';
@@ -141,9 +142,11 @@ export function SettlementsScreen() {
             </thead>
             <tbody>
               {cycles.data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={6}>No cycle has been opened yet.</td>
-                </tr>
+                <EmptyRow colSpan={6} title="No cycle has been opened yet.">
+                  You open a cycle yourself, with its start, end and payout dates. It then adds up
+                  each partner’s paid, completed bookings. With no bookings there is nothing to
+                  settle.
+                </EmptyRow>
               ) : (
                 cycles.data.items.map((c) => (
                   <tr key={c.id} aria-current={c.id === selected ? 'true' : undefined}>

@@ -33,10 +33,19 @@ const p = {
   notifications: 'platform.notifications.manage',
   audit: 'platform.audit.read',
   financeRead: 'platform.finance.read',
+  analyticsRead: 'platform.analytics.read',
+  configApprove: 'platform.config.approve',
 } as const;
 
-/** Analytics reads existing data; its own permission (platform.analytics.read) arrives in Phase 6. */
-const ANALYTICS = [p.fleetRead, p.financeRead] as const;
+/**
+ * Who sees which analytics screen (Phase 6, P6-D1). The backend's role table decides for real (E6.12 and a 403); these
+ * lists only decide what to SHOW, and are chosen so the menu matches it: platform.analytics.read is held by Super Admin,
+ * Compliance & Quality and Finance (overview, partners, reports); platform.fleet.read by Super Admin and Compliance &
+ * Quality (operations, supply, quality); platform.finance.read by Super Admin and Finance (finance analytics);
+ * platform.config.approve by Super Admin alone (channels).
+ */
+const ANALYTICS_ALL = [p.analyticsRead] as const;
+const ANALYTICS_OPERATIONS = [p.fleetRead] as const;
 
 const auth = (id: string, title: string, route: string): ScreenDef => ({
   id,
@@ -326,45 +335,45 @@ export const SCREENS: readonly ScreenDef[] = [
     title: 'Overview',
     area: 'analytics',
     route: '/analytics',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_ALL,
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-02',
     title: 'Operations',
     area: 'analytics',
     route: '/analytics/operations',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_OPERATIONS,
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-03',
     title: 'Supply & fleet',
     area: 'analytics',
     route: '/analytics/supply',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_OPERATIONS,
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-04',
     title: 'Partner performance',
     area: 'analytics',
     route: '/analytics/partners',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_ALL,
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-05',
     title: 'Channel & hospitals',
     area: 'analytics',
     route: '/analytics/channels',
-    permissions: ANALYTICS,
+    permissions: [p.configApprove],
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-06',
@@ -373,25 +382,25 @@ export const SCREENS: readonly ScreenDef[] = [
     route: '/analytics/finance',
     permissions: [p.financeRead],
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-07',
     title: 'Quality',
     area: 'analytics',
     route: '/analytics/quality',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_OPERATIONS,
     phase: 6,
-    built: false,
+    built: true,
   },
   {
     id: 'N-08',
     title: 'Reports & exports',
     area: 'analytics',
     route: '/analytics/reports',
-    permissions: ANALYTICS,
+    permissions: ANALYTICS_ALL,
     phase: 6,
-    built: false,
+    built: true,
   },
 ];
 

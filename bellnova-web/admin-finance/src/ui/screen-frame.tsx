@@ -7,17 +7,51 @@ import type { ReactNode } from 'react';
 import { unwrap } from '@/api/errors';
 import { heldPermissions } from '@/auth/permissions';
 import { useSession } from '@/auth/session-provider';
-import { canOpen, type ScreenDef } from '@/screens/registry';
+import { APP_AREAS, canOpen, screenById, type ScreenDef } from '@/screens/registry';
 import { ErrorNotice } from './error-notice';
+import { ScreenGuide } from './screen-guide';
 
-/** Title row with the fixed screen ID, shared by every screen. */
+/** Where the screen sits: its app area, then (for a detail screen) the list it belongs to. */
+export function Breadcrumbs({ screen }: { screen: ScreenDef }) {
+  const area = APP_AREAS.find((a) => a.area === screen.area);
+  if (!area) return null;
+  const home = screenById(area.home);
+  const parent = screen.id.endsWith('.2') ? screenById(screen.id.slice(0, -2)) : undefined;
+  return (
+    <nav className="breadcrumbs" aria-label="Breadcrumb">
+      <ol>
+        <li>
+          {home && home.id !== screen.id ? (
+            <Link href={home.route}>{area.label}</Link>
+          ) : (
+            <span>{area.label}</span>
+          )}
+        </li>
+        {parent && parent.id !== area.home ? (
+          <li>
+            <Link href={parent.route}>{parent.title}</Link>
+          </li>
+        ) : null}
+        <li>
+          <span aria-current="page">{screen.title}</span>
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
+/** Title row with the fixed screen ID, shared by every screen, then its plain-language guide. */
 export function ScreenHeader({ screen, children }: { screen: ScreenDef; children?: ReactNode }) {
   return (
     <>
-      <h1>
-        <span className="screen-id">{screen.id}</span>
-        {screen.title}
-      </h1>
+      <header className="page-header">
+        <Breadcrumbs screen={screen} />
+        <h1>
+          <span className="screen-id">{screen.id}</span>
+          {screen.title}
+        </h1>
+        <ScreenGuide screenId={screen.id} />
+      </header>
       {children}
     </>
   );

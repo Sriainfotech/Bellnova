@@ -322,7 +322,10 @@ test.describe('F-09 finance reports', () => {
     // A period of more than a year is refused in words.
     await page.getByLabel('From').fill('2019-01-01');
     await page.getByRole('button', { name: 'Show the report' }).click();
-    await expect(page.getByText('A report covers at most 366 days')).toBeVisible();
+    // The same sentence is also the field's permanent hint, so look inside the alert: it is the refusal itself.
+    await expect(
+      page.getByRole('alert').getByText('A report covers at most 366 days'),
+    ).toBeVisible();
   });
 });
 
@@ -334,6 +337,8 @@ test.describe('accessibility of the populated Phase 5 screens', () => {
       await page.emulateMedia({ colorScheme: scheme });
 
       await page.goto('/finance/settlements');
+      // Wait for the screen itself: "no loading text" is also true before anything has rendered.
+      await page.getByRole('heading', { level: 1 }).waitFor();
       await expect(page.getByText('Loading the cycles…')).toHaveCount(0);
       await expectNoViolations(page, `F-07 list (${scheme})`);
       await page
@@ -350,10 +355,12 @@ test.describe('accessibility of the populated Phase 5 screens', () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
       await page.goto('/finance/reconciliation');
+      await page.getByRole('heading', { level: 1 }).waitFor();
       await expect(page.getByText(/^(Loading|Checking)/)).toHaveCount(0);
       await expectNoViolations(page, `F-08 (${scheme})`);
 
       await page.goto('/finance/reports');
+      await page.getByRole('heading', { level: 1 }).waitFor();
       await page.getByLabel('Report').selectOption('gst');
       await page.getByLabel('From').fill(monthAgo());
       await page.getByLabel('To').fill(today());
