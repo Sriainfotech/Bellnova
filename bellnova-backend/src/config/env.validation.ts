@@ -292,6 +292,13 @@ export class EnvironmentVariables {
   @Max(1440)
   COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES: number = 60;
 
+  /** Minutes between checks for IST days that still need their analytics rollup (P6-D3). 0 disables the scheduler. */
+  @Transform(toInt)
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  ANALYTICS_ROLLUP_INTERVAL_MINUTES: number = 60;
+
   // --- Dispatch (defaults pending client confirmation, OQ-019) ----------------
   /** Seconds a crew has to accept an offer before it moves to the next ambulance. */
   @Transform(toInt)

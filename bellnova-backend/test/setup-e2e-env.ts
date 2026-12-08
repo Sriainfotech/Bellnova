@@ -26,6 +26,7 @@ process.env.SWAGGER_ENABLED = 'true';
 process.env.STORAGE_BUCKET = process.env.E2E_STORAGE_BUCKET ?? 'bellnova-test-documents';
 process.env.STORAGE_CREATE_BUCKET = 'true';
 process.env.COMPLIANCE_EXPIRY_SWEEP_INTERVAL_MINUTES = '0';
+process.env.ANALYTICS_ROLLUP_INTERVAL_MINUTES = '0';
 // Offer timeouts are triggered explicitly by the tests.
 process.env.DISPATCH_TIMEOUT_CHECK_INTERVAL_SECONDS = '0';
 // Notification processing is triggered explicitly by the tests.

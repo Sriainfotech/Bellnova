@@ -605,6 +605,24 @@ export class ComplianceConsoleService {
     return ids.flatMap((id) => (byId.has(id) ? [byId.get(id) as Vehicle] : []));
   }
 
+  /**
+   * Live eligibility of every vehicle (up to 5,000) for the analytics views (N-01, N-03). Computed from current
+   * data, never from a stored status. Says nothing about availability (rule 2). It runs the same per-vehicle
+   * evaluation as the vehicle list, so its cost grows with the fleet (known gap G-18).
+   */
+  async liveEligibility(): Promise<
+    { vehicleId: string; organizationId: string; categoryCode: string; status: string }[]
+  > {
+    const vehicles = await this.dataSource.getRepository(Vehicle).find({ take: MAX_COMPUTED });
+    const details = await this.eligibilityFor(vehicles);
+    return vehicles.map((v) => ({
+      vehicleId: v.id,
+      organizationId: v.organizationId,
+      categoryCode: v.serviceCategoryCode,
+      status: details.get(v.id)?.status ?? 'INELIGIBLE',
+    }));
+  }
+
   /** Eligibility for vehicles of any number of partners, one partner at a time. */
   private async eligibilityFor(vehicles: Vehicle[]): Promise<Map<string, EligibilityDetail>> {
     const result = new Map<string, EligibilityDetail>();

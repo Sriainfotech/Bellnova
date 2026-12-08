@@ -31,6 +31,7 @@
     "admin:bootstrap": "node -r ts-node/register/transpile-only src/cli/bootstrap-super-admin.ts",
     "seed:admin-demo": "node -r ts-node/register/transpile-only src/cli/seed-admin-demo.ts",
     "seed:demo-staff": "node -r ts-node/register/transpile-only src/cli/seed-demo-staff.ts",
+    "analytics:backfill": "node -r ts-node/register/transpile-only src/cli/analytics-backfill.ts",
     "seed:volume": "node -r ts-node/register/transpile-only src/cli/seed-volume.ts",
     "test-support:reset-otp": "node scripts/reset-otp-counters.mjs",
     "test-support:rewind-mfa": "node scripts/rewind-mfa-steps.mjs",

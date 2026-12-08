@@ -7,7 +7,8 @@
  * Everything here is fictitious: numbers are in the +9199999 range, names are invented, and no
  * business value (fare, tax, fee, payout cycle, ...) is created. Phase 2 adds the partner, vehicle and
  * crew scenario of the prototype (seed-compliance-demo.ts); Phase 3 adds hospitals and a pending configuration
- * change (seed-operations-demo.ts); Phase 4 adds PLACEHOLDER finance data (seed-finance-demo.ts); later phases extend it.
+ * change (seed-operations-demo.ts); Phase 4 adds PLACEHOLDER finance data (seed-finance-demo.ts); Phase 6 adds five weeks of fictitious history for the analytics
+ * screens (seed-analytics-demo.ts).
  *
  * Sign in with a one-time code (the development OTP adapter accepts DEV_OTP_CODE). With
  * MFA_ENFORCED=true each privileged person enrols an authenticator on first sign-in. Running the seed
@@ -20,6 +21,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../app.module';
 import { MembershipsService } from '../modules/organizations/memberships.service';
 import { Organization } from '../modules/organizations/organization.entity';
+import { seedAnalyticsDemo } from './seed-analytics-demo';
 import { seedComplianceDemo } from './seed-compliance-demo';
 import { seedFinanceDemo } from './seed-finance-demo';
 import { seedOperationsDemo } from './seed-operations-demo';
@@ -79,6 +81,7 @@ async function main(): Promise<void> {
     await seedComplianceDemo(app);
     await seedOperationsDemo(app);
     await seedFinanceDemo(app);
+    await seedAnalyticsDemo(app);
     process.stdout.write('\nSign in with the one-time code from DEV_OTP_CODE (backend .env).\n');
   } finally {
     await app.close();

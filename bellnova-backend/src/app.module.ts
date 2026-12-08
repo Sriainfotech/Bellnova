@@ -15,6 +15,7 @@ import { AccountModule } from './modules/account/account.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthenticationGuard } from './modules/auth/authentication.guard';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { IamModule } from './modules/iam/iam.module';
 import { MetaModule } from './modules/platform-meta/meta.module';
@@ -62,6 +63,7 @@ import { StorageModule } from './storage/storage.module';
     AccountModule,
     FleetModule,
     DispatchModule,
+    AnalyticsModule,
     BillingModule,
     RealtimeModule,
     NotificationsModule,

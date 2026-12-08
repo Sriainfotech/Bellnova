@@ -28,6 +28,6 @@ import { FleetService } from './fleet.service';
     CatalogueService,
     ExpiryService,
   ],
-  exports: [ComplianceService],
+  exports: [ComplianceService, ComplianceConsoleService],
 })
 export class FleetModule {}
